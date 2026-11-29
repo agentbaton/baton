@@ -2,9 +2,8 @@
 -- Drives Device Hub (Xcode 27's Simulator) through System Events.
 on findProc()
 	tell application "System Events"
-		repeat with p in (every process whose background only is false)
-			if name of p contains "Device" then return p
-		end repeat
+		if exists process "Device Hub" then return process "Device Hub"
+		if exists process "DeviceHub" then return process "DeviceHub"
 	end tell
 	error "no Device Hub process"
 end findProc
@@ -25,7 +24,12 @@ on run argv
 		set frontmost of p to true
 		delay 0.5
 		if mode is "dump" then
-			set out to "PROC " & name of p & linefeed
+			set out to "UI elements enabled=" & (UI elements enabled) & linefeed
+			repeat with q in (every process whose background only is false)
+				set out to out & "PROC " & name of q & " | " & my safeText(bundle identifier of q) & linefeed
+			end repeat
+			set out to out & "USING " & name of p & linefeed
+			try
 			repeat with m in menu bar items of menu bar 1 of p
 				set out to out & "MENU " & my safeText(name of m) & linefeed
 				try
@@ -39,12 +43,19 @@ on run argv
 					end repeat
 				end try
 			end repeat
+			on error er
+				set out to out & "MENUERR " & er & linefeed
+			end try
 			set out to out & "WINDOWS " & (count of windows of p) & linefeed
+			try
 			repeat with e in (entire contents of window 1 of p)
 				try
 					set out to out & "  " & my safeText(class of e) & " | " & my safeText(name of e) & " | " & my safeText(description of e) & " | " & my safeText(help of e) & " | " & my safeText(position of e) & " | " & my safeText(size of e) & linefeed
 				end try
 			end repeat
+			on error er
+				set out to out & "WINERR " & er & linefeed
+			end try
 			return out
 		else if mode is "menu" then
 			repeat with k from 2 to count of argv
