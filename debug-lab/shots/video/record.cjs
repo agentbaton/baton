@@ -1,0 +1,165 @@
+// node record.cjs <en|zh> <phone|ipad> <outDir> — deterministic App frame capture for the App Preview video.
+// page.clock advances exactly one frame per capture; CSS animations are paused and seeked to the same clock.
+const fs = require('fs');
+const path = require('path');
+const pw = require('../tools/node_modules/playwright');
+const { termMock } = require('./term.cjs');
+
+const [lang = 'en', form = 'phone', outDir = 'frames'] = process.argv.slice(2);
+const PORT = process.env.PORT || 5196;
+const FPS = 30;
+const END = 18 * FPS; // app footage ends at 18 s (end card follows)
+const SIZES = { phone: [443, 790, 2, 'iPhone 15 Pro Max'], ipad: [800, 907, 1.5, 'iPad Pro 11'] };
+const SID = '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';
+const PIPE = 'kiro:8f0b2d4e-1a3c-4e5d-c7f9-3a1b5d9f8e88';
+const T = {
+  en: { typed: 'Yes, commit and push it.', intro: "I'll commit the fix to `fix/checkout` and push the branch.", done: 'Pushed `fix/checkout`.',
+    bucket: 'Which bucket should failed files go to?', needs: 'Needs input' },
+  zh: { typed: '好的，提交并推送。', intro: '我先把修复提交到 `fix/checkout`，然后推送这个分支。', done: '已推送 `fix/checkout`。',
+    bucket: '失败的文件应该放到哪个存储桶？', needs: '需要输入' },
+}[lang];
+
+(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const [w, h, dpr, ua] = SIZES[form];
+  const browser = await pw.chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
+    userAgent: pw.devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'America/Los_Angeles', locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+  await ctx.addInitScript((l) => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
+    localStorage.setItem('baton-theme', 'dark'); localStorage.setItem('shotsLang', l); }, lang);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('pageerror:', e.message));
+  await page.route(/\/api\//, (r) => r.fulfill({ json: {} }));
+  // The open Session starts at the end of turn 1; turn 2 is streamed live below.
+  let turn2 = [];
+  await page.route(/\/_shots\/data-\w+\.json/, async (route) => {
+    const data = await (await route.fetch()).json();
+    const d = data.devices['pc-mac'];
+    const hist = d.history[SID];
+    const cut = hist.messages.findIndex((m, i) => i > 0 && m.type === 'user' && typeof m.content === 'string');
+    turn2 = hist.messages.slice(cut + 1);
+    hist.messages = hist.messages.slice(0, cut);
+    hist.status = 'completed';
+    d.statusOf[SID] = 'completed';
+    route.fulfill({ json: data });
+  });
+  await page.clock.install({ time: new Date('2026-11-29T09:41:00-08:00') });
+  await page.goto(`http://localhost:${PORT}/index.html`);
+  await page.waitForTimeout(3000);
+  const now0 = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now0 + 200);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__rpc = { send_message: (p) => ({ ok: true, turnId: p.turnId, sessionId: p.sessionId }) }; });
+  await termMock(page);
+
+  let f = 0;
+  let vt = 0; // virtual ms since frame 0
+  const taps = [];
+  const syncAnims = (t) => page.evaluate((t) => {
+    for (const a of document.getAnimations()) {
+      if (a.__vs == null) { a.__vs = t - (a.currentTime || 0); a.pause(); }
+      try { a.currentTime = t - a.__vs; } catch {}
+    }
+  }, t);
+  async function frame(realWait = 15) {
+    const next = Math.round(((f + 1) * 1000) / FPS);
+    await page.clock.runFor(next - vt);
+    vt = next;
+    if (realWait) await page.waitForTimeout(realWait);
+    await syncAnims(vt);
+    await page.screenshot({ path: path.join(outDir, `f${String(f).padStart(4, '0')}.png`) });
+    f++;
+  }
+  const until = async (n, realWait) => { while (f < n) await frame(realWait); };
+  async function tap(locator) {
+    const b = await locator.boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    taps.push({ frame: f, x, y });
+    await page.touchscreen.tap(x, y);
+  }
+  let seq = 0;
+  let turnId = '';
+  const push = (action, payload = {}) => page.evaluate((e) => window.__push(e),
+    { ...payload, action, sessionId: SID, turnId, seq, executionId: turnId, executionSeq: seq++, consumedInputIds: seq > 2 ? [turnId] : [] });
+  const stamp = (m) => ({ ...m, timestamp: new Date(now0 + vt).toISOString(), orderKey: undefined });
+  // Splits text into word-ish chunks (CJK: 2 characters).
+  const chunks = (s) => (/[一-鿿]/.test(s) ? s.match(/[`a-z/]+`?|.{1,2}/gi) : s.match(/\S+\s*/g));
+  async function streamText(text, startF, every, uuid) {
+    await until(startF);
+    await push('stream_block_start', { kind: 'text', name: '' });
+    for (const c of chunks(text)) { await push('stream_delta', { chunk: c }); await until(f + every); }
+    await push('messages', { messages: [stamp({ uuid, type: 'assistant', content: [{ type: 'text', text }], stopReason: 'end_turn' })] });
+    await push('stream_block_stop');
+  }
+  async function streamTool(row, startF) {
+    await until(startF);
+    const tu = row.content[0];
+    await push('stream_block_start', { kind: 'tool_use', name: tu.name });
+    const json = JSON.stringify(tu.input);
+    for (let i = 0; i < json.length; i += 24) { await push('stream_tool_input', { chunk: json.slice(i, i + 24) }); if (i % 72 === 48) await frame(); }
+    await push('messages', { messages: [stamp(row)] });
+    await push('stream_block_stop');
+  }
+
+  // 0–3 s: Home.
+  await until(76);
+  await tap(page.locator('.active-card').filter({ hasText: 'storefront' }).first());
+  await until(92, 60);
+  // 3–9 s: type, send, stream the reply and the commit card.
+  await until(104);
+  await tap(page.locator('#msg-input'));
+  await until(110);
+  const step = lang === 'zh' ? 3 : 1;
+  for (const ch of T.typed) { await page.keyboard.insertText(ch); await until(f + step); }
+  await until(150);
+  await tap(page.locator('#send-btn'));
+  await frame(40);
+  turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
+  if (!turnId) throw new Error('no send');
+  await until(156);
+  await push('stream_turn_start');
+  await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.typed, timestamp: new Date(now0 + vt).toISOString() }]
+    .map((m) => (m.orderKey === undefined ? m : m)) });
+  await streamText(T.intro, 166, 2, 'a2f1c3e0-0000-4000-8000-000000000001');
+  const [commitUse, commitResult, pushUse] = turn2;
+  await streamTool(commitUse, f + 4);
+  await until(240);
+  await push('messages', { messages: [stamp(commitResult)] });
+  // 9–12.5 s: push needs approval.
+  await streamTool(pushUse, 272);
+  await until(f + 3);
+  await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null,
+    input: pushUse.content[0].input, sessionScope: { label: lang === 'zh' ? '本会话允许 git push' : 'Allow git push in this session' } });
+  await until(314);
+  await tap(page.locator('.permission-option, .permission-options button').first());
+  await until(320);
+  await push('permission_resolved', { requestId: 'r-push' });
+  await until(330);
+  const pushResult = { uuid: 'b3e2d4f1-0000-4000-8000-000000000002', type: 'user', content: [{ tool_use_id: pushUse.content[0].id, type: 'tool_result',
+    content: 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', is_error: false }] };
+  await push('messages', { messages: [stamp(pushResult)] });
+  await streamText(T.done, 338, 2, 'c4f3e5a2-0000-4000-8000-000000000003');
+  await until(f + 4);
+  await push('stream_end', { continued: false });
+  // 12.5–15 s: another Session needs input.
+  await until(377);
+  await page.evaluate((a) => window.__push(a), { action: 'notify_check', eventId: 'ev-1', device: 'pc-server', sessionId: PIPE, rootSessionId: PIPE,
+    projectName: 'pipeline', sessionTitle: 'Add retries to the S3 uploader', body: `🟡 ${T.needs} · ${T.bucket}` });
+  await until(436);
+  const close = page.locator('.inapp-close').first();
+  if (await close.count()) await tap(close);
+  // 15–18 s: terminal output, then the Git graph.
+  await until(444);
+  await tap(page.locator('[title*="erminal" i]').first());
+  await until(494, 25);
+  await tap(page.locator('.project-terminal-header button').first());
+  await until(502, 40);
+  await tap(page.locator('[title="Git" i], [title*="Git"]').first());
+  for (let i = 0; i < 4; i++) await frame(400);
+  const graph = page.getByText('Graph', { exact: true }).first();
+  if (await graph.count()) await tap(graph);
+  for (let i = 0; i < 4; i++) await frame(400);
+  await until(END, 30);
+  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps }));
+  await browser.close();
+})();
