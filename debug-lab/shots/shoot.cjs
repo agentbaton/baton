@@ -10,7 +10,10 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
     userAgent: devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'UTC', locale: 'en-US' });
-  await ctx.clock.setFixedTime(new Date('2026-11-29T09:41:30Z'));
+  // The fixtures' "now" (status bar 9:41); the clock keeps running so animations and timers behave.
+  await ctx.addInitScript(() => { const shift = Date.parse('2026-11-29T09:41:30Z') - Date.now(); const R = Date;
+    class D extends R { constructor(...a) { super(...(a.length ? a : [R.now() + shift])); } static now() { return R.now() + shift; } }
+    window.Date = D; });
   await ctx.addInitScript(() => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
     localStorage.setItem('baton-theme', 'dark'); }, null);
   await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style');
@@ -24,6 +27,8 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   await page.waitForTimeout(1500);
   if (scene.run) await scene.run(page);
   await page.waitForTimeout(600);
+  await page.evaluate(() => Promise.all([...document.images].map((i) => i.complete || new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 3000); }))));
+  await page.waitForTimeout(300);
   await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
   if (logs.length) console.log(logs.join('\n'));
   await browser.close();
