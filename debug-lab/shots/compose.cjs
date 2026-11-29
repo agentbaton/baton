@@ -13,25 +13,35 @@ const statusBar = `<div class="sb"><span>9:41</span><span class="sbr">
   <svg width="56" height="40" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
   <svg width="86" height="40" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 
-// iPad 13" portrait: 1032×1376 pt screen = 24 pt status bar + 1332 pt App (out/*-ipad.png @2x) + 20 pt home indicator.
-const IPAD = { devW: 1640, top: 610, bezel: 28 };
+// iPad 13" portrait in Apple's official iPad Pro (M5) 13" Space Black bezel (bezel-ipad13.png, fetched by run.sh; not committed).
+// Its screen opening is exactly 2064×2752 at (118, 124): 24 pt status bar + 1332 pt App (out/*-ipad.png @2x) + 20 pt home indicator.
+const BEZEL = { file: path.join(__dirname, 'bezel-ipad13.png'), w: 2300, h: 3000, x: 118, y: 124, scale: 0.75, screenTop: 680 };
 const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === 'zh' ? '6月9日 周二' : 'Tue Jun 9'}</span><span class="sbr">
-  <svg width="34" height="24" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
+  <svg width="44" height="31" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
   <span>100%</span>
-  <svg width="52" height="25" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
-
-// Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here. iPad wording where the copy names the phone.
+  <svg width="68" height="33" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
+// Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here.
 const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+// iPad wording: no phone, and no Chinese line ending in punctuation.
 const IPAD_COPY = {
-  en: { terminal: 'Your terminal,<br><em>on your iPad</em>', live: 'Watch your agents<br><em>work, live</em>' },
-  zh: { terminal: '电脑上的终端，<br><em>iPad 上直接用</em>', live: '实时看着<br><em>Agent 干活</em>' },
+  en: { terminal: { title: 'Your terminal,<br><em>on your iPad</em>' }, live: { title: 'Watch your agents<br><em>work, live</em>' } },
+  zh: {
+    home: { title: '你的 Agent<br><em>随身带着</em>' },
+    approve: { sub: '不用走回电脑前，点一下就行' },
+    notify: { title: '需要你时<br><em>立刻知道</em>' },
+    live: { title: '实时看着<br><em>Agent 干活</em>' },
+    terminal: { title: '电脑上的终端<br><em>iPad 上直接用</em>' },
+    git: { title: '查看改动<br><em>提交和推送</em>' },
+  },
 };
+
 function ipadPage(scene, lang) {
   const [W, H] = SIZE.ipad;
-  const t = { ...copy[lang][scene.id], ...(IPAD_COPY[lang][scene.id] && { title: IPAD_COPY[lang][scene.id] }) };
+  const t = { ...copy[lang][scene.id], ...IPAD_COPY[lang][scene.id] };
   const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-ipad.png`));
-  const scrW = IPAD.devW - 2 * IPAD.bezel, pt = scrW / 1032;
-  const top = scene.id === 'agents' ? IPAD.top + 150 : IPAD.top;
+  const B = BEZEL, pt = 2; // screen drawn at 2 px/pt, then the whole device is scaled
+  const screenTop = B.screenTop + (scene.id === 'agents' ? 150 : 0);
+  const left = (W - B.w * B.scale) / 2, top = screenTop - B.y * B.scale;
   const notify = scene.id === 'notify';
   const icon = img(path.join(__dirname, 'appicon.png'));
   const notes = notify ? `<div class="notes">${copy[lang].notifications.map((n) => `<div class="note"><img src="${icon}"><div class="nt"><b><i>${n.project}</i><span>${n.time}</span></b><b><i>${n.session}</i></b><div>${n.body}</div></div></div>`).join('')}</div>` : '';
@@ -40,37 +50,37 @@ function ipadPage(scene, lang) {
   *{box-sizing:border-box;margin:0}
   body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;
     background:radial-gradient(120% 60% at 50% 0%,#1f3b73 0%,#0d1526 45%,#070b14 100%)}
-  .logos img.mono{filter:brightness(0) invert(.92)}
   .glow{position:absolute;width:2000px;height:1800px;left:50%;top:900px;transform:translateX(-50%);border-radius:50%;
     background:radial-gradient(circle,rgba(56,139,253,.26),rgba(56,139,253,0) 60%)}
   h1{position:relative;text-align:center;font-size:136px;line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:118px 120px 0}
   h1 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
   p.sub{position:relative;text-align:center;font-size:58px;line-height:1.3;color:#9fb0c8;margin:36px 160px 0;font-weight:500}
-  .dev{position:absolute;left:50%;transform:translateX(-50%);top:${top}px;width:${IPAD.devW}px;border-radius:${IPAD.bezel + 58}px;padding:${IPAD.bezel}px;
-    background:linear-gradient(145deg,#3a4150,#151a23 40%,#2b313d);box-shadow:0 60px 160px rgba(0,0,0,.6),inset 0 0 0 3px rgba(255,255,255,.1)}
-  .dev:before{content:'';position:absolute;top:${IPAD.bezel / 2 - 5}px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#0b0e13;box-shadow:inset 0 0 0 2px #232a35}
-  .screen{position:relative;border-radius:58px;overflow:hidden;background:#0d1117}
+  .logos{position:relative;display:flex;justify-content:center;gap:44px;margin-top:58px}
+  .logos img{width:144px;height:144px;padding:24px;border-radius:38px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+  .logos img.mono{filter:brightness(0) invert(.92)}
+  .dev{position:absolute;left:${left}px;top:${top}px;width:${B.w}px;height:${B.h}px;transform:scale(${B.scale});transform-origin:0 0;
+    filter:drop-shadow(0 70px 120px rgba(0,0,0,.55))}
+  .dev img.bezel{position:absolute;left:0;top:0;width:${B.w}px;height:${B.h}px;z-index:2}
+  .screen{position:absolute;left:${B.x}px;top:${B.y}px;width:${1032 * pt}px;height:${1376 * pt}px;overflow:hidden;background:#0d1117}
   .screen img.app{display:block;width:100%}
   .sb{display:flex;justify-content:space-between;align-items:center;height:${24 * pt}px;padding:${4 * pt}px ${22 * pt}px 0 ${28 * pt}px;font-size:${15 * pt}px;
     font-weight:600;letter-spacing:.01em;background:var(--bar,#161b22);color:#f0f6fc;fill:#f0f6fc}
   .sbr{display:flex;gap:${6 * pt}px;align-items:center}
   .home-ind{height:${20 * pt}px;background:var(--foot,#0d1117);position:relative}
   .home-ind:after{content:'';position:absolute;left:50%;bottom:${7 * pt}px;transform:translateX(-50%);width:${200 * pt}px;height:${5 * pt}px;border-radius:9px;background:#f0f6fc}
-  .logos{position:relative;display:flex;justify-content:center;gap:44px;margin-top:58px}
-  .logos img{width:144px;height:144px;padding:24px;border-radius:38px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
-  .notes{position:absolute;left:50%;transform:translateX(-50%);top:${top + IPAD.bezel + 24 * pt + 30}px;width:1240px;display:flex;flex-direction:column;gap:26px;z-index:3}
-  .note{display:flex;gap:32px;align-items:center;padding:34px 40px;border-radius:48px;background:rgba(40,44,52,.84);backdrop-filter:blur(30px);
-    box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.07)}
-  .note img{width:96px;height:96px;border-radius:22px;flex:none}
-  .nt{flex:1;min-width:0;font-size:40px;line-height:1.3;color:#d7dde6}
-  .nt b{display:flex;justify-content:space-between;gap:20px;font-weight:700;white-space:nowrap;color:#f0f6fc}
+  .notes{position:absolute;left:50%;transform:translateX(-50%);top:${48 * pt + 40}px;width:1650px;display:flex;flex-direction:column;gap:34px;z-index:3}
+  .note{display:flex;gap:42px;align-items:center;padding:45px 53px;border-radius:64px;background:rgba(40,44,52,.86);backdrop-filter:blur(40px);
+    box-shadow:0 40px 100px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.07)}
+  .note img{width:128px;height:128px;border-radius:29px;flex:none}
+  .nt{flex:1;min-width:0;font-size:53px;line-height:1.3;color:#d7dde6}
+  .nt b{display:flex;justify-content:space-between;gap:26px;font-weight:700;white-space:nowrap;color:#f0f6fc}
   .nt b i{font-style:normal;overflow:hidden;text-overflow:ellipsis}
-  .nt b span{font-weight:400;color:#9aa4b2;font-size:34px;flex:none}
-  .dim .screen img.app,.dim .screen .home-ind{filter:brightness(.45) blur(2px)}
-  .dim .screen .sb{filter:brightness(.6)}
+  .nt b span{font-weight:400;color:#9aa4b2;font-size:45px;flex:none}
+  .dim img.app,.dim .home-ind{filter:brightness(.45) blur(3px)}
+  .dim .sb{filter:brightness(.6)}
   </style></head><body><div class="glow"></div>
   <h1>${t.title}</h1>${scene.id === 'agents' ? '' : `<p class="sub">${t.sub}</p>`}${logos}
-  <div class="dev ${notify ? 'dim' : ''}"><div class="screen">${ipadStatus(lang)}<img class="app" src="${shot}"><div class="home-ind"></div></div></div>${notes}
+  <div class="dev"><div class="screen ${notify ? 'dim' : ''}">${ipadStatus(lang)}<img class="app" src="${shot}"><div class="home-ind"></div>${notes}</div><img class="bezel" src="${img(B.file)}"></div>
   <script>
   // The status bar and home indicator take the App's own top-bar and bottom colours.
   {
