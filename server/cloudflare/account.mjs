@@ -20,6 +20,7 @@ export class AccountObject extends DurableObject {
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
     this.credentials = createCredentials(env, ctx.storage);
     this.swept = 0;
+    ctx.blockConcurrencyWhile(() => this.blocked()); // also moves an older version's 'usage' record out (blocked())
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"action":"realtime_ping"}', '{"action":"realtime_pong"}'));
   }
 
@@ -39,8 +40,10 @@ export class AccountObject extends DurableObject {
     const account = request.headers.get('x-baton-account');
     await this.sweep();
     if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return this.connect(request, account);
-    const out = await this.core(account).handle(request, { path: new URL(request.url).pathname,
-      clientIp: request.headers.get('cf-connecting-ip') ?? '', scheme: 'https' });
+    const path = new URL(request.url).pathname;
+    const out = await this.core(account).handle(request, { path, clientIp: request.headers.get('cf-connecting-ip') ?? '', scheme: 'https' });
+    // A deleted account's rows are gone (core); its object's own keys (the cap's block, cached R2 credentials) go too.
+    if (path === '/api/account/delete' && out.status === 200) { await this.ctx.storage.delete(['cap', 'r2']); this.cap = 0; }
     return toResponse(out, request.method);
   }
 
