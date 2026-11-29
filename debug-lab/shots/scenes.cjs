@@ -1,7 +1,7 @@
-// iPad: open the tool cards whose header matches, so the wide layout is not half empty.
-async function expand(page, res) {
-  for (const re of res) {
-    await page.evaluate((src) => { const h = [...document.querySelectorAll('.tool-header, .thinking-toggle')].find((n) => new RegExp(src).test(n.textContent.replace(/\s+/g, ' '))); h?.click(); }, re);
+// iPad: open tool cards by position (Read, Bash ×5, Edit, Bash ×20, commit), so the wide layout is not half empty.
+async function expand(page, list) {
+  for (const i of list) {
+    await page.evaluate((n) => document.querySelectorAll('.tool-header')[n]?.click(), i);
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(800);
@@ -10,14 +10,14 @@ const S = '#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c
 module.exports = {
   home: {},
   approve: { route: S, run: async (page, form) => {
-    if (form === 'ipad') await expand(page, ['Read', 'Run the checkout test 5', 'Edit']);
+    if (form === 'ipad') await expand(page, [0, 1, 2]);
     await page.evaluate(() => window.__push({ action: 'permission_request', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r1',
       kind: 'tool', toolName: 'Bash', input: { command: 'git push origin fix/checkout', description: 'Push the branch' },
       sessionScope: { label: 'Allow git push in this session' } }));
     await page.getByText('Run command?').first().waitFor({ timeout: 8000 });
   } },
   live: { route: S, run: async (page, form) => {
-    if (form === 'ipad') { await expand(page, ['Read', 'Run the checkout test 5', 'Edit', 'Run the checkout test 20', 'Commit the fix']);
+    if (form === 'ipad') { await expand(page, [0, 1, 2, 3, 4]);
       await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; }); return; }
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
