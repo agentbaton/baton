@@ -40,11 +40,10 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:#f0f6fc;
 .end .icon{position:relative;width:${W * 0.3}px;height:${W * 0.3}px;border-radius:22%;box-shadow:0 20px 60px rgba(0,0,0,.55)}
 .end h1{position:relative;margin-top:28px;font-size:${big}px;font-weight:800;letter-spacing:-.02em}
 .end .logos{position:relative;display:flex;gap:${W * 0.022}px;margin-top:30px}
-.end .logos img{width:${W * 0.105}px;height:${W * 0.105}px;padding:${W * 0.022}px;border-radius:28%;background:rgba(255,255,255,.08);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.end .logos .m{display:block;width:${W * 0.105}px;height:${W * 0.105}px;padding:${W * 0.022}px;border-radius:28%;background:rgba(255,255,255,.08);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.end .logos .m i{display:block;width:100%;height:100%;background:#e6edf3;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.end .logos .t{display:block;width:${W * 0.105}px;height:${W * 0.105}px;padding:${W * 0.022}px;border-radius:28%;background:rgba(255,255,255,.14);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.end .logos img{display:block;width:100%;height:100%;object-fit:contain}
+.end .logos img.mono{filter:brightness(0) invert(.92)}
 .end p{position:relative;margin-top:30px;font-size:${big * 0.66}px;font-weight:600;color:#79c0ff}
 </style></head><body>
 ${CAP.map(([a, b], i) => `<div class="cap" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
@@ -52,7 +51,7 @@ ${CAP.map(([a, b], i) => `<div class="cap" id="c${i}"><div>${a}</div><div><em>${
 ${taps.map((_, i) => `<div class="ring" id="r${i}"></div>`).join('')}
 <div class="end" id="end"><div class="glow"></div>
   <img class="icon e1" src="${ICON}"><h1 class="e2">${END[0]}</h1>
-  <div class="logos e3">${ICONS.map(([f, mono]) => (mono ? `<span class="m" style="--m:url('${data(f)}')"><i></i></span>` : `<img src="${data(f)}">`)).join('')}</div><p class="e4">${END[1]}</p></div>
+  <div class="logos e3">${ICONS.map(([f, mono]) => `<span class="t"><img class="${mono ? 'mono' : ''}" src="${data(f)}"></span>`).join('')}</div><p class="e4">${END[1]}</p></div>
 <script>
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
