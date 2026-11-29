@@ -93,7 +93,7 @@ window.render = async (t, src) => {
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
     '-vf', `crop=${PW}:${PH}:0:0,format=yuv420p`, '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '18',
     '-r', String(FPS), '-frames:v', String(TOTAL), '-an', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const stillsAt = { 45: 'home', 220: 'live', 300: 'approve', 400: 'notify', 480: 'terminal', 530: 'git', 585: 'end' };
+  const stillsAt = { 45: 'home', 220: 'live', 300: 'approve', 400: 'notify', 470: 'terminal', 500: 'files', 530: 'git', 585: 'end' };
   for (let f = 0; f < TOTAL; f++) {
     const src = 'f' + String(Math.min(f, APP_END - 1)).padStart(4, '0') + '.png';
     await page.evaluate(([t, s]) => window.render(t, s), [f / FPS, src]);

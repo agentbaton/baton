@@ -44,7 +44,15 @@ const T = {
     route.fulfill({ json: data });
   });
   await page.clock.install({ time: new Date('2026-11-29T09:41:00-08:00') });
-  await page.goto(`http://localhost:${PORT}/index.html`);
+  // Warm-up (not recorded): Git with the graph expanded, so the view state cache opens it expanded.
+  await page.goto(`http://localhost:${PORT}/index.html#/pc-mac/-Users-alex-code-storefront/${SID}`);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => window.openGitStatusPage());
+  await page.waitForTimeout(2500);
+  await page.getByText('Graph', { exact: true }).first().click();
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(`http://localhost:${PORT}/index.html?home`);
   await page.waitForTimeout(3000);
   const now0 = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now0 + 200);
@@ -165,16 +173,14 @@ const T = {
   await until(444);
   mark('terminal');
   await tap(page.locator('[title*="erminal" i]').first());
-  await until(494, 25);
-  await tap(page.locator('.project-terminal-header button').first());
-  await frame(300);
-  await frame(60);
+  await until(483, 25);
+  mark('files');
+  await page.evaluate(() => window.openFile('docs/payments.md', 'payments.md'));
+  for (let i = 0; i < 6; i++) await frame(500);
+  await until(513, 60);
+  // Straight cut to Git: the viewer and terminal close in the same frame.
   mark('git');
-  await tap(page.locator('[title="Git" i], [title*="Git"]').first());
-  for (let i = 0; i < 4; i++) await frame(400);
-  const graph = page.getByText('Graph', { exact: true }).first();
-  mark('graph');
-  if (await graph.count()) await tap(graph);
+  await page.evaluate(() => { window.closeFileViewer({ refresh: false }); document.querySelector('.project-terminal-header button')?.click(); window.openGitStatusPage(); });
   for (let i = 0; i < 4; i++) await frame(400);
   await until(END, 30);
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps, marks }));

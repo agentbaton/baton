@@ -6,13 +6,13 @@ const SNAP = [P + 'git log --oneline -3',
   '\x1b[33m51e9b2a\x1b[0m Bump vite to 6.2',
   P].join('\r\n');
 // [delay ms after the previous piece, text]
-const LIVE = [[150, 'n'], [60, 'p'], [60, 'm'], [60, ' '], [60, 't'], [60, 'e'], [60, 's'], [60, 't'], [180, '\r\n\r\n'],
+const LIVE = [[100, 'n'], [40, 'p'], [40, 'm'], [40, ' '], [40, 't'], [40, 'e'], [40, 's'], [40, 't'], [120, '\r\n\r\n'],
   [60, '\x1b[1m> storefront@1.4.0 test\x1b[0m\r\n\x1b[1m> vitest run\x1b[0m\r\n\r\n'],
-  [220, ' \x1b[32m✓\x1b[0m src/cart.test.ts \x1b[2m(12 tests)\x1b[0m \x1b[33m41ms\x1b[0m\r\n'],
-  [160, ' \x1b[32m✓\x1b[0m src/checkout.test.ts \x1b[2m(9 tests)\x1b[0m \x1b[33m88ms\x1b[0m\r\n'],
+  [90, ' \x1b[32m✓\x1b[0m src/cart.test.ts \x1b[2m(12 tests)\x1b[0m \x1b[33m41ms\x1b[0m\r\n'],
+  [100, ' \x1b[32m✓\x1b[0m src/checkout.test.ts \x1b[2m(9 tests)\x1b[0m \x1b[33m88ms\x1b[0m\r\n'],
   [140, ' \x1b[32m✓\x1b[0m src/pricing.test.ts \x1b[2m(14 tests)\x1b[0m \x1b[33m23ms\x1b[0m\r\n'],
-  [120, ' \x1b[32m✓\x1b[0m src/shipping.test.ts \x1b[2m(7 tests)\x1b[0m \x1b[33m17ms\x1b[0m\r\n\r\n'],
-  [160, ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m4 passed\x1b[0m (4)\r\n      \x1b[2mTests\x1b[0m  \x1b[1;32m42 passed\x1b[0m (42)\r\n   \x1b[2mDuration\x1b[0m  1.82s\r\n\r\n' + P]];
+  [80, ' \x1b[32m✓\x1b[0m src/shipping.test.ts \x1b[2m(7 tests)\x1b[0m \x1b[33m17ms\x1b[0m\r\n\r\n'],
+  [100, ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m4 passed\x1b[0m (4)\r\n      \x1b[2mTests\x1b[0m  \x1b[1;32m42 passed\x1b[0m (42)\r\n   \x1b[2mDuration\x1b[0m  1.82s\r\n\r\n' + P]];
 async function termMock(page) {
   await page.evaluate(({ snap, live }) => {
     const b64 = (s) => { const bytes = new TextEncoder().encode(s); return [btoa(String.fromCharCode(...bytes)), bytes.length]; };
