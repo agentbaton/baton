@@ -9,9 +9,12 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   const scene = scenes[name];
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
-    userAgent: devices[ua].userAgent, colorScheme: 'dark' });
+    userAgent: devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'UTC', locale: 'en-US' });
+  await ctx.clock.setFixedTime(new Date('2026-11-29T09:41:30Z'));
   await ctx.addInitScript(() => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
     localStorage.setItem('baton-theme', 'dark'); }, null);
+  await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style');
+    st.textContent = '*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'; document.head.append(st); }));
   await ctx.addInitScript((lang) => localStorage.setItem('shotsLang', lang), process.env.SHOT_LANG || 'en');
   const page = await ctx.newPage();
   const logs = [];

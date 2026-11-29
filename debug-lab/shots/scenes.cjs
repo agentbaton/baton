@@ -9,16 +9,21 @@ module.exports = {
   live: { route: S, run: async (page) => {
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
-    await page.evaluate(() => { const n = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && /^Edit$/.test(x.textContent.trim())); n?.scrollIntoView({ block: 'start' }); document.getElementById('content').scrollTop -= 120; });
+    await page.evaluate(() => { const n = [...document.querySelectorAll('#content p')].find((x) => /^(I'll start|我先读)/.test(x.textContent.trim()));
+      const c = document.getElementById('content'); c.scrollTop += n.getBoundingClientRect().top - c.getBoundingClientRect().top - 16; });
   } },
 };
 // A terminal: the Bridge's open sequence (sessions → ready → snapshot → synced) with a prepared screen.
 const TERM = [
+  '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m git status -sb',
+  '\x1b[1;32m##\x1b[0m \x1b[32mfix/checkout\x1b[0m',
+  '\x1b[32mM\x1b[0m  src/checkout.ts',
+  ' \x1b[31mM\x1b[0m README.md',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m git log --oneline -4',
-  '\x1b[33m3f2a91c\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Wait for payment confirmation',
-  '\x1b[33m8c41d07\x1b[0m Add checkout test',
-  '\x1b[33m51e9b2a\x1b[0m \x1b[1;31m(origin/main)\x1b[0m Bump vite to 6.2',
-  '\x1b[33md07a3f4\x1b[0m Cart totals',
+  '\x1b[33m0af4a40\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Add checkout test',
+  '\x1b[33mc4205fc\x1b[0m \x1b[1;31m(origin/main)\x1b[0m Bump vite to 6.2',
+  '\x1b[33m828dc40\x1b[0m Merge feat/coupons',
+  '\x1b[33m5b12757\x1b[0m Cart totals',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm test',
   '',
   '\x1b[1m> storefront@1.4.0 test\x1b[0m',
@@ -26,12 +31,15 @@ const TERM = [
   '',
   ' \x1b[32m✓\x1b[0m src/cart.test.ts \x1b[2m(12 tests)\x1b[0m \x1b[33m41ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/checkout.test.ts \x1b[2m(9 tests)\x1b[0m \x1b[33m88ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/coupons.test.ts \x1b[2m(6 tests)\x1b[0m \x1b[33m12ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/pricing.test.ts \x1b[2m(14 tests)\x1b[0m \x1b[33m23ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/search.test.ts \x1b[2m(8 tests)\x1b[0m \x1b[33m31ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/shipping.test.ts \x1b[2m(7 tests)\x1b[0m \x1b[33m17ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/tax.test.ts \x1b[2m(4 tests)\x1b[0m \x1b[33m6ms\x1b[0m',
   '',
-  ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m4 passed\x1b[0m (4)',
-  '      \x1b[2mTests\x1b[0m  \x1b[1;32m42 passed\x1b[0m (42)',
-  '   \x1b[2mDuration\x1b[0m  1.82s',
+  ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m7 passed\x1b[0m (7)',
+  '      \x1b[2mTests\x1b[0m  \x1b[1;32m60 passed\x1b[0m (60)',
+  '   \x1b[2mDuration\x1b[0m  1.94s',
   '',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm run dev',
   '',
@@ -39,6 +47,8 @@ const TERM = [
   '',
   '  \x1b[32m➜\x1b[0m  \x1b[1mLocal\x1b[0m:   \x1b[36mhttp://localhost:\x1b[1m3000\x1b[0m\x1b[36m/\x1b[0m',
   '  \x1b[2m➜  press h + enter to show help\x1b[0m',
+  '\x1b[2m9:41:12 AM\x1b[0m \x1b[1;36m[vite]\x1b[0m \x1b[32mhmr update\x1b[0m \x1b[2m/src/checkout.ts\x1b[0m',
+  '\x1b[2m9:41:26 AM\x1b[0m \x1b[1;36m[vite]\x1b[0m \x1b[32mhmr update\x1b[0m \x1b[2m/src/cart.ts\x1b[0m',
 ].join('\r\n');
 async function terminalMock(page, text = TERM) {
   await page.evaluate((screen) => {
@@ -66,6 +76,7 @@ module.exports.terminalMock = terminalMock;
 module.exports.git = { route: S, run: async (page) => {
   await page.click('[title="Git" i], [title*="Git"]');
   await page.waitForTimeout(2500);
+  await page.fill('input[placeholder^="Message (commit"], textarea[placeholder^="Message (commit"]', 'Wait for payment confirmation');
   await page.getByText('Graph', { exact: true }).first().click();
   await page.waitForTimeout(2000);
 } };
