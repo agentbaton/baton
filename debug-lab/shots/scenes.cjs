@@ -14,22 +14,27 @@ module.exports = {
     await page.evaluate(() => window.__push({ action: 'permission_request', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r1',
       kind: 'tool', toolName: 'Bash', input: { command: 'git push origin fix/checkout', description: 'Push the branch' },
       sessionScope: { label: 'Allow git push in this session' } }));
+    await page.getByText('Run command?').first().waitFor({ timeout: 8000 });
   } },
   live: { route: S, run: async (page, form) => {
     if (form === 'ipad') { await expand(page, ['Read', 'Run the checkout test 5', 'Edit', 'Run the checkout test 20', 'Commit the fix']);
       await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; }); return; }
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
-    await page.evaluate(() => { const n = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && /^Edit$/.test(x.textContent.trim())); n?.scrollIntoView({ block: 'start' }); document.getElementById('content').scrollTop -= 120; });
+    await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
   } },
 };
 // A terminal: the Bridge's open sequence (sessions → ready → snapshot → synced) with a prepared screen.
 const TERM = [
+  '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m git status -sb',
+  '\x1b[1;32m##\x1b[0m \x1b[32mfix/checkout\x1b[0m',
+  '\x1b[32mM\x1b[0m  src/checkout.ts',
+  ' \x1b[31mM\x1b[0m README.md',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m git log --oneline -4',
-  '\x1b[33m3f2a91c\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Wait for payment confirmation',
-  '\x1b[33m8c41d07\x1b[0m Add checkout test',
-  '\x1b[33m51e9b2a\x1b[0m \x1b[1;31m(origin/main)\x1b[0m Bump vite to 6.2',
-  '\x1b[33md07a3f4\x1b[0m Cart totals',
+  '\x1b[33m0af4a40\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Add checkout test',
+  '\x1b[33mc4205fc\x1b[0m \x1b[1;31m(origin/main)\x1b[0m Bump vite to 6.2',
+  '\x1b[33m828dc40\x1b[0m Merge feat/coupons',
+  '\x1b[33m5b12757\x1b[0m Cart totals',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm test',
   '',
   '\x1b[1m> storefront@1.4.0 test\x1b[0m',
@@ -37,12 +42,15 @@ const TERM = [
   '',
   ' \x1b[32m✓\x1b[0m src/cart.test.ts \x1b[2m(12 tests)\x1b[0m \x1b[33m41ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/checkout.test.ts \x1b[2m(9 tests)\x1b[0m \x1b[33m88ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/coupons.test.ts \x1b[2m(6 tests)\x1b[0m \x1b[33m12ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/pricing.test.ts \x1b[2m(14 tests)\x1b[0m \x1b[33m23ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/search.test.ts \x1b[2m(8 tests)\x1b[0m \x1b[33m31ms\x1b[0m',
   ' \x1b[32m✓\x1b[0m src/shipping.test.ts \x1b[2m(7 tests)\x1b[0m \x1b[33m17ms\x1b[0m',
+  ' \x1b[32m✓\x1b[0m src/tax.test.ts \x1b[2m(4 tests)\x1b[0m \x1b[33m6ms\x1b[0m',
   '',
-  ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m4 passed\x1b[0m (4)',
-  '      \x1b[2mTests\x1b[0m  \x1b[1;32m42 passed\x1b[0m (42)',
-  '   \x1b[2mDuration\x1b[0m  1.82s',
+  ' \x1b[2mTest Files\x1b[0m  \x1b[1;32m7 passed\x1b[0m (7)',
+  '      \x1b[2mTests\x1b[0m  \x1b[1;32m60 passed\x1b[0m (60)',
+  '   \x1b[2mDuration\x1b[0m  1.94s',
   '',
   '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm run dev',
   '',
@@ -50,30 +58,12 @@ const TERM = [
   '',
   '  \x1b[32m➜\x1b[0m  \x1b[1mLocal\x1b[0m:   \x1b[36mhttp://localhost:\x1b[1m3000\x1b[0m\x1b[36m/\x1b[0m',
   '  \x1b[2m➜  press h + enter to show help\x1b[0m',
+  '\x1b[2m9:41:12 AM\x1b[0m \x1b[1;36m[vite]\x1b[0m \x1b[32mhmr update\x1b[0m \x1b[2m/src/checkout.ts\x1b[0m',
+  '\x1b[2m9:41:26 AM\x1b[0m \x1b[1;36m[vite]\x1b[0m \x1b[32mhmr update\x1b[0m \x1b[2m/src/cart.ts\x1b[0m',
 ].join('\r\n');
 // iPad shows ~70 rows: the status and diff that come before the log.
 const P = '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m ';
 const TERM_IPAD = [
-  P + 'git status --short',
-  ' \x1b[32mM\x1b[0m src/checkout.ts',
-  ' \x1b[31mM\x1b[0m README.md',
-  P + 'git diff --staged',
-  '\x1b[1mdiff --git a/src/checkout.ts b/src/checkout.ts\x1b[0m',
-  '\x1b[1mindex 4b1c2e0..9a7f3d1 100644\x1b[0m',
-  '\x1b[1m--- a/src/checkout.ts\x1b[0m',
-  '\x1b[1m+++ b/src/checkout.ts\x1b[0m',
-  '\x1b[36m@@ -1,5 +1,6 @@\x1b[0m',
-  ' export async function checkout(cart, gateway) {',
-  '   const order = { total: cart.total, status: "pending" };',
-  '\x1b[31m-  const charge = gateway.charge(order.total);\x1b[0m',
-  '\x1b[31m-  return { ...order, status: "paid" };\x1b[0m',
-  '\x1b[32m+  const charge = await gateway.charge(order.total);\x1b[0m',
-  '\x1b[32m+  await charge.confirmed();\x1b[0m',
-  '\x1b[32m+  return { ...order, status: charge.status };\x1b[0m',
-  ' }',
-  P + 'git commit -m "Wait for payment confirmation"',
-  '[fix/checkout 3f2a91c] Wait for payment confirmation',
-  ' 1 file changed, 3 insertions(+), 2 deletions(-)',
   P + 'npm run build',
   '',
   '\x1b[1m> storefront@1.4.0 build\x1b[0m',
@@ -85,8 +75,27 @@ const TERM_IPAD = [
   '\x1b[2mdist/\x1b[0m\x1b[35massets/index-4f9c1a.css  \x1b[0m\x1b[2m  8.12 kB │ gzip:  2.41 kB\x1b[0m',
   '\x1b[2mdist/\x1b[0m\x1b[36massets/index-b83e27.js   \x1b[0m\x1b[2m142.37 kB │ gzip: 45.88 kB\x1b[0m',
   '\x1b[32m✓ built in 1.94s\x1b[0m',
-  '',
-].join('\r\n') + '\r\n' + TERM;
+  P + 'git diff --staged',
+  '\x1b[1mdiff --git a/src/checkout.ts b/src/checkout.ts\x1b[0m',
+  '\x1b[1m--- a/src/checkout.ts\x1b[0m',
+  '\x1b[1m+++ b/src/checkout.ts\x1b[0m',
+  '\x1b[36m@@ -1,6 +1,7 @@\x1b[0m',
+  ' export async function checkout(cart, gateway) {',
+  '   const { total } = cart;',
+  '   const order = { total, status: "pending" };',
+  '\x1b[31m-  const charge = gateway.charge(total);\x1b[0m',
+  '\x1b[31m-  return { ...order, status: "paid" };\x1b[0m',
+  '\x1b[32m+  const charge = await gateway.charge(total);\x1b[0m',
+  '\x1b[32m+  await charge.confirmed();\x1b[0m',
+  '\x1b[32m+  return { ...order, status: charge.status };\x1b[0m',
+  ' }',
+].join('\r\n') + '\r\n' + realHashes(TERM);
+function realHashes(text) {
+  try {
+    const h = require('child_process').execFileSync('git', ['-C', __dirname + '/h-mac/storefront', 'log', '--format=%h', '--abbrev=7', '-4', 'fix/checkout'], { encoding: 'utf8' }).trim().split('\n');
+    return ['0af4a40', 'c4205fc', '828dc40', '5b12757'].reduce((t, old, i) => t.replace(old, h[i]), text);
+  } catch { return text; }
+}
 async function terminalMock(page, text = TERM) {
   await page.evaluate((screen) => {
     let seq = 0;
@@ -113,6 +122,7 @@ module.exports.terminalMock = terminalMock;
 module.exports.git = { route: S, run: async (page, form) => {
   await page.click('[title="Git" i], [title*="Git"]');
   await page.waitForTimeout(2500);
+  await page.fill('input[placeholder^="Message (commit"], textarea[placeholder^="Message (commit"]', 'Wait for payment confirmation');
   await page.getByText('Graph', { exact: true }).first().click();
   await page.waitForTimeout(2000);
   if (form === 'ipad') for (const t of ['Add checkout test']) {
