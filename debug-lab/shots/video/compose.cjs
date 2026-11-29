@@ -44,6 +44,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:#f0f6fc;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .end .logos img{display:block;width:100%;height:100%;object-fit:contain}
 .end .logos img.mono{filter:brightness(0) invert(.92)}
+.end p[lang=en]{font-family:system-ui,-apple-system,"SF Pro Text",sans-serif;white-space:nowrap}
 .end p{position:relative;margin-top:30px;font-size:${big * 0.66}px;font-weight:600;color:#79c0ff}
 </style></head><body>
 ${CAP.map(([a, b], i) => `<div class="cap" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
@@ -51,7 +52,7 @@ ${CAP.map(([a, b], i) => `<div class="cap" id="c${i}"><div>${a}</div><div><em>${
 ${taps.map((_, i) => `<div class="ring" id="r${i}"></div>`).join('')}
 <div class="end" id="end"><div class="glow"></div>
   <img class="icon e1" src="${ICON}"><h1 class="e2">${END[0]}</h1>
-  <div class="logos e3">${ICONS.map(([f, mono]) => `<span class="t"><img class="${mono ? 'mono' : ''}" src="${data(f)}"></span>`).join('')}</div><p class="e4">${END[1]}</p></div>
+  <div class="logos e3">${ICONS.map(([f, mono]) => `<span class="t"><img class="${mono ? 'mono' : ''}" src="${data(f)}"></span>`).join('')}</div><p class="e4"${lang === 'en' ? ' lang="en"' : ''}>${END[1]}</p></div>
 <script>
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
@@ -89,6 +90,12 @@ window.render = async (t, src) => {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
   await page.goto('file://' + path.resolve(tmp));
   await page.evaluate(() => document.fonts.ready);
+  // EN tagline: at most 87% of the icon row's width.
+  if (lang === 'en') await page.evaluate(() => {
+    const p = document.querySelector('.end p'), row = document.querySelector('.end .logos');
+    const max = row.offsetWidth * 0.87;
+    if (p.scrollWidth > max) p.style.fontSize = parseFloat(getComputedStyle(p).fontSize) * max / p.scrollWidth + 'px';
+  });
   const [PW, PH] = FORM.px;
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
     '-vf', `crop=${PW}:${PH}:0:0,format=yuv420p`, '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '18',

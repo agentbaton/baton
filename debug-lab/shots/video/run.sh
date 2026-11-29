@@ -21,7 +21,7 @@ export PORT=${PORT:-5196}
 (cd "$L" && PORT=$((PORT+1)) HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L/video"
-for form in $FORMS; do for lang in en zh; do
+for form in $FORMS; do for lang in ${LANGS:-en zh}; do
   px=886x1920; [ $form = ipad ] && px=1200x1600
   F="$OUT/frames-$lang-$form"; rm -rf "$F"
   node record.cjs $lang $form "$F"
