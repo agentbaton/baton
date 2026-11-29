@@ -17,7 +17,7 @@ const ASSETS = path.resolve(__dirname, '../../../web/public/assets');
 const data = (file) => 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ASSETS, file)).toString('base64');
 const ICON = 'data:image/png;base64,' + fs.readFileSync(path.resolve(__dirname, '../../../src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')).toString('base64');
 const ICONS = [['claude-code.svg'], ['codex.svg', 1], ['runtime-opencode.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-hermes.svg', 1], ['runtime-dsh.svg']];
-const { taps } = JSON.parse(fs.readFileSync(path.join(framesDir, 'taps.json')));
+const { taps, marks } = JSON.parse(fs.readFileSync(path.join(framesDir, 'taps.json')));
 const { W, H, dpr, band } = FORM;
 const big = form === 'ipad' ? 40 : 34;
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -68,7 +68,7 @@ window.render = async (t, src) => {
   const img = document.getElementById('app');
   if (img.getAttribute('src') !== src) { img.src = src; await img.decode(); }
   TAPS.forEach((tp, i) => {
-    const k = (t * 30 - tp.frame) / 12, r = document.getElementById('r' + i);
+    const k = (t * 30 - tp.frame + 4) / 16, r = document.getElementById('r' + i);
     r.style.left = tp.x + 'px'; r.style.top = (tp.y + BAND) + 'px';
     r.style.opacity = k < 0 || k > 1 ? 0 : (k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75) * 0.9;
     r.style.transform = 'scale(' + (0.7 + 0.5 * clamp(k)) + ')';
@@ -103,6 +103,10 @@ window.render = async (t, src) => {
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
+  const names = ['home', 'live', 'approve', 'notify', 'tools', 'endCard'];
+  fs.writeFileSync(outFile.replace(/\.mp4$/, '-timeline.json'), JSON.stringify({ fps: FPS, duration: TOTAL / FPS,
+    segments: names.map((name, i) => ({ name, start: SEG[i] ?? 18, end: SEG[i + 1] ?? TOTAL / FPS, caption: CAP[i] ? CAP[i].join(' ') : null })),
+    events: marks }, null, 1));
   await new Promise((r) => ff.on('close', r));
   await browser.close();
   console.log(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration,size:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames', '-of', 'compact', outFile]).toString());

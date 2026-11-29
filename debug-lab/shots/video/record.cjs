@@ -55,6 +55,8 @@ const T = {
   let f = 0;
   let vt = 0; // virtual ms since frame 0
   const taps = [];
+  const marks = {};
+  const mark = (k) => { marks[k] = +(f / FPS).toFixed(3); };
   const syncAnims = (t) => page.evaluate((t) => {
     for (const a of document.getAnimations()) {
       if (a.__vs == null) { a.__vs = t - (a.currentTime || 0); a.pause(); }
@@ -103,46 +105,57 @@ const T = {
 
   // 0–3 s: Home.
   await until(76);
+  mark('tapSession');
   await tap(page.locator('.active-card').filter({ hasText: 'storefront' }).first());
   await until(92, 60);
   // 3–9 s: type, send, stream the reply and the commit card.
   await until(104);
+  mark('typeStart');
   await tap(page.locator('#msg-input'));
   await until(110);
   const step = lang === 'zh' ? 3 : 1;
   for (const ch of T.typed) { await page.keyboard.insertText(ch); await until(f + step); }
   await until(150);
+  mark('send');
   await tap(page.locator('#send-btn'));
   await frame(40);
   turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
   if (!turnId) throw new Error('no send');
   await until(156);
+  mark('turnStart');
   await push('stream_turn_start');
   await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.typed, timestamp: new Date(now0 + vt).toISOString() }]
     .map((m) => (m.orderKey === undefined ? m : m)) });
   await streamText(T.intro, 166, 2, 'a2f1c3e0-0000-4000-8000-000000000001');
   const [commitUse, commitResult, pushUse] = turn2;
+  mark('commitCard');
   await streamTool(commitUse, f + 4);
   await until(240);
+  mark('commitDone');
   await push('messages', { messages: [stamp(commitResult)] });
   // 9–12.5 s: push needs approval.
   await streamTool(pushUse, 272);
   await until(f + 3);
+  mark('permissionRequest');
   await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null,
     input: pushUse.content[0].input, sessionScope: { label: lang === 'zh' ? '本会话允许 git push' : 'Allow git push in this session' } });
   await until(314);
+  mark('tapYes');
   await tap(page.locator('.permission-option, .permission-options button').first());
   await until(320);
   await push('permission_resolved', { requestId: 'r-push' });
   await until(330);
   const pushResult = { uuid: 'b3e2d4f1-0000-4000-8000-000000000002', type: 'user', content: [{ tool_use_id: pushUse.content[0].id, type: 'tool_result',
     content: 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', is_error: false }] };
+  mark('pushDone');
   await push('messages', { messages: [stamp(pushResult)] });
   await streamText(T.done, 338, 2, 'c4f3e5a2-0000-4000-8000-000000000003');
   await until(f + 4);
+  mark('streamEnd');
   await push('stream_end', { continued: false });
   // 12.5–15 s: another Session needs input.
   await until(377);
+  mark('banner');
   await page.evaluate((a) => window.__push(a), { action: 'notify_check', eventId: 'ev-1', device: 'pc-server', sessionId: PIPE, rootSessionId: PIPE,
     projectName: 'pipeline', sessionTitle: 'Add retries to the S3 uploader', body: `🟡 ${T.needs} · ${T.bucket}` });
   await until(436);
@@ -150,16 +163,20 @@ const T = {
   if (await close.count()) await tap(close);
   // 15–18 s: terminal output, then the Git graph.
   await until(444);
+  mark('terminal');
   await tap(page.locator('[title*="erminal" i]').first());
   await until(494, 25);
   await tap(page.locator('.project-terminal-header button').first());
-  await until(502, 40);
+  await frame(300);
+  await frame(60);
+  mark('git');
   await tap(page.locator('[title="Git" i], [title*="Git"]').first());
   for (let i = 0; i < 4; i++) await frame(400);
   const graph = page.getByText('Graph', { exact: true }).first();
+  mark('graph');
   if (await graph.count()) await tap(graph);
   for (let i = 0; i < 4; i++) await frame(400);
   await until(END, 30);
-  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps }));
+  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps, marks }));
   await browser.close();
 })();

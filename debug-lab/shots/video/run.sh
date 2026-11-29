@@ -6,6 +6,11 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; FORMS="${2:-phone ipad}"
 L=debug-lab/shots
 for d in mac server windows; do mkdir -p "$L/h-$d"; done
 "$L/make-repo.sh" "$PWD/$L/h-mac" > /dev/null
+# The video's turn commits and pushes the fix.
+(cd "$L/h-mac/storefront" && GIT_AUTHOR_DATE=2026-11-29T17:41:20Z GIT_COMMITTER_DATE=2026-11-29T17:41:20Z \
+  git commit -q -m "Wait for the payment confirmation before marking an order paid" && git update-ref refs/remotes/origin/fix/checkout HEAD \
+  && (git remote add origin git@github.com:alex/storefront.git 2> /dev/null || true) \
+  && git config branch.fix/checkout.remote origin && git config branch.fix/checkout.merge refs/heads/fix/checkout)
 for lang in en zh; do
   c=content.json; [ $lang = zh ] && c=content-zh.json
   for d in mac server windows; do CONTENT=./$c HOME="$PWD/$L/h-$d" node "$L/gen.mjs" $d "$L/fx-$d-$lang.json" > /dev/null; done
