@@ -43,8 +43,8 @@
           "tool": "Edit",
           "input": {
            "file_path": "/Users/alex/code/storefront/src/checkout.ts",
-           "old_string": "  const charge = gateway.charge(order.total);\n  return { ...order, status: 'paid' };",
-           "new_string": "  const charge = await gateway.charge(order.total);\n  await charge.confirmed();\n  return { ...order, status: charge.status };"
+           "old_string": "const charge = gateway.charge(total);\nreturn { ...order, status: 'paid' };",
+           "new_string": "const charge = await gateway.charge(total);\nawait charge.confirmed();\nreturn { ...order, status: charge.status };"
           },
           "result": "The file /Users/alex/code/storefront/src/checkout.ts has been updated successfully."
          },
