@@ -12,7 +12,7 @@ const CAP = {
   en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git']],
   zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git']],
 }[lang];
-const END = { en: ['Baton - Remote Agents', 'Free · No sign-up'], zh: ['Baton - Remote Agents', '免费 · 无需注册'] }[lang];
+const END = { en: ['Baton - Remote Agents', 'No sign-up · End-to-end encrypted'], zh: ['Baton - Remote Agents', '无需注册 · 端到端加密'] }[lang];
 const ASSETS = path.resolve(__dirname, '../../../web/public/assets');
 const data = (file) => 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ASSETS, file)).toString('base64');
 const ICON = 'data:image/png;base64,' + fs.readFileSync(path.resolve(__dirname, '../../../src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')).toString('base64');
