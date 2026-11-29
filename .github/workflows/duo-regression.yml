@@ -1,0 +1,27 @@
+name: Duo regression (SDK 26 vs 27)
+on:
+  push:
+    branches: ['debug/duo-regression']
+permissions: { contents: read, actions: read }
+jobs:
+  regress:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ['iPhone 17 Pro Max', 'iPhone SE (3rd generation)', 'iPad Pro 13-inch (M5)']
+    env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: fetch apps
+        run: |
+          R26=$(echo "$MSG" | sed -n 's/.*\[a26:\([0-9]*\)\].*/\1/p' | head -1); R26=${R26:-46233826191}
+          R27=$(echo "$MSG" | sed -n 's/.*\[a27:\([0-9]*\)\].*/\1/p' | head -1); R27=${R27:-46270225534}
+          for p in "app26 $R26" "app27 $R27"; do set -- $p
+            gh run download "$2" -R "$GITHUB_REPOSITORY" -n $1 -D "$RUNNER_TEMP/apps/$1" && tar -xzf "$RUNNER_TEMP/apps/$1/app.tgz" -C "$RUNNER_TEMP/apps/$1"; done
+          ls "$RUNNER_TEMP/apps"/*
+      - run: debug-lab/duo/regress.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" "${{ matrix.device }}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: 'regress-${{ strategy.job-index }}', path: '${{ runner.temp }}/out' }
