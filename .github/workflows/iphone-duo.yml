@@ -4,8 +4,18 @@ on:
     branches: ['debug/iphone-duo']
 permissions: { contents: read, actions: read }
 jobs:
+  headers:
+    if: ${{ contains(github.event.head_commit.message, '[headers]') }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: debug-lab/duo/headers.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: headers, path: '${{ runner.temp }}/out' }
   build26:
-    if: ${{ !contains(github.event.head_commit.message, '[reuse:') && !contains(github.event.head_commit.message, '[only27:') }}
+    if: ${{ !contains(github.event.head_commit.message, '[headers]') && !contains(github.event.head_commit.message, '[reuse:') && !contains(github.event.head_commit.message, '[only27:') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -17,7 +27,7 @@ jobs:
         if: always()
         with: { name: app26, path: '${{ runner.temp }}/out' }
   build27:
-    if: ${{ !contains(github.event.head_commit.message, '[reuse:') }}
+    if: ${{ !contains(github.event.head_commit.message, '[headers]') && !contains(github.event.head_commit.message, '[reuse:') }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -30,7 +40,7 @@ jobs:
         with: { name: app27, path: '${{ runner.temp }}/out' }
   shoot:
     needs: [build26, build27]
-    if: always()
+    if: ${{ always() && !contains(github.event.head_commit.message, '[headers]') }}
     runs-on: xcode-27
     timeout-minutes: 40
     env: { GH_TOKEN: '${{ github.token }}' }
