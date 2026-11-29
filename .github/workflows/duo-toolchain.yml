@@ -3,9 +3,9 @@ on:
   push:
     branches: ['debug/duo-toolchain']
 permissions: { contents: read }
-concurrency: { group: duo-toolchain, cancel-in-progress: true }
 jobs:
   sdk:
+    if: ${{ !contains(github.event.head_commit.message, '[26only]') }}
     strategy:
       fail-fast: false
       matrix: { runner: [xcode-27, macos-26] }
@@ -18,6 +18,7 @@ jobs:
         if: always()
         with: { name: 'sdk-${{ matrix.runner }}', path: '${{ runner.temp }}/out' }
   archive:
+    if: ${{ !contains(github.event.head_commit.message, '[26only]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,3 +46,19 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: 'archive-${{ matrix.xcode }}-${{ matrix.dt }}-${{ matrix.shim }}${{ matrix.swiftrs }}', path: '${{ runner.temp }}/out' }
+  archive26:
+    if: ${{ contains(github.event.head_commit.message, '[26only]') }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+      - uses: ./.github/actions/rust-build-cache
+        with: { platform: ios, targets: aarch64-apple-ios, flavor: pr, sdk: xcode-26.6 }
+      - run: swift build --help | grep -A2 build-system
+      - run: debug-lab/duo/archive.sh "$RUNNER_TEMP/out" 26.6 15.0 yes
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: archive26-clean, path: '${{ runner.temp }}/out' }

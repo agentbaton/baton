@@ -14,13 +14,16 @@ grep -n "IPHONEOS_DEPLOYMENT_TARGET\|shellScript" "$PBX"; grep -n minimumSystemV
 npm ci || exit 1
 [ -z "$SRS" ] || CARGO_NET_OFFLINE=false cargo update --manifest-path src-tauri/Cargo.toml -p swift-rs --precise "$SRS" || exit 1
 mkdir -p src-tauri/gen/apple/assets
+# Rebuild every crate that runs swift-rs, so the cache cannot hide the Swift build.
+cargo clean --manifest-path src-tauri/Cargo.toml --release --target aarch64-apple-ios -p tauri -p tauri-plugin-in-app-browser -p tauri-plugin-speech -p tauri-plugin-file-download -p tauri-plugin-preview-webview -p tauri-plugin-clipboard-manager -p tauri-plugin-push -p tauri-plugin-log -p tauri-plugin-opener -p tauri-plugin-barcode-scanner
+date -u
 START=$(date +%s)
 npm run tauri -- ios build --ci --no-sign --archive-only > "$OUT/build.log" 2>&1
 RC=$?
 echo "exit=$RC seconds=$(( $(date +%s) - START ))" | tee "$OUT/result.txt"
 grep -n -E "error[:\[]|warning: .*deployment|deployment target|Undefined symbol|unable to resolve|BUILD|ARCHIVE" "$OUT/build.log" | head -80 | tee "$OUT/errors.txt"
 [ $RC -eq 0 ] || { tail -120 "$OUT/build.log"; exit $RC; }
-find "${CARGO_TARGET_DIR:-src-tauri/target}" -path "*swift-rs*" -name "*.a" | tee "$OUT/swift-libs.txt"
+find "${CARGO_TARGET_DIR:-src-tauri/target}" -path "*swift-rs*" -name "*.a" -exec stat -f "%Sm %N" {} + | tee "$OUT/swift-libs.txt"
 ARC=$(find src-tauri/gen/apple/build -maxdepth 2 -name "*.xcarchive" -type d | head -1)
 echo "archive=$ARC" | tee -a "$OUT/result.txt"
 APP=$(find "$ARC/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
