@@ -22,7 +22,10 @@ const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === '
 
 // Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here. iPad wording where the copy names the phone.
 const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
-const IPAD_COPY = { en: { terminal: 'Your terminal,<br><em>on your iPad</em>' }, zh: { terminal: '电脑上的终端，<br><em>iPad 上直接用</em>' } };
+const IPAD_COPY = {
+  en: { terminal: 'Your terminal,<br><em>on your iPad</em>', live: 'Watch your agents<br><em>work, live</em>' },
+  zh: { terminal: '电脑上的终端，<br><em>iPad 上直接用</em>', live: '实时看着<br><em>Agent 干活</em>' },
+};
 function ipadPage(scene, lang) {
   const [W, H] = SIZE.ipad;
   const t = { ...copy[lang][scene.id], ...(IPAD_COPY[lang][scene.id] && { title: IPAD_COPY[lang][scene.id] }) };
@@ -53,8 +56,8 @@ function ipadPage(scene, lang) {
   .sbr{display:flex;gap:${6 * pt}px;align-items:center}
   .home-ind{height:${20 * pt}px;background:var(--foot,#0d1117);position:relative}
   .home-ind:after{content:'';position:absolute;left:50%;bottom:${7 * pt}px;transform:translateX(-50%);width:${200 * pt}px;height:${5 * pt}px;border-radius:9px;background:#f0f6fc}
-  .logos{position:relative;display:flex;justify-content:center;gap:40px;margin-top:60px}
-  .logos img{width:120px;height:120px;padding:24px;border-radius:34px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+  .logos{position:relative;display:flex;justify-content:center;gap:44px;margin-top:58px}
+  .logos img{width:144px;height:144px;padding:24px;border-radius:38px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
   .notes{position:absolute;left:50%;transform:translateX(-50%);top:${top + IPAD.bezel + 24 * pt + 30}px;width:1240px;display:flex;flex-direction:column;gap:26px;z-index:3}
   .note{display:flex;gap:32px;align-items:center;padding:34px 40px;border-radius:48px;background:rgba(40,44,52,.84);backdrop-filter:blur(30px);
     box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.07)}
@@ -66,7 +69,7 @@ function ipadPage(scene, lang) {
   .dim .screen img.app,.dim .screen .home-ind{filter:brightness(.45) blur(2px)}
   .dim .screen .sb{filter:brightness(.6)}
   </style></head><body><div class="glow"></div>
-  <h1>${t.title}</h1><p class="sub">${t.sub}</p>${logos}
+  <h1>${t.title}</h1>${scene.id === 'agents' ? '' : `<p class="sub">${t.sub}</p>`}${logos}
   <div class="dev ${notify ? 'dim' : ''}"><div class="screen">${ipadStatus(lang)}<img class="app" src="${shot}"><div class="home-ind"></div></div></div>${notes}
   <script>
   // The status bar and home indicator take the App's own top-bar and bottom colours.
