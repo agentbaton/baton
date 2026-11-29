@@ -83,6 +83,8 @@ async function upload(name, metadata, modules, migrations) {
     await new Promise((resolve) => setTimeout(resolve, 5000));
   }
   await cf('POST', `/workers/scripts/${name}/subdomain`, { enabled: false, previews_enabled: false });
+  // A version upload does not apply `observability` to a live script; its settings do.
+  if (metadata.observability) await cf('PATCH', `/workers/scripts/${name}/script-settings`, { observability: metadata.observability });
   console.log(`${name}: version ${version} live`);
 }
 
