@@ -30,6 +30,11 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1332, 2,
   await page.waitForTimeout(600);
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.complete || new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 3000); }))));
   await page.waitForTimeout(300);
+  // WebKit's overlay scrollbars ignore the CSS above while they fade: freeze every scroller (scrollTop is kept).
+  await page.evaluate(() => { for (const el of document.querySelectorAll('*')) { const o = getComputedStyle(el).overflowY;
+    if (o === 'auto' || o === 'scroll') { const t = el.scrollTop; el.style.setProperty('overflow-y', 'hidden', 'important'); el.scrollTop = t; } }
+    document.querySelectorAll('.si-track').forEach((n) => n.remove()); });
+  await page.waitForTimeout(300);
   await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
   if (logs.length) console.log(logs.join('\n'));
   await browser.close();
