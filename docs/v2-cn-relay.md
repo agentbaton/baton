@@ -58,7 +58,7 @@ Only REST and `/ws` go through it; R2 transfers, `dl.`, the homepage and the Web
 1. Create the relay in the relay AWS account (Lightsail micro, $7/month, 2 TB both ways):
    `AWS_PROFILE=relay REPORT_URL=https://monitor-report.agentbaton.app/relay/report REPORT_KEY=<key> server/cloudflare/relay/create.sh baton-relay-1 api-jp.agentbaton.app <admin-ip>/32`
    It prints the static IPv4 and the IPv6 address.
-   (a relay already running gets it by running `REPORT_URL=… REPORT_KEY=… setup.sh <hosts>` again).
+   A relay already running gets the report settings by running `REPORT_URL=… REPORT_KEY=… setup.sh <hosts>` again.
 2. Check that the static IP is reachable from mainland China (TCP 443 from several CN probes, e.g. Globalping): some
    AWS ranges are not (a Hong Kong `95.40.x` address was unreachable).
 3. Deploy with the entry: `deploy.mjs … --relay-domain api-jp.agentbaton.app --relay-ips <ipv4>,<ipv6> --zero-rtt`.

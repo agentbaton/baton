@@ -246,9 +246,9 @@ These override the sections above where they differ.
 
 ## 14. Usage points and the monthly cost cap (hosted service)
 
-- Operations monitoring of the hosted service (probes, alerts, the cap below) is not part of this repository. It reaches
-  the service only through Cloudflare's analytics and the `AccountObject` methods below, over a Durable Object binding
-  (`script_name`); no public route reaches them.
+- Operations monitoring of the hosted service (probes, alerts, the cap below) is not part of this repository. Besides probing the
+  public API, it reaches the service only through Cloudflare's analytics and the `AccountObject` methods below, over a Durable
+  Object binding (`script_name`); no public route reaches those methods.
 - **Usage points** (Workers Analytics Engine, `USAGE`, dataset `<name>_usage`; `usage.mjs`). Server side only: no content,
   and accounts appear only as `sha256(accountId)[:16]`. Points:
   - `active`: once per account and UTC day, at the first App. Carries platform from the User-Agent, country, network,
