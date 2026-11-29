@@ -52,9 +52,9 @@ export default {
 
     const headers = new Headers(request.headers);
     headers.delete('x-baton-account');
-    const { country = '', continent = '', longitude, asn = '' } = request.cf ?? {};
+    const { country = '', continent = '', longitude } = request.cf ?? {};
     headers.set('cf-ipcountry', country);
-    headers.set('x-baton-edge', JSON.stringify({ country, continent, lon: Number(longitude), asn })); // where to place a new account
+    headers.set('x-baton-edge', JSON.stringify({ continent, lon: Number(longitude) })); // where to place a new account
     headers.delete('accept-encoding'); // the edge compresses; core's gzip would be compressed again
     // Install scripts name the server from these: always the API host, whichever host was asked.
     headers.set('host', api.host);
@@ -75,7 +75,7 @@ export default {
       account = accountOf(headers.get('x-api-key') ?? '', env);
     }
     if (account) headers.set('x-baton-account', account);
-    const forwarded = new Request(url, { method: request.method, headers, body: request.body, cf: request.cf }); // cf: usage points
+    const forwarded = new Request(url, { method: request.method, headers, body: request.body });
     if (account) return env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded);
     publicServer ||= server(env, { table: createTable(env), sockets: remote(env), rpcInfo: async () => null,
       place: (account, hint) => env.ACCOUNT.get(env.ACCOUNT.idFromName(account), hint ? { locationHint: hint } : {}).colo() });

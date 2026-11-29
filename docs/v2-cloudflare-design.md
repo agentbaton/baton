@@ -27,7 +27,7 @@ AccountObject  (one per account, SQLite storage, WebSocket Hibernation API)
    ├─ account rows: META, devices, tokens (hashes), push devices        → "store" port
    ├─ relay: forwards frames between this account's sockets only        → "sockets" port
    └─ alerts: sealed alert → push devices → relay binding (no storage)  → "push" port
-IndexObject    (sharded by key prefix, SQLite): pairing codes, JOIN# recovery, per-IP rate limits, registration
+IndexObject    (sharded by key prefix, SQLite): pairing codes, JOIN# recovery, per-account rate limits, registration
 R2 bucket      attachments (t/<accountId>/…), Bridge package; prefix-scoped temporary credentials
 PushRelay      Worker with the APNs key (secret), reached only through a service binding
 ```
@@ -66,6 +66,8 @@ request) and requests; idle hibernated sockets and auto-answered pings cost noth
   still replaces its old socket. `monthly_limit` uses the same code (no App reconnect until restart).
 - **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host:
   over 200 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
+  Sign-in, recovery and pairing starts are also limited per address by the Worker's `RATE_LIMIT` binding (3 per minute per
+  Cloudflare location, `--rate-limit-namespace`; a failing binding lets the request through); self-hosted AWS keeps hourly `RATE#` rows.
 - **Code updates**: hibernated connections survive deploys; requests may reach the old version for ~20 s after a
   deploy (measured), so the protocol stays backward compatible within a release.
 
@@ -244,20 +246,15 @@ These override the sections above where they differ.
 11. **CPU**: server-side lists are already small and bounded (devices, push devices, feed `Limit=100`); Session,
     project and history lists come from the Bridge over the socket, not from the server.
 
-## 14. Usage points and the monthly cost cap (hosted service)
+## 14. The monthly cost cap (hosted service)
 
+- The hosted service records no usage statistics: no analytics dataset, no per-day or per-device records, Worker logs
+  are not persisted (live tail only), token rows carry no `lastSeen` (`LAST_SEEN: 'off'`), and per-address limits use
+  the `RATE_LIMIT` binding instead of stored rows.
 - Operations monitoring of the hosted service (probes, alerts, the cap below) is not part of this repository. Besides probing the
-  public API, it reaches the service only through Cloudflare's analytics and the `AccountObject` methods below, over a Durable
+  public API, it reaches the service only through Cloudflare's account-level analytics and the `AccountObject` methods below, over a Durable
   Object binding (`script_name`); no public route reaches those methods.
-- **Usage points** (Workers Analytics Engine, `USAGE`, dataset `<name>_usage`; `usage.mjs`). Server side only: no content,
-  and accounts appear only as `sha256(accountId)[:16]`. Points:
-  - `active`: once per account and UTC day, at the first App. Carries platform from the User-Agent, country, network,
-    and whether the account is new.
-  - `app` / `bridge`: once per App (token) / computer and day, with a hash of it. A computer's carries version and OS.
-  - `relay`: once per App or computer and day through the mainland-China relay.
-  - `conn` / `reject`: 1 in 10, with weight 10.
-  Use time is App connection seconds, summed over that day's connections.
 - **Cost cap**: an account object over the monthly cap gets `AccountObject.monthlyLimit(until 1st of next month UTC)`. That
-  closes every socket with **4429 `monthly_limit`**, refuses new upgrades with the same close, and persists the block in the
-  object's storage; the block covers the relay, REST stays open, and it lapses by itself when the month changes
+  closes every socket with **4429 `monthly_limit`**, refuses new upgrades with the same close, and persists the block time in the
+  object's storage (key `cap`; an older `usage` record is replaced on the next upgrade); the block covers the relay, REST stays open, and it lapses by itself when the month changes
   (`monthlyLimit(0)` lifts it). `purge(account)` empties a test account's object; `appCount(account)` counts its Apps with a token.
