@@ -20,20 +20,24 @@ const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === '
   <span>100%</span>
   <svg width="52" height="25" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 
+// Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here. iPad wording where the copy names the phone.
+const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+const IPAD_COPY = { en: { terminal: 'Your terminal,<br><em>on your iPad</em>' }, zh: { terminal: '电脑上的终端，<br><em>iPad 上直接用</em>' } };
 function ipadPage(scene, lang) {
   const [W, H] = SIZE.ipad;
-  const t = copy[lang][scene.id];
+  const t = { ...copy[lang][scene.id], ...(IPAD_COPY[lang][scene.id] && { title: IPAD_COPY[lang][scene.id] }) };
   const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-ipad.png`));
   const scrW = IPAD.devW - 2 * IPAD.bezel, pt = scrW / 1032;
   const top = scene.id === 'agents' ? IPAD.top + 150 : IPAD.top;
   const notify = scene.id === 'notify';
   const icon = img(path.join(__dirname, 'appicon.png'));
   const notes = notify ? `<div class="notes">${copy[lang].notifications.map((n) => `<div class="note"><img src="${icon}"><div class="nt"><b><i>${n.project}</i><span>${n.time}</span></b><b><i>${n.session}</i></b><div>${n.body}</div></div></div>`).join('')}</div>` : '';
-  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img class="${MONO.includes(i) ? 'mono' : ''}" src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   *{box-sizing:border-box;margin:0}
   body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;
     background:radial-gradient(120% 60% at 50% 0%,#1f3b73 0%,#0d1526 45%,#070b14 100%)}
+  .logos img.mono{filter:brightness(0) invert(.92)}
   .glow{position:absolute;width:2000px;height:1800px;left:50%;top:900px;transform:translateX(-50%);border-radius:50%;
     background:radial-gradient(circle,rgba(56,139,253,.26),rgba(56,139,253,0) 60%)}
   h1{position:relative;text-align:center;font-size:136px;line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:118px 120px 0}
