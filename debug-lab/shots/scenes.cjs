@@ -1,12 +1,23 @@
+// iPad: open the tool cards whose header matches, so the wide layout is not half empty.
+async function expand(page, res) {
+  for (const re of res) {
+    await page.evaluate((src) => { const h = [...document.querySelectorAll('.tool-header, .thinking-toggle')].find((n) => new RegExp(src).test(n.textContent.replace(/\s+/g, ' '))); h?.click(); }, re);
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(800);
+}
 const S = '#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';
 module.exports = {
   home: {},
-  approve: { route: S, run: async (page) => {
+  approve: { route: S, run: async (page, form) => {
+    if (form === 'ipad') await expand(page, ['Read', 'Run the checkout test 5', 'Edit']);
     await page.evaluate(() => window.__push({ action: 'permission_request', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r1',
       kind: 'tool', toolName: 'Bash', input: { command: 'git push origin fix/checkout', description: 'Push the branch' },
       sessionScope: { label: 'Allow git push in this session' } }));
   } },
-  live: { route: S, run: async (page) => {
+  live: { route: S, run: async (page, form) => {
+    if (form === 'ipad') { await expand(page, ['Read', 'Run the checkout test 5', 'Edit', 'Run the checkout test 20', 'Commit the fix']);
+      await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; }); return; }
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
     await page.evaluate(() => { const n = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && /^Edit$/.test(x.textContent.trim())); n?.scrollIntoView({ block: 'start' }); document.getElementById('content').scrollTop -= 120; });
@@ -40,6 +51,42 @@ const TERM = [
   '  \x1b[32m➜\x1b[0m  \x1b[1mLocal\x1b[0m:   \x1b[36mhttp://localhost:\x1b[1m3000\x1b[0m\x1b[36m/\x1b[0m',
   '  \x1b[2m➜  press h + enter to show help\x1b[0m',
 ].join('\r\n');
+// iPad shows ~70 rows: the status and diff that come before the log.
+const P = '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m ';
+const TERM_IPAD = [
+  P + 'git status --short',
+  ' \x1b[32mM\x1b[0m src/checkout.ts',
+  ' \x1b[31mM\x1b[0m README.md',
+  P + 'git diff --staged',
+  '\x1b[1mdiff --git a/src/checkout.ts b/src/checkout.ts\x1b[0m',
+  '\x1b[1mindex 4b1c2e0..9a7f3d1 100644\x1b[0m',
+  '\x1b[1m--- a/src/checkout.ts\x1b[0m',
+  '\x1b[1m+++ b/src/checkout.ts\x1b[0m',
+  '\x1b[36m@@ -1,5 +1,6 @@\x1b[0m',
+  ' export async function checkout(cart, gateway) {',
+  '   const order = { total: cart.total, status: "pending" };',
+  '\x1b[31m-  const charge = gateway.charge(order.total);\x1b[0m',
+  '\x1b[31m-  return { ...order, status: "paid" };\x1b[0m',
+  '\x1b[32m+  const charge = await gateway.charge(order.total);\x1b[0m',
+  '\x1b[32m+  await charge.confirmed();\x1b[0m',
+  '\x1b[32m+  return { ...order, status: charge.status };\x1b[0m',
+  ' }',
+  P + 'git commit -m "Wait for payment confirmation"',
+  '[fix/checkout 3f2a91c] Wait for payment confirmation',
+  ' 1 file changed, 3 insertions(+), 2 deletions(-)',
+  P + 'npm run build',
+  '',
+  '\x1b[1m> storefront@1.4.0 build\x1b[0m',
+  '\x1b[1m> vite build\x1b[0m',
+  '',
+  '\x1b[36mvite v6.2.0 \x1b[32mbuilding for production...\x1b[0m',
+  '\x1b[32m✓\x1b[0m 128 modules transformed.',
+  '\x1b[2mdist/\x1b[0mindex.html                 \x1b[2m  0.46 kB │ gzip:  0.30 kB\x1b[0m',
+  '\x1b[2mdist/\x1b[0m\x1b[35massets/index-4f9c1a.css  \x1b[0m\x1b[2m  8.12 kB │ gzip:  2.41 kB\x1b[0m',
+  '\x1b[2mdist/\x1b[0m\x1b[36massets/index-b83e27.js   \x1b[0m\x1b[2m142.37 kB │ gzip: 45.88 kB\x1b[0m',
+  '\x1b[32m✓ built in 1.94s\x1b[0m',
+  '',
+].join('\r\n') + '\r\n' + TERM;
 async function terminalMock(page, text = TERM) {
   await page.evaluate((screen) => {
     let seq = 0;
@@ -57,17 +104,21 @@ async function terminalMock(page, text = TERM) {
     };
   }, text);
 }
-module.exports.terminal = { route: S, run: async (page) => {
-  await terminalMock(page);
+module.exports.terminal = { route: S, run: async (page, form) => {
+  await terminalMock(page, form === 'ipad' ? TERM_IPAD : TERM);
   await page.click('[title*="erminal" i]');
   await page.waitForTimeout(2500);
 } };
 module.exports.terminalMock = terminalMock;
-module.exports.git = { route: S, run: async (page) => {
+module.exports.git = { route: S, run: async (page, form) => {
   await page.click('[title="Git" i], [title*="Git"]');
   await page.waitForTimeout(2500);
   await page.getByText('Graph', { exact: true }).first().click();
   await page.waitForTimeout(2000);
+  if (form === 'ipad') for (const t of ['Add checkout test']) {
+    await page.locator('.git-commit', { hasText: t }).first().click();
+    await page.waitForTimeout(1200);
+  }
 } };
 module.exports.files = { route: S, run: async (page) => {
   await page.click('[title*="Files" i], [title*="File"]');

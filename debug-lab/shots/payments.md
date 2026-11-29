@@ -22,3 +22,20 @@ sequenceDiagram
 
 > [!NOTE]
 > Test cards are listed in `docs/testing.md`.
+
+## Retries
+
+A failed charge is retried with exponential backoff:
+
+```ts
+export const retry = async (fn, tries = 3) => {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) { if (i + 1 === tries) throw e; await sleep(2 ** i * 500); }
+  }
+};
+```
+
+- Card declines are **not** retried.
+- Gateway timeouts are retried up to 3 times.
+- Every attempt is logged with the order id.

@@ -13,7 +13,72 @@ const statusBar = `<div class="sb"><span>9:41</span><span class="sbr">
   <svg width="56" height="40" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
   <svg width="86" height="40" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 
+// iPad 13" portrait: 1032×1376 pt screen = 24 pt status bar + 1332 pt App (out/*-ipad.png @2x) + 20 pt home indicator.
+const IPAD = { devW: 1640, top: 610, bezel: 28 };
+const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === 'zh' ? '6月9日 周二' : 'Tue Jun 9'}</span><span class="sbr">
+  <svg width="34" height="24" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
+  <span>100%</span>
+  <svg width="52" height="25" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
+
+function ipadPage(scene, lang) {
+  const [W, H] = SIZE.ipad;
+  const t = copy[lang][scene.id];
+  const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-ipad.png`));
+  const scrW = IPAD.devW - 2 * IPAD.bezel, pt = scrW / 1032;
+  const top = scene.id === 'agents' ? IPAD.top + 150 : IPAD.top;
+  const notify = scene.id === 'notify';
+  const icon = img(path.join(__dirname, 'appicon.png'));
+  const notes = notify ? `<div class="notes">${copy[lang].notifications.map((n) => `<div class="note"><img src="${icon}"><div class="nt"><b><i>${n.project}</i><span>${n.time}</span></b><b><i>${n.session}</i></b><div>${n.body}</div></div></div>`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+  *{box-sizing:border-box;margin:0}
+  body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;
+    background:radial-gradient(120% 60% at 50% 0%,#1f3b73 0%,#0d1526 45%,#070b14 100%)}
+  .glow{position:absolute;width:2000px;height:1800px;left:50%;top:900px;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(circle,rgba(56,139,253,.26),rgba(56,139,253,0) 60%)}
+  h1{position:relative;text-align:center;font-size:136px;line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:118px 120px 0}
+  h1 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
+  p.sub{position:relative;text-align:center;font-size:58px;line-height:1.3;color:#9fb0c8;margin:36px 160px 0;font-weight:500}
+  .dev{position:absolute;left:50%;transform:translateX(-50%);top:${top}px;width:${IPAD.devW}px;border-radius:${IPAD.bezel + 58}px;padding:${IPAD.bezel}px;
+    background:linear-gradient(145deg,#3a4150,#151a23 40%,#2b313d);box-shadow:0 60px 160px rgba(0,0,0,.6),inset 0 0 0 3px rgba(255,255,255,.1)}
+  .dev:before{content:'';position:absolute;top:${IPAD.bezel / 2 - 5}px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#0b0e13;box-shadow:inset 0 0 0 2px #232a35}
+  .screen{position:relative;border-radius:58px;overflow:hidden;background:#0d1117}
+  .screen img.app{display:block;width:100%}
+  .sb{display:flex;justify-content:space-between;align-items:center;height:${24 * pt}px;padding:${4 * pt}px ${22 * pt}px 0 ${28 * pt}px;font-size:${15 * pt}px;
+    font-weight:600;letter-spacing:.01em;background:var(--bar,#161b22);color:#f0f6fc;fill:#f0f6fc}
+  .sbr{display:flex;gap:${6 * pt}px;align-items:center}
+  .home-ind{height:${20 * pt}px;background:var(--foot,#0d1117);position:relative}
+  .home-ind:after{content:'';position:absolute;left:50%;bottom:${7 * pt}px;transform:translateX(-50%);width:${200 * pt}px;height:${5 * pt}px;border-radius:9px;background:#f0f6fc}
+  .logos{position:relative;display:flex;justify-content:center;gap:40px;margin-top:60px}
+  .logos img{width:120px;height:120px;padding:24px;border-radius:34px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+  .notes{position:absolute;left:50%;transform:translateX(-50%);top:${top + IPAD.bezel + 24 * pt + 30}px;width:1240px;display:flex;flex-direction:column;gap:26px;z-index:3}
+  .note{display:flex;gap:32px;align-items:center;padding:34px 40px;border-radius:48px;background:rgba(40,44,52,.84);backdrop-filter:blur(30px);
+    box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.07)}
+  .note img{width:96px;height:96px;border-radius:22px;flex:none}
+  .nt{flex:1;min-width:0;font-size:40px;line-height:1.3;color:#d7dde6}
+  .nt b{display:flex;justify-content:space-between;gap:20px;font-weight:700;white-space:nowrap;color:#f0f6fc}
+  .nt b i{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+  .nt b span{font-weight:400;color:#9aa4b2;font-size:34px;flex:none}
+  .dim .screen img.app,.dim .screen .home-ind{filter:brightness(.45) blur(2px)}
+  .dim .screen .sb{filter:brightness(.6)}
+  </style></head><body><div class="glow"></div>
+  <h1>${t.title}</h1><p class="sub">${t.sub}</p>${logos}
+  <div class="dev ${notify ? 'dim' : ''}"><div class="screen">${ipadStatus(lang)}<img class="app" src="${shot}"><div class="home-ind"></div></div></div>${notes}
+  <script>
+  // The status bar and home indicator take the App's own top-bar and bottom colours.
+  {
+  const im = document.querySelector('img.app');
+  const px = (y) => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d');
+    g.drawImage(im, 4, y, 1, 1, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')'; };
+  const done = () => { document.body.style.setProperty('--bar', px(4)); document.body.style.setProperty('--foot', px(im.naturalHeight - 2)); document.body.dataset.ready = 1; };
+  if (im.complete) done(); else im.onload = done;
+  }
+  </script>
+  </body></html>`;
+}
+
 function page(scene, lang, form) {
+  if (form === 'ipad') return ipadPage(scene, lang);
   const [W, H] = SIZE[form];
   const t = copy[lang][scene.id];
   const phone = form === 'phone';
@@ -67,11 +132,13 @@ function notifications(list) {
   const [W, H] = SIZE[form];
   const browser = await chromium.launch();
   const p = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  p.on('pageerror', (e) => console.log('pageerror', e.message));
   fs.mkdirSync(`final/${lang}-${form}`, { recursive: true });
   for (const [i, scene] of copy.scenes.entries()) {
     if (only.length && !only.includes(scene.id)) continue;
     await p.setContent(page(scene, lang, form), { waitUntil: 'load' });
     await p.waitForTimeout(300);
+    if (form === 'ipad') await p.waitForSelector('body[data-ready]', { state: 'attached' });
     await p.screenshot({ path: `final/${lang}-${form}/${i + 1}-${scene.id}.png` });
     console.log('wrote', `${i + 1}-${scene.id}`);
   }

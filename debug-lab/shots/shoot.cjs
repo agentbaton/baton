@@ -1,7 +1,7 @@
 // node shoot.cjs <scene> [phone|ipad] — captures one scene of scenes.cjs on the real App with the mock data.
 const pw = require('./tools/node_modules/playwright'); const chromium = pw[process.env.BROWSER || 'chromium']; const { devices } = pw;
 const scenes = require('./scenes.cjs');
-const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2, 'iPad Pro 11'] };
+const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1332, 2, 'iPad Pro 11'] };
 (async () => {
   const [name, form = 'phone'] = process.argv.slice(2);
   require('fs').mkdirSync(`out/${process.env.SHOT_LANG || 'en'}`, { recursive: true });
@@ -11,7 +11,9 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
     userAgent: devices[ua].userAgent, colorScheme: 'dark' });
   await ctx.addInitScript(() => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
-    localStorage.setItem('baton-theme', 'dark'); }, null);
+    localStorage.setItem('baton-theme', 'dark');
+    document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style');
+      st.textContent = '*{scrollbar-width:none!important}::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'; document.head.append(st); }); }, null);
   await ctx.addInitScript((lang) => localStorage.setItem('shotsLang', lang), process.env.SHOT_LANG || 'en');
   const page = await ctx.newPage();
   const logs = [];
@@ -19,7 +21,7 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   await page.route(/\/api\//, (r) => r.fulfill({ json: {} }));
   await page.goto(`http://localhost:${process.env.PORT || 5180}/index.html` + (scene.route || ''));
   await page.waitForTimeout(1500);
-  if (scene.run) await scene.run(page);
+  if (scene.run) await scene.run(page, form);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
   if (logs.length) console.log(logs.join('\n'));

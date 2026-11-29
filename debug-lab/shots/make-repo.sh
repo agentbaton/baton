@@ -1,12 +1,20 @@
 #!/bin/bash
 # The storefront demo repository the Git and Files screens read (real git, fixed dates).
 set -e
-HERE="$(cd "$(dirname "$0")" && pwd)"; R="$1/storefront"; mkdir -p "$R"; cd "$R"; rm -rf .git src docs public package.json README.md
+HERE="$(cd "$(dirname "$0")" && pwd)"; R="$1/storefront"; rm -rf "$R"; mkdir -p "$R"; cd "$R"
 git init -q -b main; git config user.name "Alex Chen"; git config user.email alex@example.com; mkdir -p src docs public
 c(){ export GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1"; git add -A; git commit -q -m "$2"; }
 w(){ mkdir -p "$(dirname "$1")"; printf "$2" > "$1"; }
 cp "$HERE/payments.md" docs/payments.md
-w README.md '# Storefront\n\nThe Acme web shop.\n'; c 2026-11-20T10:00 "Initial storefront"
+w README.md '# Storefront\n\nThe Acme web shop.\n'; c 2026-11-12T10:00 "Initial storefront"
+w vite.config.ts 'export default {};\n'; c 2026-11-13T09:30 "Set up Vite"
+w src/product.ts 'export const product = (id) => id;\n'; c 2026-11-14T11:15 "Product page"
+git checkout -q -b feat/accounts; w src/auth.ts 'export const signIn = (email) => email;\n'; c 2026-11-15T10:20 "Sign in with email"
+w src/reset.ts 'export const reset = (email) => email;\n'; c 2026-11-16T16:45 "Password reset"
+git checkout -q main; w src/header.ts 'export const header = () => null;\n'; c 2026-11-17T09:05 "Fix header layout on small screens"
+export GIT_AUTHOR_DATE=2026-11-18T12:00 GIT_COMMITTER_DATE=2026-11-18T12:00; git merge -q --no-ff feat/accounts -m "Merge feat/accounts"; git branch -q -D feat/accounts
+w src/orders.ts 'export const orders = [];\n'; c 2026-11-19T14:30 "Order history"
+w src/i18n.ts 'export const t = (k) => k;\n'; c 2026-11-20T10:00 "Translate the cart page"
 w src/cart.ts 'export const total = (c) => c.items.reduce((s, i) => s + i.price * i.qty, 0);\n'; c 2026-11-21T09:00 "Cart model"
 w src/catalog.ts 'export const products = [];\n'; c 2026-11-22T14:20 "Product catalog"
 w src/search.ts 'export const search = (q) => q;\n'; c 2026-11-24T11:05 "Search products by name"
