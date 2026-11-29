@@ -25,6 +25,8 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   await page.waitForTimeout(1500);
   if (scene.run) await scene.run(page, form);
   await page.waitForTimeout(600);
+  // Capture the "✢ Verb..." status between its typing animations, not mid-word.
+  if (form === 'desktop') await page.waitForFunction(() => !document.querySelector('.cc-cursor'), null, { timeout: 4000 }).catch(() => {});
   await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
   if (logs.length) console.log(logs.join('\n'));
   await browser.close();

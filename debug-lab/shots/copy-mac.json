@@ -1,0 +1,28 @@
+{
+ "scenes": [
+  { "id": "terminal", "shot": "terminal", "tab": 0 },
+  { "id": "home", "shot": "home", "tab": "home" },
+  { "id": "approve", "shot": "approveFiles", "tab": 0 },
+  { "id": "git", "shot": "git", "tab": 0 },
+  { "id": "files", "shot": "files", "tab": 0 },
+  { "id": "agents", "shot": "live", "tab": 0 }
+ ],
+ "en": {
+  "tabs": ["Fix the flaky checkout test", "Upgrade to React Native 0.80", "Add retries to the S3 uploader"],
+  "terminal": { "title": "Your agents, <em>on every screen</em>", "sub": "Chat and a real terminal side by side on your Mac" },
+  "home": { "title": "Every computer, <em>one window</em>", "sub": "All your sessions on Mac, Linux and Windows, live" },
+  "approve": { "title": "Approve without <em>leaving your seat</em>", "sub": "Answer any agent's prompt, whichever computer it runs on" },
+  "git": { "title": "Review, commit <em>and push</em>", "sub": "Changes and the full commit graph, right next to the chat" },
+  "files": { "title": "Preview <em>anything</em>", "sub": "Markdown, diagrams, PDF, Office and video" },
+  "agents": { "title": "Works with the agents <em>you already use</em>", "sub": "Finds the sessions on your computers. Nothing to change." }
+ },
+ "zh": {
+  "tabs": ["修复不稳定的结账测试", "升级到 React Native 0.80", "给 S3 上传加上重试"],
+  "terminal": { "title": "你的 Agent，<em>每块屏幕都在</em>", "sub": "在 Mac 上，对话和真实终端并排" },
+  "home": { "title": "所有电脑，<em>一个窗口</em>", "sub": "Mac、Linux、Windows 上的所有 Session，实时可见" },
+  "approve": { "title": "坐着不动，<em>随时审批</em>", "sub": "不管 Agent 跑在哪台电脑上，都在这里点一下" },
+  "git": { "title": "查看改动、<em>提交和推送</em>", "sub": "改动列表和完整的提交图，就在对话旁边" },
+  "files": { "title": "什么文件<em>都能预览</em>", "sub": "Markdown、图表、PDF、Office 和视频" },
+  "agents": { "title": "支持你正在用的<em>各种 Agent</em>", "sub": "自动发现电脑上已有的 Session，什么都不用改" }
+ }
+}
