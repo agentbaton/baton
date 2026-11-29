@@ -9,8 +9,8 @@ const FPS = 30, TOTAL = 600, APP_END = 540;
 const FORM = { phone: { W: 443, H: 960, dpr: 2, band: 170, px: [886, 1920] }, ipad: { W: 800, H: 1067, dpr: 1.5, band: 160, px: [1200, 1600] } }[form];
 const SEG = [0, 3, 9, 12.5, 15, 18];
 const CAP = {
-  en: [['Your agents,', 'in your pocket'], ['Watch it work,', 'live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git']],
-  zh: [['你的 Agent，', '随身带着'], ['实时', '看它干活'], ['随时随地', '审批'], ['需要你时，', '立刻知道'], ['终端、文件', '和 Git']],
+  en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git']],
+  zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git']],
 }[lang];
 const END = { en: ['Baton - Remote Agents', 'Free · No sign-up'], zh: ['Baton - Remote Agents', '免费 · 无需注册'] }[lang];
 const ASSETS = path.resolve(__dirname, '../../../web/public/assets');
