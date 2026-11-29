@@ -6,9 +6,10 @@ module.exports = {
       kind: 'tool', toolName: 'Bash', input: { command: 'git push origin fix/checkout', description: 'Push the branch' },
       sessionScope: { label: 'Allow git push in this session' } }));
   } },
-  live: { route: S, run: async (page) => {
+  live: { route: S, run: async (page, form) => {
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
+    if (form === 'desktop') return page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
     await page.evaluate(() => { const n = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && /^Edit$/.test(x.textContent.trim())); n?.scrollIntoView({ block: 'start' }); document.getElementById('content').scrollTop -= 120; });
   } },
 };
@@ -76,4 +77,12 @@ module.exports.files = { route: S, run: async (page) => {
   await page.waitForTimeout(1200);
   await page.getByText('payments.md', { exact: true }).first().click();
   await page.waitForTimeout(4000);
+} };
+// Desktop: the approval prompt with the project's Files docked beside the chat.
+module.exports.approveFiles = { route: S, run: async (page) => {
+  await page.click('[title*="Files" i], [title*="File"]');
+  await page.waitForTimeout(1500);
+  await page.getByText('src', { exact: true }).first().click().catch(() => {});
+  await page.waitForTimeout(1000);
+  await module.exports.approve.run(page);
 } };

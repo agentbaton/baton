@@ -16,7 +16,7 @@ function devApiUrl() {
 export default defineConfig({
   root: 'web',
   base: './',
-  cacheDir: '../node_modules/.vite',
+  cacheDir: process.env.SHOTS_VITE_CACHE || '../node_modules/.vite',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
