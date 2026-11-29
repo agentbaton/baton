@@ -1,7 +1,7 @@
 #!/bin/bash
 # regress.sh <apps dir> <out> <device type name> [variants]: SDK 26 (A) vs SDK 27 (C) regression pass on one simulator.
 # Each cold launch advances duo-tour.js's scene: home, session, approve, home, ...
-# Per variant: L1 home (first launch, storyboard) + rotation, L2 session (snapshot) + rotation + keyboard, L3 approve,
+# Per variant: L0 home/session/approve without rotation (safe-area on later cold starts), L1 home (first launch, storyboard) + rotation, L2 session (snapshot) + rotation + keyboard, L3 approve,
 # system light: L4 home (launch snapshot must stay dark), web theme -> light: L5 session, L6 approve (light snapshot), L7 home.
 set -uo pipefail
 IN="$1"; OUT="$2"; DEV="$3"; VARIANTS="${4:-A C}"
@@ -81,6 +81,8 @@ for V in $VARIANTS; do
   xcrun simctl install "$U" "$APP" || { note "install failed $V"; continue; }
   xcrun simctl spawn "$U" log stream --style compact --predicate 'eventMessage CONTAINS "BATONPROBE" OR eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS[c] "keyboard"' > "$D/stream-$V.txt" 2>&1 &
   LP=$!
+  # L0*: no rotation yet, so a second cold start shows whether --sat survives without an orientation change.
+  cold "$V-L0-home-install" 14; stop; cold "$V-L0b-session-2nd" 12; stop; cold "$V-L0c-approve-3rd" 12; stop
   cold "$V-L1-home" 14; uitest "$V-L1-home" testHome; stop; splash "$V-after-L1"
   cold "$V-L2-session" 12; uitest "$V-L2-session" testSession; stop; splash "$V-after-L2"
   cold "$V-L3-approve" 12; stop

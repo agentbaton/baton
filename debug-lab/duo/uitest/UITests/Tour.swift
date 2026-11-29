@@ -32,17 +32,19 @@ final class Tour: XCTestCase {
         save(n)
     }
 
-    func rotate() {
-        save("portrait")
-        turn(.landscapeLeft, "landL")
-        turn(.landscapeRight, "landR")
-        turn(.portrait, "portrait2")
+    func rotate(_ s: String = "") {
+        save("portrait\(s)")
+        turn(.landscapeLeft, "landL\(s)")
+        turn(.landscapeRight, "landR\(s)")
+        turn(.portrait, "portrait2\(s)")
     }
 
     func testHome() { rotate() }
 
     func testSession() {
         rotate()
+        rotate("-r2")
+        rotate("-r3")
         let input = app.textViews.firstMatch
         log("input exists=\(input.waitForExistence(timeout: 5)) frame=\(input.frame)")
         guard input.exists else { return }
