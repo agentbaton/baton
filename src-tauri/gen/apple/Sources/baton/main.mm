@@ -807,9 +807,10 @@ static void baton_probe(void) {
             UIView *v = w.rootViewController.view ?: w;
             NSMutableString *r = [NSMutableString string];
             if (@available(iOS 27.1, *)) {
-                for (UIViewReservedRegionKind *k in @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind]) {
-                    for (UIViewReservedRegion *g in [v reservedRegionsOfKind:k options:UIViewReservedRegionQueryOptionsIncludeInactive]) {
-                        [r appendFormat:@"%@ %@ m=%@ active=%d; ", k == UIViewReservedRegionKind.occlusionRegionKind ? @"occ" : @"div",
+                NSArray *kinds = @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind];
+                for (NSUInteger ki = 0; ki < kinds.count; ki++) {
+                    for (UIViewReservedRegion *g in [v reservedRegionsOfKind:kinds[ki] options:UIViewReservedRegionQueryOptionsIncludeInactive]) {
+                        [r appendFormat:@"%@(%@) %@ m=%@ active=%d; ", ki == 0 ? @"occ" : @"div", [g.kind isEqual:kinds[0]] ? @"isOcc" : @"isDiv",
                             NSStringFromCGRect(g.frame), NSStringFromUIEdgeInsets(g.margins), g.isActive];
                     }
                 }
@@ -840,6 +841,11 @@ int main(int argc, char * argv[]) {
 	// The system writes or refreshes the launch snapshots during the first seconds after launch.
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_sync_launch_snapshots(); });
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
+		[NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+			NSLog(@"BATONPROBE-EV deviceOrientation=%ld", (long)UIDevice.currentDevice.orientation); }];
+	});
 	ffi::start_app();
 	return 0;
 }
