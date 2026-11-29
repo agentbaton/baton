@@ -66,50 +66,46 @@ footer a:hover{color:var(--text)}
 <article class="en">
 <h1>Privacy Policy</h1>
 <p class="date">Effective November 30, 2026</p>
-<p>Baton lets you view and continue the coding-agent Sessions running on your own computer from your other devices. Baton is designed so that we cannot read your conversations, code or files.</p>
-<p>This policy covers the Baton apps, the Bridge and the hosted service at agentbaton.app. If you connect Baton to a server you run yourself, the data on that server stays with you.</p>
+<p>Baton lets you view and continue the coding-agent Sessions running on your own computer from your other devices. It is designed so that we cannot read your conversations, code or files.</p>
 
 <h2>Who we are</h2>
-<p>Baton (“we”) operates the Baton apps, the Bridge and the hosted service at agentbaton.app. For questions or requests, contact <a href="mailto:support@agentbaton.app">support@agentbaton.app</a>.</p>
+<p>Baton (“we”) operates the Baton apps, the Bridge and the hosted service at agentbaton.app, which this policy covers. If you connect Baton to your own server, its data stays with you. Contact: <a href="mailto:support@agentbaton.app">support@agentbaton.app</a>.</p>
 
 <h2>What our servers store</h2>
-<p>To connect your devices and keep your account working, our servers store:</p>
 <ul>
-<li><strong>Your account:</strong> a random account ID, the date it was created, a fingerprint of your account key, and recovery data: a value derived from your recovery phrase, stored as a hash, and your account key and recovery phrase, each encrypted so that we cannot open them.</li>
-<li><strong>Your phones, tablets and browsers:</strong> for each one, its type as it reports it when it joins (such as “iPhone” or “Safari on Mac”), the date it joined, a hash of its access token and a hash of a random installation ID.</li>
-<li><strong>Your computers:</strong> for each one, a random ID, the date it joined, its name encrypted with your account key so that we cannot read it, a keyed tag of the name that prevents the same name from being added twice, and a hash of its access token.</li>
-<li><strong>Push notification tokens:</strong> the push token of each iOS device that allows notifications, together with the device it belongs to. A token is deleted when you remove the device and expires about 30 days after the app last registered it.</li>
-<li><strong>Pairing codes:</strong> while you add a device, a one-time code stored as a hash, your account key encrypted for that code, the random ID of the computer being added and the type of the device that approves it. A code stops working when it is used or after 15 minutes. A used code is deleted at once, and an unused one about a day after it expires.</li>
-<li><strong>Abuse protection:</strong> the number of recent recovery attempts for each account, counted per hour and deleted within about a day. To keep the service affordable, we check each account’s monthly use of the service in Cloudflare’s metrics. An account over the limit is paused until the start of the next month (UTC); we keep its account ID, the time of the pause and that month’s cost for up to 40 days, including in alert emails to our operators.</li>
+<li><strong>Your account:</strong> a random account ID, its creation date, a fingerprint of your account key, and recovery data: a hash derived from your recovery phrase, plus your account key and recovery phrase, encrypted so that we cannot open them.</li>
+<li><strong>Phones, tablets and browsers:</strong> each one’s type (such as “iPhone” or “Safari on Mac”), the date it joined, and hashes of its access token and of a random installation ID.</li>
+<li><strong>Computers:</strong> each one’s random ID, the date it joined, its name encrypted with your account key, a keyed tag of the name to prevent duplicates, and a hash of its access token.</li>
+<li><strong>Push tokens</strong> of iOS devices that allow notifications. They are deleted when you remove the device and expire about 30 days after the app last registered them.</li>
+<li><strong>Pairing codes:</strong> while you add a device, a one-time code (stored as a hash), your account key encrypted for that code, and the IDs or types of the devices involved. A code expires after 15 minutes and is deleted within about a day.</li>
+<li><strong>Abuse protection:</strong> a count of recent recovery attempts per account, deleted within about a day. We also check each account’s monthly use in Cloudflare’s metrics; an account over the limit is paused until the next month, and we keep its ID, pause time and cost for up to 40 days.</li>
 </ul>
-<p>We use this data only to provide the service. We do not collect usage statistics about you; to run the service we keep only aggregate figures for the whole service, such as the number of connected accounts, error counts and costs, for 35 days. We do not show advertising, do not track you across apps or websites and do not sell data.</p>
+<p>We use this data only to provide the service. We do not collect usage statistics about you; we keep only service-wide totals, such as connected accounts, errors and costs, for 35 days. We do not show advertising, track you or sell data.</p>
 
 <h2>Network data</h2>
-<p>We do not keep IP addresses. Cloudflare processes network data such as IP addresses to deliver the service and to protect it from abuse: its rate-limit counters expire within a minute, and it keeps a log of requests it blocks. Our servers give your apps and computers a signed copy of their own IP address, valid for 7 days, which they send back with some requests so that rate limits apply to them; we do not store it.</p>
-<p>While a device is connected, the service keeps the connection’s account, device, role and access-token hash (and, for a computer, its public key) with the connection, only for as long as the connection lasts.</p>
+<p>We do not keep IP addresses. Cloudflare processes them to deliver the service and protect it from abuse; its rate-limit counters expire within a minute, and it logs requests it blocks. For rate limiting, our servers give your devices a signed copy of their own IP address, valid for 7 days, which we do not store.</p>
 
 <h2>Your content</h2>
 <ul>
-<li><strong>Sessions and messages</strong> are end-to-end encrypted between your devices and your computer. They pass through the service as encrypted data and are never stored on our servers.</li>
-<li><strong>Files you transfer</strong>, such as images you attach or files you open, are end-to-end encrypted before they leave your device, whatever their type or size. They pass through temporary storage that cannot read their contents; the storage sees only each file’s type, approximate size and upload time. Files are deleted automatically, normally within a day.</li>
-<li><strong>Notifications</strong> are encrypted by your computer and decrypted by your device. To deliver one, the service and, on iOS, Apple receive the push token, the time of the notification and the identifiers of the account, the computer and the Session it refers to (for some agents a Session identifier includes its creation time). We do not store them.</li>
+<li><strong>Sessions and messages</strong> are end-to-end encrypted between your devices and your computer and are never stored on our servers.</li>
+<li><strong>Files you transfer</strong> are end-to-end encrypted before they leave your device and pass through temporary storage, which sees only each file’s type, approximate size and upload time. They are deleted automatically, normally within a day.</li>
+<li><strong>Notifications</strong> are encrypted by your computer and decrypted by your device. To deliver them, the service and, on iOS, Apple receive the push token, the time and the IDs of the account, computer and Session concerned; we do not store them.</li>
 </ul>
 
 <h2>Data on your devices</h2>
-<p>The apps keep your sign-in, your account key, an installation ID, and the Sessions, files and images you have viewed on your device. The Bridge keeps its configuration and keys on your computer. This data is not sent to us except as described above.</p>
+<p>The apps keep your sign-in, account key, installation ID and the Sessions, files and images you have viewed on your device; the Bridge keeps its configuration and keys on your computer.</p>
 
 <h2>Service providers</h2>
 <ul>
-<li><strong>Cloudflare</strong> hosts the website, the service and the temporary file storage, as described above. Email you send to <a href="mailto:support@agentbaton.app">support@agentbaton.app</a> is forwarded by Cloudflare to our mailbox, and we keep it to answer you.</li>
-<li><strong>Apple</strong> delivers notifications to iOS devices through Apple Push Notification service.</li>
-<li><strong>Amazon Web Services</strong> hosts network entry points that some users connect through to reach the service. They forward encrypted connections without decrypting them, process network data such as IP addresses only to do so, and keep no connection logs.</li>
-<li><strong>jsDelivr</strong> serves the document viewers (PDF, Office documents, math and diagrams) that the apps load when you open such content.</li>
-<li><strong>nodejs.org, npmmirror.com and the npm registry</strong> provide Node.js and the Bridge’s packages when you install or update the Bridge.</li>
+<li><strong>Cloudflare</strong> hosts the website, the service and the temporary file storage, and forwards email sent to <a href="mailto:support@agentbaton.app">support@agentbaton.app</a> to our mailbox; we keep such email to answer you.</li>
+<li><strong>Apple</strong> delivers notifications to iOS devices.</li>
+<li><strong>Amazon Web Services</strong> hosts network entry points that some users connect through. They forward encrypted connections without decrypting them and keep no logs.</li>
+<li><strong>jsDelivr</strong> serves the viewers for PDF, Office documents, math and diagrams.</li>
+<li><strong>nodejs.org, npmmirror.com and the npm registry</strong> provide Node.js and packages when you install or update the Bridge.</li>
 </ul>
 
 <h2>Your choices and deletion</h2>
-<p>You can remove a device in the App. Its records, access token and push token are deleted, and a removed computer stops its Bridge and deletes its keys and configuration (an offline computer does so when it next connects).</p>
-<p>You can delete your account in the App. Everything our servers store for it is deleted. Files in temporary storage, pairing codes and rate-limit records are deleted within about a day, and a pause record, if any, as described above. You can also email us to request deletion.</p>
+<p>Removing a device in the App deletes its records and tokens; a removed computer stops its Bridge and deletes its keys and configuration, when it next connects if offline. Deleting your account in the App deletes everything our servers store for it; temporary files, pairing codes and rate-limit records go within about a day, and a pause record as described above. You can also email us to request deletion.</p>
 
 <h2>Children</h2>
 <p>Baton is a tool for software developers and is not directed at children under 13. We do not knowingly collect personal information from children under 13.</p>
@@ -121,50 +117,46 @@ footer a:hover{color:var(--text)}
 <article class="zh" lang="zh-CN">
 <h1>隐私政策</h1>
 <p class="date">生效日期：2026 年 11 月 30 日</p>
-<p>Baton 让你在其他设备上查看并继续使用自己电脑上运行的编程 Agent Session。Baton 在设计上保证我们无法读取你的对话、代码和文件。</p>
-<p>本政策适用于 Baton App、Bridge 以及 agentbaton.app 上的托管服务。如果你把 Baton 连接到自己运行的服务器，该服务器上的数据由你自己掌握。</p>
+<p>Baton 让你在其他设备上查看并继续使用自己电脑上运行的编程 Agent Session。它在设计上保证我们无法读取你的对话、代码和文件。</p>
 
 <h2>我们是谁</h2>
-<p>Baton（“我们”）运营 Baton App、Bridge 以及 agentbaton.app 上的托管服务。如有疑问或请求，请联系 <a href="mailto:support@agentbaton.app">support@agentbaton.app</a>。</p>
+<p>Baton（“我们”）运营 Baton App、Bridge 以及 agentbaton.app 上的托管服务，本政策适用于这些产品和服务。如果你把 Baton 连接到自己的服务器，其中的数据由你自己掌握。联系方式：<a href="mailto:support@agentbaton.app">support@agentbaton.app</a>。</p>
 
 <h2>我们的服务器保存的数据</h2>
-<p>为了连接你的设备并维持账户正常使用，我们的服务器保存以下数据：</p>
 <ul>
-<li><strong>你的账户：</strong>随机生成的账户 ID、创建日期、账户密钥的指纹，以及恢复资料：由恢复短语推导出的值（只保存其哈希），以及分别加密、我们无法解开的账户密钥和恢复短语。</li>
-<li><strong>你的手机、平板和浏览器：</strong>每台设备加入时自报的类型（例如“iPhone”或“Safari on Mac”）、加入日期、访问令牌的哈希，以及一个随机安装 ID 的哈希。</li>
-<li><strong>你的电脑：</strong>每台电脑的随机 ID、加入日期、用你的账户密钥加密的电脑名称（我们无法读取）、一个用于防止重复添加同名电脑的名称标签（经过密钥处理），以及访问令牌的哈希。</li>
-<li><strong>推送通知令牌：</strong>每台允许通知的 iOS 设备的推送令牌，以及它所属的设备。移除设备时删除；App 最后一次登记后约 30 天过期。</li>
-<li><strong>配对码：</strong>添加设备期间，一个一次性配对码（只保存其哈希）、为该配对码加密的账户密钥、被添加电脑的随机 ID，以及批准该电脑的设备类型。配对码使用后或 15 分钟后失效；已使用的立即删除，未使用的在过期约一天后删除。</li>
-<li><strong>防滥用：</strong>每个账户近期的恢复尝试次数，按小时计数，约一天内删除。为控制服务成本，我们会通过 Cloudflare 的指标查看每个账户当月的用量；超出上限的账户会暂停到下个月初（UTC），我们会保留该账户 ID、暂停时间和当月费用最长 40 天，其中包括发给运维人员的告警邮件。</li>
+<li><strong>你的账户：</strong>随机账户 ID、创建日期、账户密钥指纹，以及恢复资料：由恢复短语推导出的哈希值，以及经过加密、我们无法解开的账户密钥和恢复短语。</li>
+<li><strong>手机、平板和浏览器：</strong>每台设备的类型（例如“iPhone”或“Safari on Mac”）、加入日期，以及访问令牌和随机安装 ID 的哈希。</li>
+<li><strong>电脑：</strong>每台电脑的随机 ID、加入日期、用你的账户密钥加密的名称、一个用于防止重名的名称标签（经过密钥处理），以及访问令牌的哈希。</li>
+<li><strong>推送令牌：</strong>允许通知的 iOS 设备的推送令牌。移除设备时删除，App 最后一次登记后约 30 天过期。</li>
+<li><strong>配对码：</strong>添加设备期间的一次性配对码（只保存哈希）、为它加密的账户密钥，以及相关设备的 ID 或类型。配对码 15 分钟后失效，约一天内删除。</li>
+<li><strong>防滥用：</strong>每个账户近期的恢复尝试次数，约一天内删除。我们还会通过 Cloudflare 的指标查看每个账户当月的用量；超出上限的账户会暂停到下个月，我们保留其账户 ID、暂停时间和费用最长 40 天。</li>
 </ul>
-<p>以上数据只用于提供服务。我们不收集关于你的使用统计；为运营服务，我们只保留整个服务的汇总数字，例如在线账户数、错误次数和费用，保留 35 天。我们不投放广告，不跨应用或网站追踪你，也不出售任何数据。</p>
+<p>以上数据只用于提供服务。我们不收集关于你的使用统计，只保留整个服务的汇总数字（例如在线账户数、错误数和费用）35 天。我们不投放广告、不追踪你，也不出售数据。</p>
 
 <h2>网络数据</h2>
-<p>我们不保存 IP 地址。Cloudflare 为提供服务和防止滥用会处理 IP 地址等网络数据：它的频率限制计数在一分钟内过期，并会记录它拦截的请求。我们的服务器会给你的 App 和电脑一份签名的、它们自己 IP 地址的副本，有效 7 天，它们在部分请求中带上这份副本，使频率限制作用于它们本身；我们不保存这份副本。</p>
-<p>设备连接期间，本服务会随连接保留该连接所属的账户、设备、角色和访问令牌哈希（电脑还包括其公钥），仅保留到连接断开为止。</p>
+<p>我们不保存 IP 地址。Cloudflare 为提供服务和防止滥用会处理 IP 地址，其频率限制计数在一分钟内过期，并会记录它拦截的请求。为了做频率限制，我们的服务器会给你的设备一份签名的、它自己 IP 地址的副本，有效 7 天，我们不保存这份副本。</p>
 
 <h2>你的内容</h2>
 <ul>
-<li><strong>Session 和消息</strong>在你的设备与电脑之间端到端加密，以加密形式经过本服务，从不保存在我们的服务器上。</li>
-<li><strong>你传输的文件</strong>（例如附加的图片或打开的文件）无论类型和大小，都在离开你的设备前端到端加密，只经过无法读取其内容的临时存储；临时存储只能看到每个文件的类型、大致大小和上传时间。文件会自动删除，通常在一天之内。</li>
-<li><strong>通知</strong>由你的电脑加密，由你的设备解密显示。为了投递通知，本服务以及 iOS 上的 Apple 会收到推送令牌、通知时间，以及该通知所属账户、电脑和 Session 的标识（部分 Agent 的 Session 标识包含其创建时间）。我们不保存这些信息。</li>
+<li><strong>Session 和消息</strong>在你的设备与电脑之间端到端加密，从不保存在我们的服务器上。</li>
+<li><strong>你传输的文件</strong>在离开你的设备前端到端加密，经过的临时存储只能看到每个文件的类型、大致大小和上传时间。文件会自动删除，通常在一天之内。</li>
+<li><strong>通知</strong>由你的电脑加密，由你的设备解密。为了投递通知，本服务以及 iOS 上的 Apple 会收到推送令牌、时间，以及相关账户、电脑和 Session 的 ID；我们不保存这些信息。</li>
 </ul>
 
 <h2>保存在你设备上的数据</h2>
-<p>App 在你的设备上保存登录状态、账户密钥、安装 ID，以及你看过的 Session、文件和图片；Bridge 在你的电脑上保存其配置和密钥。除上文所述外，这些数据不会发送给我们。</p>
+<p>App 在你的设备上保存登录状态、账户密钥、安装 ID，以及你看过的 Session、文件和图片；Bridge 在你的电脑上保存其配置和密钥。</p>
 
 <h2>服务提供商</h2>
 <ul>
-<li><strong>Cloudflare</strong> 托管网站、本服务和临时文件存储，具体如上文所述。你发往 <a href="mailto:support@agentbaton.app">support@agentbaton.app</a> 的邮件由 Cloudflare 转发到我们的邮箱，我们保留邮件以便回复你。</li>
-<li><strong>Apple</strong> 通过 Apple 推送通知服务（APNs）向 iOS 设备投递通知。</li>
-<li><strong>Amazon Web Services</strong> 托管部分用户访问本服务时经过的网络接入点。接入点只转发加密连接，不解密内容，仅为此处理 IP 地址等网络数据，不保留连接日志。</li>
-<li><strong>jsDelivr</strong> 提供文档查看器（PDF、Office 文档、数学公式和图表），App 在你打开此类内容时从这里加载。</li>
-<li><strong>nodejs.org、npmmirror.com 和 npm 官方源</strong>在你安装或更新 Bridge 时提供 Node.js 和 Bridge 所需的软件包。</li>
+<li><strong>Cloudflare</strong> 托管网站、本服务和临时文件存储，并把发往 <a href="mailto:support@agentbaton.app">support@agentbaton.app</a> 的邮件转发到我们的邮箱；我们保留这些邮件以便回复你。</li>
+<li><strong>Apple</strong> 向 iOS 设备投递通知。</li>
+<li><strong>Amazon Web Services</strong> 托管部分用户访问时经过的网络接入点，接入点只转发加密连接，不解密内容，也不保留日志。</li>
+<li><strong>jsDelivr</strong> 提供 PDF、Office 文档、数学公式和图表的查看器。</li>
+<li><strong>nodejs.org、npmmirror.com 和 npm 官方源</strong>在你安装或更新 Bridge 时提供 Node.js 和软件包。</li>
 </ul>
 
 <h2>你的选择与数据删除</h2>
-<p>你可以在 App 中移除设备：该设备的记录、访问令牌和推送令牌会被删除；被移除的电脑会停止 Bridge 并删除其密钥和配置（离线的电脑在下次连接时执行）。</p>
-<p>你可以在 App 中删除账户：我们的服务器为该账户保存的全部数据都会被删除。临时存储中的文件、配对码和频率限制记录会在约一天内删除；如有暂停记录，按上文所述处理。你也可以发邮件申请删除。</p>
+<p>在 App 中移除设备会删除它的记录和令牌；被移除的电脑会停止 Bridge 并删除其密钥和配置，离线的电脑在下次连接时执行。在 App 中删除账户会删除我们的服务器为该账户保存的全部数据；临时文件、配对码和频率限制记录在约一天内删除，暂停记录按上文所述处理。你也可以发邮件申请删除。</p>
 
 <h2>儿童</h2>
 <p>Baton 是面向软件开发者的工具，不面向 13 岁以下儿童。我们不会在知情的情况下收集 13 岁以下儿童的个人信息。</p>
