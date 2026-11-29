@@ -1,7 +1,7 @@
 #!/bin/bash
 # archive.sh <out> <xcode> <deployment target> <shim yes|no>: CI-equivalent unsigned release device archive.
 set -uxo pipefail
-OUT="$1"; XC="$2"; DT="$3"; SHIM="$4"
+OUT="$1"; XC="$2"; DT="$3"; SHIM="$4"; SRS="${5:-}"
 mkdir -p "$OUT"
 sudo xcode-select -s "/Applications/Xcode_$XC.app/Contents/Developer"
 xcodebuild -version; swift --version
@@ -12,6 +12,7 @@ sed -i '' "s/\"minimumSystemVersion\": \"15.0\"/\"minimumSystemVersion\": \"$DT\
 [ "$SHIM" = yes ] || sed -i '' 's#export PATH=\\"${SRCROOT:?}/bin:$PATH\\"\\n##' "$PBX"
 grep -n "IPHONEOS_DEPLOYMENT_TARGET\|shellScript" "$PBX"; grep -n minimumSystemVersion src-tauri/tauri.conf.json
 npm ci || exit 1
+[ -z "$SRS" ] || CARGO_NET_OFFLINE=false cargo update --manifest-path src-tauri/Cargo.toml -p swift-rs --precise "$SRS" || exit 1
 mkdir -p src-tauri/gen/apple/assets
 START=$(date +%s)
 npm run tauri -- ios build --ci --no-sign --archive-only > "$OUT/build.log" 2>&1

@@ -26,7 +26,8 @@ jobs:
           - { runner: xcode-27, xcode: '27.1', dt: '14.0', shim: 'yes' }
           - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'no' }
           - { runner: macos-26, xcode: '26.6', dt: '15.0', shim: 'yes' }
-    name: archive ${{ matrix.xcode }} ios${{ matrix.dt }} shim=${{ matrix.shim }}
+          - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'yes', swiftrs: '1.0.9' }
+    name: archive ${{ matrix.xcode }} ios${{ matrix.dt }} shim=${{ matrix.shim }} ${{ matrix.swiftrs }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -40,7 +41,7 @@ jobs:
           targets: aarch64-apple-ios
           flavor: pr
           sdk: xcode-${{ matrix.xcode }}
-      - run: debug-lab/duo/archive.sh "$RUNNER_TEMP/out" ${{ matrix.xcode }} ${{ matrix.dt }} ${{ matrix.shim }}
+      - run: debug-lab/duo/archive.sh "$RUNNER_TEMP/out" ${{ matrix.xcode }} ${{ matrix.dt }} ${{ matrix.shim }} ${{ matrix.swiftrs }}
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: 'archive-${{ matrix.xcode }}-${{ matrix.dt }}-${{ matrix.shim }}', path: '${{ runner.temp }}/out' }
+        with: { name: 'archive-${{ matrix.xcode }}-${{ matrix.dt }}-${{ matrix.shim }}${{ matrix.swiftrs }}', path: '${{ runner.temp }}/out' }
