@@ -173,8 +173,9 @@ if (window.visualViewport && _isMobile) {
     // WebKit scrolls the page itself, in step with the keyboard, to reveal the composer;
     // also moving the body to the visual viewport fights that animation. Kept after blur until the
     // keyboard is gone, since blur comes before the closing resize, unless another input took focus.
+    // Any height: a process's first keyboard shows a short placeholder before the full one.
     var focused = document.activeElement;
-    _webKitPans = _isIOS && kbUp && (focused?.id === 'msg-input'
+    _webKitPans = _isIOS && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
       || (_webKitPans && (!focused || focused === document.body)));
     var chromeHeight = 0;
     if (_isIOS && kbUp && !_webKitPans
