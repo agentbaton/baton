@@ -22,7 +22,7 @@ done; done
 # Apple's official iPad Pro (M5) 13" bezel (Apple Design Resources; used, never committed).
 if [ ! -f bezel-ipad13.png ]; then
   B=$(mktemp -d); curl -sfL -o "$B/b.dmg" "https://devimages-cdn.apple.com/design/resources/download/Bezel-iPad-Pro-(M5).dmg"
-  if command -v hdiutil > /dev/null; then hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null; cp "$B/m/PNG/iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; hdiutil detach "$B/m" > /dev/null
+  if command -v hdiutil > /dev/null; then yes Y | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null; cp "$B/m/PNG/iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; hdiutil detach "$B/m" > /dev/null
   else 7z x -y -o"$B/x" "$B/b.dmg" > /dev/null; cp "$B"/x/*/PNG/"iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; fi
 fi
 for lang in en zh; do for form in ipad; do node compose.cjs $lang $form; done; done
