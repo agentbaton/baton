@@ -5,7 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   sdk:
-    if: ${{ !contains(github.event.head_commit.message, '[26only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[26only]') && !contains(github.event.head_commit.message, '[sim]') }}
     strategy:
       fail-fast: false
       matrix: { runner: [xcode-27, macos-26] }
@@ -18,7 +18,7 @@ jobs:
         if: always()
         with: { name: 'sdk-${{ matrix.runner }}', path: '${{ runner.temp }}/out' }
   archive:
-    if: ${{ !contains(github.event.head_commit.message, '[26only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[26only]') && !contains(github.event.head_commit.message, '[sim]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -62,3 +62,15 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: archive26-clean, path: '${{ runner.temp }}/out' }
+  sim:
+    if: ${{ contains(github.event.head_commit.message, '[sim]') }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: debug-lab/duo/sim.sh "$RUNNER_TEMP/out" 27.1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: sim-27.1, path: '${{ runner.temp }}/out' }
