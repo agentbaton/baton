@@ -88,7 +88,7 @@
  },
  "zh": {
   "home": {
-   "title": "你的 Agent，<br><em>随身带着</em>",
+   "title": "你的 Agent<br><em>随身带着</em>",
    "sub": "所有电脑、所有 Session，一个列表看全"
   },
   "approve": {
@@ -96,7 +96,7 @@
    "sub": "不用走回电脑前，手机上点一下就行"
   },
   "notify": {
-   "title": "需要你时，<br><em>立刻知道</em>",
+   "title": "需要你时<br><em>立刻知道</em>",
    "sub": "任务完成或等待输入时及时提醒"
   },
   "live": {
@@ -107,11 +107,11 @@
    "title": "支持你正在用的<br><em>各种 Agent</em>"
   },
   "terminal": {
-   "title": "电脑上的终端，<br><em>手机上直接用</em>",
+   "title": "电脑上的终端<br><em>手机上直接用</em>",
    "sub": "真实的终端，在每台设备上实时同步"
   },
   "git": {
-   "title": "查看改动、<br><em>提交和推送</em>",
+   "title": "查看改动<br><em>提交和推送</em>",
    "sub": "改动列表和完整的提交图"
   },
   "files": {
