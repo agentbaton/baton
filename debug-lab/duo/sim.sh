@@ -16,17 +16,16 @@ xcodebuild -project src-tauri/gen/apple/baton.xcodeproj -scheme baton_iOS -confi
   || { grep -E "error:|\*\* BUILD" "$OUT/xcodebuild.log" | head -60; tail -60 "$OUT/xcodebuild.log"; exit 1; }
 APP=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name "*.app" -type d | head -1)
 otool -l "$APP/Baton" | grep -A4 LC_BUILD_VERSION | tee "$OUT/build-version.txt"
-RT=$(xcrun simctl list runtimes -j | python3 -I -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])')
-DEVS=$(xcrun simctl list devices available -j | python3 -I -c 'import json,sys; d=json.load(sys.stdin)["devices"].get(sys.argv[1],[]); ph=[x["udid"]+":"+x["name"].replace(" ","_") for x in d if "iPhone" in x["name"]][:1]; pd=[x["udid"]+":"+x["name"].replace(" ","_") for x in d if "iPad" in x["name"]][:1]; print(" ".join(ph+pd))' "$RT")
+RT=$(xcrun simctl list runtimes -j | python3 -I -c 'import json,sys,re; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and re.fullmatch(r"com\.apple\.CoreSimulator\.SimRuntime\.iOS-\d+-\d+", x["identifier"])]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])')
+DEVS=$(xcrun simctl list devices available -j | python3 -I -c 'import json,sys; d=json.load(sys.stdin)["devices"].get(sys.argv[1],[]); ok=lambda n: "Duo" not in n and "Fold" not in n; ph=[x["udid"]+":"+x["name"].replace(" ","_") for x in d if x["name"].startswith("iPhone") and ok(x["name"])][:1]; pd=[x["udid"]+":"+x["name"].replace(" ","_") for x in d if x["name"].startswith("iPad") and ok(x["name"])][:1]; print(" ".join(ph+pd))' "$RT")
 echo "RT=$RT DEVS=$DEVS"
 for D in $DEVS; do
   U=${D%%:*}; T=${D#*:}
   xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
   xcrun simctl install "$U" "$APP"
   xcrun simctl launch "$U" com.batonai.app
-  sleep 20
+  sleep 25
   xcrun simctl io "$U" screenshot "$OUT/$T.png"
-  xcrun simctl spawn "$U" log show --last 1m --predicate 'process == "Baton"' --style compact > "$OUT/$T-log.txt" 2>&1
-  grep -i -E "exception|crash|scene" "$OUT/$T-log.txt" | head -20
+  xcrun simctl spawn "$U" launchctl list | grep -i batonai | tee "$OUT/$T-running.txt"
   xcrun simctl shutdown "$U"
 done
