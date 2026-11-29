@@ -16,8 +16,12 @@ print(t['identifier'],sorted(r,key=lambda x:[int(p) for p in x['version'].split(
 echo "$KIND $TYPE $RT" | tee "$OUT/device.txt"
 U=$(xcrun simctl create lab "$TYPE" "$RT"); xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; sleep 15
 xcrun simctl ui "$U" appearance dark
-if [ $KIND = duo ]; then xcrun simctl io "$U" screenConfig --display=3 power on; xcrun simctl io "$U" screenConfig --display=1 power off; sleep 3; DISP="--display=3"; else DISP=""; fi
-shot() { xcrun simctl io "$U" screenshot $DISP "$OUT/shots/$1.png" > /dev/null 2>&1; }
+T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+shot() { if [ $KIND = duo ]; then for d in 1 3; do T 20 xcrun simctl io "$U" screenshot --display=$d "$OUT/shots/$1-d$d.png" > /dev/null 2>&1; done
+  else T 20 xcrun simctl io "$U" screenshot "$OUT/shots/$1.png" > /dev/null 2>&1; fi; }
+fold() { [ $KIND = duo ] || return 0; echo "=== fold $1 $(date +%T)" >> "$OUT/logs/fold.txt"
+  if [ $1 = open ]; then T 30 xcrun simctl io "$U" screenConfig --display=3 power on; T 30 xcrun simctl io "$U" screenConfig --display=1 power off
+  else T 30 xcrun simctl io "$U" screenConfig --display=1 power on; T 30 xcrun simctl io "$U" screenConfig --display=3 power off; fi >> "$OUT/logs/fold.txt" 2>&1; sleep 8; }
 post() { echo "$1" > "$RUNNER_TEMP/lab.cmd"; }
 PB=/usr/libexec/PlistBuddy
 variant() { # variant <name> <multi true|false|none> <delegate> <mode>
@@ -34,7 +38,7 @@ variant() { # variant <name> <multi true|false|none> <delegate> <mode>
   xcrun simctl spawn "$U" log stream --style compact --predicate 'process == "Baton" AND (eventMessage CONTAINS "BATON" OR eventMessage CONTAINS "rror" OR eventMessage CONTAINS "erminat" OR eventMessage CONTAINS "panic" OR eventMessage CONTAINS "xception")' > "$OUT/logs/$N.log" 2>&1 &
   local LP=$!; sleep 2
   echo "=== $N launch $(date +%T)" >> "$OUT/logs/$N.log.marks"
-  SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/lab.dylib" SIMCTL_CHILD_BATONLAB_MODE="$4" SIMCTL_CHILD_BATONLAB_CMD="$RUNNER_TEMP/lab.cmd" xcrun simctl launch "$U" com.batonai.app > "$OUT/logs/$N-launch.txt" 2>&1
+  SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/lab.dylib" SIMCTL_CHILD_BATONLAB_MODE="$4" SIMCTL_CHILD_BATONLAB_CMD="$RUNNER_TEMP/lab.cmd" T 60 xcrun simctl launch "$U" com.batonai.app > "$OUT/logs/$N-launch.txt" 2>&1
   sleep 1.2; shot "$N-01-t1"; sleep 2; shot "$N-02-t3"; sleep 9; shot "$N-03-t12"
   # background / foreground
   echo "=== bg $(date +%T)" >> "$OUT/logs/$N.log.marks"
@@ -43,20 +47,21 @@ variant() { # variant <name> <multi true|false|none> <delegate> <mode>
   xcrun simctl launch "$U" com.batonai.app > /dev/null; sleep 4; shot "$N-05-fg"
   # foreground push (willPresent path) and openurl (no scheme registered: expect Safari / error)
   printf '{"Simulator Target Bundle":"com.batonai.app","aps":{"alert":{"title":"proj · sess","body":"Done"}},"rootSessionId":"lab-1"}' > "$RUNNER_TEMP/p.apns"
-  xcrun simctl push "$U" com.batonai.app "$RUNNER_TEMP/p.apns" >> "$OUT/logs/$N-launch.txt" 2>&1; sleep 1.5; shot "$N-06-push"
+  [ $KIND != duo ] && T 30 xcrun simctl push "$U" com.batonai.app "$RUNNER_TEMP/p.apns" >> "$OUT/logs/$N-launch.txt" 2>&1; sleep 1.5; shot "$N-06-push"
   if [ $KIND != iphone ]; then
+    fold open; shot "$N-07-unfolded"
     echo "=== request $(date +%T)" >> "$OUT/logs/$N.log.marks"
-    post request; sleep 0.4; shot "$N-07-req0.4"; sleep 0.8; shot "$N-08-req1.2"; sleep 3; shot "$N-09-req4"
-    post dump; sleep 6; shot "$N-10-req10"; post dump
+    post request; sleep 0.4; shot "$N-08-req0.4"; sleep 0.8; shot "$N-09-req1.2"; sleep 3; shot "$N-10-req4"
+    post dump; sleep 6; shot "$N-11-req10"; post dump
   fi
-  sleep 1; post dump; sleep 1
-  xcrun simctl terminate "$U" com.batonai.app; sleep 1; kill $LP 2>/dev/null
+  sleep 1; post dump; sleep 1; fold close
+  T 30 xcrun simctl terminate "$U" com.batonai.app; sleep 1; kill $LP 2>/dev/null
   xcrun simctl spawn "$U" log show --last 2m --style compact --predicate 'process == "Baton" AND messageType == fault' > "$OUT/logs/$N-faults.txt" 2>&1
 }
 variant multi true TaoSceneDelegate none
-[ $KIND != iphone ] && variant multi-destroy true TaoSceneDelegate destroy
+[ $KIND = ipad ] && variant multi-destroy true TaoSceneDelegate destroy
 [ $KIND != iphone ] && variant multi-redirect true TaoSceneDelegate redirect
-variant single-tao false TaoSceneDelegate none
+[ $KIND != duo ] && variant single-tao false TaoSceneDelegate none
 variant single-custom false BatonSceneDelegate none
 [ $KIND = iphone ] && variant nomanifest none - none
 find ~/Library/Logs/DiagnosticReports -name "Baton*" -exec cp {} "$OUT/logs/" \; 2>/dev/null

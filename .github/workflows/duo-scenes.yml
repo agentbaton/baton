@@ -5,9 +5,9 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   scenes:
-    strategy: { fail-fast: false, matrix: { kind: [iphone, ipad, duo] } }
+    strategy: { fail-fast: false, matrix: { kind: [duo] } }
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 25
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v5
