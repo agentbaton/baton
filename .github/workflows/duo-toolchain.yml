@@ -23,11 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'yes' }
-          - { runner: xcode-27, xcode: '27.1', dt: '14.0', shim: 'yes' }
+          - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'path' }
+          - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'patch' }
+          - { runner: xcode-27, xcode: '27.1', dt: '14.0', shim: 'patch' }
           - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'no' }
-          - { runner: macos-26, xcode: '26.6', dt: '15.0', shim: 'yes' }
-          - { runner: xcode-27, xcode: '27.1', dt: '15.0', shim: 'yes', swiftrs: '1.0.9' }
+          - { runner: macos-26, xcode: '26.6', dt: '15.0', shim: 'path' }
+          - { runner: macos-26, xcode: '26.6', dt: '15.0', shim: 'patch' }
     name: archive ${{ matrix.xcode }} ios${{ matrix.dt }} shim=${{ matrix.shim }} ${{ matrix.swiftrs }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60

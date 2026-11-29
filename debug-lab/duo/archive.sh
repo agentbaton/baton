@@ -1,5 +1,5 @@
 #!/bin/bash
-# archive.sh <out> <xcode> <deployment target> <shim yes|no>: CI-equivalent unsigned release device archive.
+# archive.sh <out> <xcode> <deployment target> <fix path|patch|no> [swift-rs version]: CI-equivalent unsigned release device archive.
 set -uxo pipefail
 OUT="$1"; XC="$2"; DT="$3"; SHIM="$4"; SRS="${5:-}"
 mkdir -p "$OUT"
@@ -9,16 +9,18 @@ PBX=src-tauri/gen/apple/baton.xcodeproj/project.pbxproj
 sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/IPHONEOS_DEPLOYMENT_TARGET = $DT;/" "$PBX"
 sed -i '' "s/    iOS: 15.0/    iOS: $DT/" src-tauri/gen/apple/project.yml
 sed -i '' "s/\"minimumSystemVersion\": \"15.0\"/\"minimumSystemVersion\": \"$DT\"/" src-tauri/tauri.conf.json
-[ "$SHIM" = yes ] || sed -i '' 's#export PATH=\\"${SRCROOT:?}/bin:$PATH\\"\\n##' "$PBX"
+[ "$SHIM" = path ] || sed -i '' 's#export PATH=\\"${SRCROOT:?}/bin:$PATH\\"\\n##' "$PBX"
 grep -n "IPHONEOS_DEPLOYMENT_TARGET\|shellScript" "$PBX"; grep -n minimumSystemVersion src-tauri/tauri.conf.json
 npm ci || exit 1
 [ -z "$SRS" ] || CARGO_NET_OFFLINE=false cargo update --manifest-path src-tauri/Cargo.toml -p swift-rs --precise "$SRS" || exit 1
 mkdir -p src-tauri/gen/apple/assets
+PRE=""; [ "$SHIM" = path ] && PRE="$PWD/src-tauri/gen/apple/bin:"
+[ "$SHIM" = patch ] && printf '\n[patch.crates-io]\nswift-rs = { path = "../debug-lab/duo/swift-rs" }\n' >> src-tauri/Cargo.toml && tail -3 src-tauri/Cargo.toml
 # Rebuild every crate that runs swift-rs, so the cache cannot hide the Swift build.
 cargo clean --manifest-path src-tauri/Cargo.toml --release --target aarch64-apple-ios -p tauri -p tauri-plugin-in-app-browser -p tauri-plugin-speech -p tauri-plugin-file-download -p tauri-plugin-preview-webview -p tauri-plugin-clipboard-manager -p tauri-plugin-push -p tauri-plugin-log -p tauri-plugin-opener -p tauri-plugin-barcode-scanner
 date -u
 START=$(date +%s)
-npm run tauri -- ios build --ci --no-sign --archive-only > "$OUT/build.log" 2>&1
+PATH="$PRE$PATH" npm run tauri -- ios build --ci --no-sign --archive-only > "$OUT/build.log" 2>&1
 RC=$?
 echo "exit=$RC seconds=$(( $(date +%s) - START ))" | tee "$OUT/result.txt"
 grep -n -E "error[:\[]|warning: .*deployment|deployment target|Undefined symbol|unable to resolve|BUILD|ARCHIVE" "$OUT/build.log" | head -80 | tee "$OUT/errors.txt"
