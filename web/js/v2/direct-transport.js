@@ -69,7 +69,7 @@ export async function request(device, method, params = {}, { onAccepted } = {}) 
   await wait(5);
   onAccepted?.();
   if (method === 'project_files' || method === 'git_status') {
-    const r = await fetch('http://localhost:5181/', { method: 'POST', body: JSON.stringify({ method, params }) });
+    const r = await fetch('http://localhost:' + (Number(location.port) + 1) + '/', { method: 'POST', body: JSON.stringify({ method, params }) });
     return r.json();
   }
   (window.__requests ||= []).push({ device, method, params });

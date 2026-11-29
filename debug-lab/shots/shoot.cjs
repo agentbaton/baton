@@ -17,7 +17,7 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   const logs = [];
   page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
   await page.route(/\/api\//, (r) => r.fulfill({ json: {} }));
-  await page.goto('http://localhost:5180/index.html' + (scene.route || ''));
+  await page.goto(`http://localhost:${process.env.PORT || 5180}/index.html` + (scene.route || ''));
   await page.waitForTimeout(1500);
   if (scene.run) await scene.run(page);
   await page.waitForTimeout(600);

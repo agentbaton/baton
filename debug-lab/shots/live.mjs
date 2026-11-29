@@ -23,4 +23,4 @@ http.createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     res.end(toShown(JSON.stringify({ frames })));
   });
-}).listen(5181, () => console.log('live on 5181'));
+}).listen(Number(process.env.PORT || 5181), () => console.log('live on', process.env.PORT || 5181));
