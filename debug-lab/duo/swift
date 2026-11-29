@@ -1,0 +1,10 @@
+#!/bin/bash
+# Lab-only wrapper for swift-rs under Xcode 27: SwiftPM's default Swift Build backend also builds the package for the macOS host.
+REAL=$(xcrun -f swift)
+[ "$1" = build ] || exec "$REAL" "$@"
+shift
+T=""; prev=""; for a in "$@"; do [ "$prev" = "-target" ] && T="$a"; prev="$a"; done
+echo "[swift wrapper] build --build-system native (triple $T)" >&2
+"$REAL" build --build-system native "$@" && exit 0
+echo "[swift wrapper] native failed; retrying with --triple $T" >&2
+exec "$REAL" build --triple "$T" "$@"

@@ -15,10 +15,11 @@ for d in mac server windows; do CONTENT=./content.json HOME="$PWD/$L/h-$d" node 
 node "$L/build.mjs" en
 npm run build
 mkdir -p src-tauri/gen/apple/assets
+WRAP=""; case "$XC" in 27*) WRAP="$PWD/debug-lab/duo:";; esac
 PBX=src-tauri/gen/apple/baton.xcodeproj/project.pbxproj
 OPT="$PWD/src-tauri/gen/apple/ci_scripts/tauri-options.mjs"
 NODEDIR="$(dirname "$(which node)")"
-sed -i '' "s#shellScript = \"npm run -- tauri ios xcode-script#shellScript = \"export PATH=$HOME/.cargo/bin:$NODEDIR:\$PATH; node $OPT npm run -- tauri ios xcode-script#" "$PBX"
+sed -i '' "s#shellScript = \"npm run -- tauri ios xcode-script#shellScript = \"export PATH=${WRAP:-}$HOME/.cargo/bin:$NODEDIR:\$PATH; node $OPT npm run -- tauri ios xcode-script#" "$PBX"
 grep -q "node $OPT" "$PBX"
 EXTRA=()
 [ -n "$DT" ] && EXTRA+=("IPHONEOS_DEPLOYMENT_TARGET=$DT") && export IPHONEOS_DEPLOYMENT_TARGET="$DT"

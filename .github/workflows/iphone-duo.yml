@@ -5,7 +5,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   build26:
-    if: ${{ !contains(github.event.head_commit.message, '[reuse:') }}
+    if: ${{ !contains(github.event.head_commit.message, '[reuse:') && !contains(github.event.head_commit.message, '[only27:') }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -41,7 +41,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/apps"
           R=$(echo "$MSG" | sed -n 's/.*\[reuse:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R" ] && R="${{ github.run_id }}"
-          for a in app26 app27; do gh run download "$R" -R "$GITHUB_REPOSITORY" -n $a -D "$RUNNER_TEMP/apps/$a" && tar -xzf "$RUNNER_TEMP/apps/$a/app.tgz" -C "$RUNNER_TEMP/apps/$a" || echo "no $a"; done
+          R26=$(echo "$MSG" | sed -n 's/.*\[only27:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R26" ] && R26="$R"
+          for a in app26 app27; do RR=$R; [ $a = app26 ] && RR=$R26; gh run download "$RR" -R "$GITHUB_REPOSITORY" -n $a -D "$RUNNER_TEMP/apps/$a" && tar -xzf "$RUNNER_TEMP/apps/$a/app.tgz" -C "$RUNNER_TEMP/apps/$a" || echo "no $a"; done
           ls -la "$RUNNER_TEMP/apps"/*
       - run: debug-lab/duo/shoot.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v6
