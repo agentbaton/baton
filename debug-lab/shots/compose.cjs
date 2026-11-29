@@ -6,6 +6,8 @@ const copy = require('./copy.json');
 const ASSETS = path.resolve(__dirname, '../../web/public/assets');
 const SIZE = { phone: [1320, 2868], ipad: [2064, 2752] };
 const icons = ['claude-code', 'codex', 'runtime-opencode', 'runtime-kiro', 'runtime-pi', 'runtime-hermes', 'runtime-dsh'];
+// mono: true in web/js/runtimes.js — the App recolours these to the text colour.
+const MONO = new Set(['codex', 'runtime-opencode', 'runtime-hermes']);
 const img = (file) => 'data:image/' + (file.endsWith('.svg') ? 'svg+xml' : 'png') + ';base64,' + fs.readFileSync(file).toString('base64');
 
 const statusBar = `<div class="sb"><span>9:41</span><span class="sbr">
@@ -20,7 +22,7 @@ function page(scene, lang, form) {
   const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-${form}.png`));
   const devW = phone ? 1060 : 1640;
   const extra = scene.id === 'notify' ? notifications(copy[lang].notifications) : '';
-  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img${MONO.has(i) ? ' class="mono"' : ''} src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   *{box-sizing:border-box;margin:0}
   body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;
@@ -42,6 +44,7 @@ function page(scene, lang, form) {
   .logos{position:relative;display:flex;justify-content:center;gap:34px;margin-top:56px}
   .logos img{width:104px;height:104px;padding:20px;border-radius:30px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
   .notes{position:absolute;left:50%;transform:translateX(-50%);top:${phone ? 990 : 900}px;width:${devW - 80}px;display:flex;flex-direction:column;gap:30px;z-index:3}
+  .logos img.mono{filter:brightness(0) invert(.92)}
   .note{display:flex;gap:30px;align-items:center;padding:38px 40px;border-radius:56px;background:rgba(40,44,52,.82);backdrop-filter:blur(30px);
     box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.07)}
   .note img{width:100px;height:100px;border-radius:24px}

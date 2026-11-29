@@ -17,7 +17,7 @@ export PORT=${PORT:-5180}
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L"
 for lang in en zh; do for form in phone; do
-  for s in home approve live terminal git files; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
+  for s in ${SHOTS:-home approve live terminal git files}; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
 done; done
-for lang in en zh; do for form in phone; do node compose.cjs $lang $form; done; done
+for lang in en zh; do for form in phone; do node compose.cjs $lang $form ${ONLY:-}; done; done
 cp -R out final "$OUT/"
