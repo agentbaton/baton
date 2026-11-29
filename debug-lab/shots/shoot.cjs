@@ -24,7 +24,7 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   await page.goto(`http://localhost:${process.env.PORT || 5180}/index.html` + (scene.route || ''));
   await page.waitForTimeout(1500);
   // Mono runtime marks (Codex) inline only from the SVG cache the first load fills; WebKit may not paint the mask fallback.
-  if (form === 'desktop') { await page.reload(); await page.waitForTimeout(1500); }
+  if (form === 'desktop' && name === 'home') { await page.reload(); await page.waitForTimeout(1500); }
   if (scene.run) await scene.run(page, form);
   await page.waitForTimeout(600);
   // Capture the "✢ Verb..." status between its typing animations, not mid-word.

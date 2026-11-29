@@ -7,7 +7,7 @@ module.exports = {
       sessionScope: { label: 'Allow git push in this session' } }));
   } },
   live: { route: S, run: async (page, form) => {
-    await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
+    await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent) && n.getClientRects().length); c?.click(); });
     await page.waitForTimeout(1200);
     if (form === 'desktop') return page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
     await page.evaluate(() => { const n = [...document.querySelectorAll('#content p')].find((x) => /^(I'll start|我先读)/.test(x.textContent.trim()));
