@@ -16,6 +16,14 @@ export PORT=${PORT:-5180}
 (cd "$L" && PORT=$((PORT+1)) HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L"
+if [ "${MODE:-}" = creative ]; then
+  for lang in en zh; do
+    for s in home approve; do NO_RUNTIME=1 SHOT_LANG=$lang node shoot.cjs $s phone || echo "FAILED $s $lang"; done
+    NO_RUNTIME=1 SHOT_LANG=$lang node shoot.cjs desk desk || echo "FAILED desk $lang"
+    node creative.cjs $lang
+  done
+  cp -R out final "$OUT/"; exit 0
+fi
 for lang in en zh; do for form in phone; do
   for s in ${SHOTS:-home approve live terminal git files}; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
 done; done

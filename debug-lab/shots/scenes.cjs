@@ -88,3 +88,10 @@ module.exports.files = { route: S, run: async (page) => {
   await page.getByText('payments.md', { exact: true }).first().click();
   await page.waitForTimeout(4000);
 } };
+// Desktop: the Session with its Edit diff open and Git docked beside it.
+module.exports.desk = { route: S, run: async (page) => {
+  await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
+  await page.waitForTimeout(1200);
+  await module.exports.git.run(page);
+  await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
+} };
