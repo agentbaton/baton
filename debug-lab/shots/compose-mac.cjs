@@ -44,8 +44,8 @@ function page(scene, lang) {
   h1{position:relative;text-align:center;font-size:104px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:104px 120px 0;white-space:nowrap}
   h1 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
   p.sub{position:relative;text-align:center;font-size:48px;line-height:1.3;color:#9fb0c8;margin:30px 120px 0;font-weight:500}
-  .logos{position:relative;display:flex;justify-content:center;gap:26px;margin-top:30px}
-  .logos img{width:76px;height:76px;padding:14px;border-radius:22px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+  .logos{position:absolute;top:284px;left:0;right:0;display:flex;justify-content:center;gap:30px}
+  .logos img{width:96px;height:96px;padding:14px;border-radius:26px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.16)}
   .win{position:absolute;left:50%;top:${top}px;width:1280px;transform:translateX(-50%) scale(${k});transform-origin:top center;border-radius:12px;overflow:hidden;
     background:var(--tab-strip);box-shadow:0 0 0 .5px rgba(255,255,255,.22),0 30px 90px rgba(0,0,0,.65),0 8px 24px rgba(0,0,0,.4)}
   .win .tab-strip{position:relative;font:12px/1 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif;background:var(--tab-strip)}
@@ -53,7 +53,7 @@ function page(scene, lang) {
   .lights i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
   .win img.app{display:block;width:1280px;height:720px}
   </style></head><body><div class="glow"></div>
-  <h1>${t.title}</h1><p class="sub">${t.sub}</p>${logos}
+  <h1>${t.title}</h1>${t.sub && !logos ? `<p class="sub">${t.sub}</p>` : ''}${logos}
   <div class="win"><div class="tab-strip"><div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
     <div class="tab-list">${tabs.map((x, i) => `<div class="tab${i === 0 ? ' active' : ''}"><span class="tab-title">${esc(x)}</span><button class="tab-close">${CLOSE}</button></div>`).join('')}
     <button class="tab-new">${PLUS}</button></div></div>

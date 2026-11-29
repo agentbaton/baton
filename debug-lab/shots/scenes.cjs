@@ -7,8 +7,12 @@ module.exports = {
       sessionScope: { label: 'Allow git push in this session' } }));
   } },
   live: { route: S, run: async (page, form) => {
-    await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent) && n.getClientRects().length); c?.click(); });
-    await page.waitForTimeout(1200);
+    // WebKit sometimes re-renders the history after the first click; retry until the diff is drawn.
+    for (let i = 0; i < 5; i++) {
+      await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent) && n.getClientRects().length); c?.click(); });
+      await page.waitForTimeout(1200);
+      if (await page.evaluate(() => [...document.querySelectorAll('.diff-container')].some((d) => d.getClientRects().length && d.offsetHeight > 40))) break;
+    }
     if (form === 'desktop') return page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
     await page.evaluate(() => { const n = [...document.querySelectorAll('#content p')].find((x) => /^(I'll start|我先读)/.test(x.textContent.trim()));
       const c = document.getElementById('content'); c.scrollTop += n.getBoundingClientRect().top - c.getBoundingClientRect().top - 16; });
