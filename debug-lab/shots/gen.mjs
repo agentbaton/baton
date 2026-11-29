@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 
 const HOME = process.env.HOME;
 const [device, out] = process.argv.slice(2);
-const spec = JSON.parse(fs.readFileSync(new URL('./content.json', import.meta.url)))[device];
+const spec = JSON.parse(fs.readFileSync(new URL(process.env.CONTENT || './content.json', import.meta.url)))[device];
 const base = Date.parse('2026-11-29T09:41:00Z');
 
 const projDir = (cwd) => path.join(HOME, '.claude/projects', cwd.replace(/[^A-Za-z0-9]/g, '-'));

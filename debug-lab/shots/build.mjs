@@ -1,6 +1,7 @@
 // Merges the generated fixtures, applies the statuses the screenshots show, writes web/public/_shots/data.json.
 import fs from 'node:fs';
 const here = new URL('.', import.meta.url);
+const lang = process.argv[2] || 'en';
 const devices = [
   { key: 'mac', deviceName: 'pc-mac', deviceDisplayName: 'MacBook Pro', os: 'darwin' },
   { key: 'server', deviceName: 'pc-server', deviceDisplayName: 'Build Server', os: 'linux' },
@@ -8,7 +9,7 @@ const devices = [
 ];
 const out = { list: [], devices: {} };
 for (const d of devices) {
-  const fx = JSON.parse(fs.readFileSync(new URL(`fx-${d.key}.json`, here)));
+  const fx = JSON.parse(fs.readFileSync(new URL(`fx-${d.key}-${lang}.json`, here)));
   const statusOf = {};
   const detail = {};
   for (const [id, s] of Object.entries(fx.status)) { const sid = id; statusOf[sid] = s.status; if (s.agentDetail) detail[sid] = s.agentDetail; }
@@ -31,5 +32,5 @@ for (const d of devices) {
   out.devices[d.deviceName] = { home, projects: fx.projects, sessions: fx.sessions, history: fx.history, details: fx.details, statusOf };
 }
 fs.mkdirSync('web/public/_shots', { recursive: true });
-fs.writeFileSync('web/public/_shots/data.json', JSON.stringify(out));
+fs.writeFileSync(`web/public/_shots/data-${lang}.json`, JSON.stringify(out));
 console.log('devices', out.list.length, 'active', Object.values(out.devices).map((d) => d.home.sessions.length));

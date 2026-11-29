@@ -4,13 +4,15 @@ const scenes = require('./scenes.cjs');
 const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2, 'iPad Pro 11'] };
 (async () => {
   const [name, form = 'phone'] = process.argv.slice(2);
+  require('fs').mkdirSync(`out/${process.env.SHOT_LANG || 'en'}`, { recursive: true });
   const [w, h, dpr, ua] = SIZES[form];
   const scene = scenes[name];
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
     userAgent: devices[ua].userAgent, colorScheme: 'dark' });
   await ctx.addInitScript(() => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
-    localStorage.setItem('baton-theme', 'dark'); });
+    localStorage.setItem('baton-theme', 'dark'); }, null);
+  await ctx.addInitScript((lang) => localStorage.setItem('shotsLang', lang), process.env.SHOT_LANG || 'en');
   const page = await ctx.newPage();
   const logs = [];
   page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
@@ -19,7 +21,7 @@ const SIZES = { phone: [440, 860, 3, 'iPhone 15 Pro Max'], ipad: [1032, 1376, 2,
   await page.waitForTimeout(1500);
   if (scene.run) await scene.run(page);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `out/${name}-${form}.png` });
+  await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
   if (logs.length) console.log(logs.join('\n'));
   await browser.close();
 })();

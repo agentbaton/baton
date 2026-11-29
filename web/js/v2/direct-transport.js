@@ -1,7 +1,7 @@
 // SCREENSHOT MOCK (scratch branch only): answers every Bridge request from /_shots/data.json.
 import { state } from '../state.js';
 
-const data = await (await fetch('/_shots/data.json')).json();
+const data = await (await fetch('/_shots/data-' + (localStorage.getItem('shotsLang') || 'en') + '.json')).json();
 window.__shots = data;
 // The fixtures are dated 2026-11-29 09:41 UTC; shift them so that moment is now.
 const shift = Date.now() - Date.parse('2026-11-29T09:41:40Z');

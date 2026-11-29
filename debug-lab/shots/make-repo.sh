@@ -1,11 +1,11 @@
 #!/bin/bash
 # The storefront demo repository the Git and Files screens read (real git, fixed dates).
 set -e
-R="$1/storefront"; mkdir -p "$R"; cd "$R"; rm -rf .git src docs public package.json README.md
+HERE="$(cd "$(dirname "$0")" && pwd)"; R="$1/storefront"; mkdir -p "$R"; cd "$R"; rm -rf .git src docs public package.json README.md
 git init -q -b main; git config user.name "Alex Chen"; git config user.email alex@example.com; mkdir -p src docs public
 c(){ export GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1"; git add -A; git commit -q -m "$2"; }
 w(){ mkdir -p "$(dirname "$1")"; printf "$2" > "$1"; }
-cp "$(dirname "$0")/payments.md" docs/payments.md
+cp "$HERE/payments.md" docs/payments.md
 w README.md '# Storefront\n\nThe Acme web shop.\n'; c 2026-11-20T10:00 "Initial storefront"
 w src/cart.ts 'export const total = (c) => c.items.reduce((s, i) => s + i.price * i.qty, 0);\n'; c 2026-11-21T09:00 "Cart model"
 w src/catalog.ts 'export const products = [];\n'; c 2026-11-22T14:20 "Product catalog"

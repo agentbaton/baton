@@ -14,12 +14,12 @@ module.exports = {
 };
 // A terminal: the Bridge's open sequence (sessions → ready → snapshot → synced) with a prepared screen.
 const TERM = [
-  '\x1b[1;32malex@MacBook-Pro\x1b[0m:\x1b[1;34m~/code/storefront\x1b[0m$ git log --oneline -4',
-  '\x1b[33m3f2a91c\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Wait for the payment confirmation',
+  '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m git log --oneline -4',
+  '\x1b[33m3f2a91c\x1b[0m \x1b[1;36m(HEAD -> fix/checkout)\x1b[0m Wait for payment confirmation',
   '\x1b[33m8c41d07\x1b[0m Add checkout test',
   '\x1b[33m51e9b2a\x1b[0m \x1b[1;31m(origin/main)\x1b[0m Bump vite to 6.2',
   '\x1b[33md07a3f4\x1b[0m Cart totals',
-  '\x1b[1;32malex@MacBook-Pro\x1b[0m:\x1b[1;34m~/code/storefront\x1b[0m$ npm test',
+  '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm test',
   '',
   '\x1b[1m> storefront@1.4.0 test\x1b[0m',
   '\x1b[1m> vitest run\x1b[0m',
@@ -33,7 +33,7 @@ const TERM = [
   '      \x1b[2mTests\x1b[0m  \x1b[1;32m42 passed\x1b[0m (42)',
   '   \x1b[2mDuration\x1b[0m  1.82s',
   '',
-  '\x1b[1;32malex@MacBook-Pro\x1b[0m:\x1b[1;34m~/code/storefront\x1b[0m$ npm run dev',
+  '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m npm run dev',
   '',
   '  \x1b[1;32mVITE\x1b[0m \x1b[32mv6.2.0\x1b[0m  ready in \x1b[1m312\x1b[0m ms',
   '',

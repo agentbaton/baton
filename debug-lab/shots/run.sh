@@ -6,14 +6,17 @@ OUT="$1"; mkdir -p "$OUT"
 L=debug-lab/shots
 for d in mac server windows; do mkdir -p "$L/h-$d"; done
 "$L/make-repo.sh" "$PWD/$L/h-mac"
-for d in mac server windows; do HOME="$PWD/$L/h-$d" node "$L/gen.mjs" $d "$L/fx-$d.json" > /dev/null; done
-node "$L/build.mjs"
+for lang in en zh; do
+  c=content.json; [ $lang = zh ] && c=content-zh.json
+  for d in mac server windows; do CONTENT=./$c HOME="$PWD/$L/h-$d" node "$L/gen.mjs" $d "$L/fx-$d-$lang.json" > /dev/null; done
+  node "$L/build.mjs" $lang
+done
 (npx vite --port 5180 --strictPort > "$OUT/vite.log" 2>&1 &)
 (cd "$L" && HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:5180/_shots/data.json > /dev/null && break; sleep 1; done
 cd "$L"
-for form in phone ipad; do
-  for s in home approve live terminal git files; do node shoot.cjs $s $form || echo "FAILED $s $form"; done
-done
+for lang in en zh; do for form in phone ipad; do
+  for s in home approve live terminal git files; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
+done; done
 for lang in en zh; do for form in phone; do node compose.cjs $lang $form; done; done
 cp -R out final "$OUT/"

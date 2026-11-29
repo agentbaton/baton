@@ -17,7 +17,7 @@ function page(scene, lang, form) {
   const [W, H] = SIZE[form];
   const t = copy[lang][scene.id];
   const phone = form === 'phone';
-  const shot = img(path.join(__dirname, 'out', `${scene.shot}-${form}.png`));
+  const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-${form}.png`));
   const devW = phone ? 1060 : 1640;
   const extra = scene.id === 'notify' ? notifications(copy[lang].notifications) : '';
   const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
