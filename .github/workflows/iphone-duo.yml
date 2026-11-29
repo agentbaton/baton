@@ -54,7 +54,20 @@ jobs:
           R26=$(echo "$MSG" | sed -n 's/.*\[only27:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R26" ] && R26="$R"
           for a in app26 app27; do RR=$R; [ $a = app26 ] && RR=$R26; gh run download "$RR" -R "$GITHUB_REPOSITORY" -n $a -D "$RUNNER_TEMP/apps/$a" && tar -xzf "$RUNNER_TEMP/apps/$a/app.tgz" -C "$RUNNER_TEMP/apps/$a" || echo "no $a"; done
           ls -la "$RUNNER_TEMP/apps"/*
-      - env: { MSG: '${{ github.event.head_commit.message }}' }
+      - if: ${{ contains(github.event.head_commit.message, '[disco]') }}
+        timeout-minutes: 12
+        run: debug-lab/duo/disco.sh "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[disco]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: disco, path: '${{ runner.temp }}/out/disco' }
+      - if: ${{ always() && contains(github.event.head_commit.message, '[rot]') }}
+        timeout-minutes: 25
+        run: debug-lab/duo/rot.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[rot]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: rot, path: '${{ runner.temp }}/out/rot' }
+      - if: ${{ !contains(github.event.head_commit.message, '[disco]') && !contains(github.event.head_commit.message, '[rot]') }}
+        env: { MSG: '${{ github.event.head_commit.message }}' }
         run: if [[ "$MSG" == *"[geometry]"* ]]; then debug-lab/duo/geometry.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; else debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; fi
       - uses: actions/upload-artifact@v6
         if: always()
