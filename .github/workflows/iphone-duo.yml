@@ -1,7 +1,7 @@
 name: iPhone Duo lab
 on:
   push:
-    branches: ['debug/iphone-duo']
+    branches: ['debug/iphone-duo', 'debug/duo-geometry']
 permissions: { contents: read, actions: read }
 jobs:
   headers:
@@ -54,7 +54,8 @@ jobs:
           R26=$(echo "$MSG" | sed -n 's/.*\[only27:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R26" ] && R26="$R"
           for a in app26 app27; do RR=$R; [ $a = app26 ] && RR=$R26; gh run download "$RR" -R "$GITHUB_REPOSITORY" -n $a -D "$RUNNER_TEMP/apps/$a" && tar -xzf "$RUNNER_TEMP/apps/$a/app.tgz" -C "$RUNNER_TEMP/apps/$a" || echo "no $a"; done
           ls -la "$RUNNER_TEMP/apps"/*
-      - run: debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - env: { MSG: '${{ github.event.head_commit.message }}' }
+        run: if [[ "$MSG" == *"[geometry]"* ]]; then debug-lab/duo/geometry.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; else debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; fi
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: duo-shots, path: '${{ runner.temp }}/out' }
