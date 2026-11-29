@@ -1,0 +1,19 @@
+#!/bin/bash
+# Renders every App Store frame on this machine: fake HOMEs → fixtures → the real App on the mock → frames.
+# run.sh <out dir>   (repo root as cwd; BROWSER=webkit on macOS)
+set -euo pipefail
+OUT="$1"; mkdir -p "$OUT"
+L=debug-lab/shots
+for d in mac server windows; do mkdir -p "$L/h-$d"; done
+"$L/make-repo.sh" "$PWD/$L/h-mac"
+for d in mac server windows; do HOME="$PWD/$L/h-$d" node "$L/gen.mjs" $d "$L/fx-$d.json" > /dev/null; done
+node "$L/build.mjs"
+(npx vite --port 5180 --strictPort > "$OUT/vite.log" 2>&1 &)
+(cd "$L" && HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
+for i in $(seq 60); do curl -sf http://localhost:5180/_shots/data.json > /dev/null && break; sleep 1; done
+cd "$L"
+for form in phone ipad; do
+  for s in home approve live terminal git files; do node shoot.cjs $s $form || echo "FAILED $s $form"; done
+done
+for lang in en zh; do for form in phone; do node compose.cjs $lang $form; done; done
+cp -R out final "$OUT/"
