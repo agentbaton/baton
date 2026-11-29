@@ -10,8 +10,7 @@ module.exports = {
   live: { route: S, run: async (page) => {
     await page.evaluate(() => { const c = [...document.querySelectorAll('.tool-header, .tool-name, summary')].find((n) => /Edit/.test(n.textContent)); c?.click(); });
     await page.waitForTimeout(1200);
-    await page.evaluate(() => { const n = [...document.querySelectorAll('#content p')].find((x) => /^(I'll start|我先读)/.test(x.textContent.trim()));
-      const c = document.getElementById('content'); c.scrollTop += n.getBoundingClientRect().top - c.getBoundingClientRect().top - 16; });
+    await page.evaluate(() => { const c = document.getElementById('content'); c.scrollTop = c.scrollHeight; });
   } },
 };
 // A terminal: the Bridge's open sequence (sessions → ready → snapshot → synced) with a prepared screen.
