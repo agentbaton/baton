@@ -29,10 +29,10 @@ const deskH = (w) => Math.round(w * DH / DW);
 function layout(kind) {
   if (kind === 'header') { // 3840 × 1646, safe 1646 × 661 at (1097, 493)
     const [sx, sy, sw, sh] = [1097, 493, 1646, 661];
-    const ph = sh; const pw = phoneW(ph); const dw = 860; const dh = deskH(dw);
+    const ph = sh; const pw = phoneW(ph); const dw = 720; const dh = deskH(dw);
     const px = sx + sw - pw; const dx = px - dw + 90;
     return { W: 3840, H: 1646, safe: [sx, sy, sw, sh], glow: [2160, 823, 1500],
-      text: { x: sx, y: sy, w: dx - sx - 60, h: sh, size: 92, html: `<h1>${COPY.header}</h1>` },
+      text: { x: sx, y: sy, w: dx - sx - 50, h: sh, size: 112, html: `<h1>${COPY.header}</h1>` },
       art: desk('desk-desk-c.png', dx, sy + (sh - dh) / 2, dw) + phone('home-phone-c.png', px, sy, ph) };
   }
   if (kind === 'universal') { // 5244 × 2950, safe 1402 × 962 at (1921, 660)
