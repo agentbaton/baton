@@ -10,7 +10,7 @@ def diff(a, b, out):
         return f'SIZE {A.size} vs {B.size}'
     d = ImageChops.difference(A, B).convert('L')
     px = d.point(lambda v: 255 if v > 16 else 0)
-    n = sum(1 for v in px.getdata() if v)
+    n = px.histogram()[255]
     box = px.getbbox()
     if n:
         side = Image.new('RGB', (A.width * 3, A.height))
@@ -41,7 +41,7 @@ for root in sys.argv[1:]:
             print(f'{name:40s} {diff(a, c, f"{cmp}/{name}")}')
         else:
             print(f'{name:40s} C missing')
-    for v in sorted(glob.glob(f'{root}/video/*.mp4')):
+    for v in [] if os.environ.get('NOVIDEO') else sorted(glob.glob(f'{root}/video/*.mp4')):
         tag = os.path.basename(v)[:-4]
         rows = frames(v, f'{cmp}/frames/{tag}')
         big = [(round(t, 2), ch, mid, os.path.basename(f)) for t, f, ch, top, mid in rows if ch is None or ch > 300]
