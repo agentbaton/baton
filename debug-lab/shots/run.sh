@@ -16,8 +16,8 @@ export PORT=${PORT:-5180}
 (cd "$L" && PORT=$((PORT+1)) HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L"
-for lang in en zh; do for form in desktop; do
-  for s in ${SCENES:-live}; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
+for lang in ${LANGS:-zh}; do for form in desktop; do
+  for s in ${SCENES:-home approveFiles terminal git}; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
 done; done
-for lang in en zh; do node compose-mac.cjs $lang ${FRAMES:-agents}; done
+for lang in ${LANGS:-zh}; do node compose-mac.cjs $lang ${FRAMES:-terminal home approve git}; done
 cp -R out final "$OUT/"

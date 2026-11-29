@@ -18,10 +18,10 @@
  },
  "zh": {
   "tabs": ["修复不稳定的结账测试", "升级到 React Native 0.80", "给 S3 上传加上重试"],
-  "terminal": { "title": "你的 Agent，<em>每块屏幕都在</em>", "sub": "在 Mac 上，对话和真实终端并排" },
-  "home": { "title": "所有电脑，<em>一个窗口</em>", "sub": "Mac、Linux、Windows 上的所有 Session，实时可见" },
-  "approve": { "title": "坐着不动，<em>随时审批</em>", "sub": "不管 Agent 跑在哪台电脑上，都在这里点一下" },
-  "git": { "title": "查看改动、<em>提交和推送</em>", "sub": "改动列表和完整的提交图，就在对话旁边" },
+  "terminal": { "title": "你的 Agent <em>每块屏幕都在</em>", "sub": "在 Mac 上，对话和真实终端并排" },
+  "home": { "title": "所有电脑 <em>一个窗口</em>", "sub": "Mac、Linux、Windows 上的所有 Session，实时可见" },
+  "approve": { "title": "坐着不动 <em>随时审批</em>", "sub": "不管 Agent 跑在哪台电脑上，都在这里点一下" },
+  "git": { "title": "查看改动 <em>提交和推送</em>", "sub": "改动列表和完整的提交图，就在对话旁边" },
   "files": { "title": "什么文件<em>都能预览</em>", "sub": "Markdown、图表、PDF、Office 和视频" },
   "agents": { "title": "支持你正在用的<em>各种 Agent</em>", "sub": "自动发现电脑上已有的 Session，什么都不用改" }
  }
