@@ -11,6 +11,14 @@ const WIN_W = 2200; // window width on the canvas; the App is 1280 CSS px wide
 const K = WIN_W / 1280;
 const icons = ['claude-code', 'codex', 'runtime-opencode', 'runtime-kiro', 'runtime-pi', 'runtime-hermes', 'runtime-dsh'];
 const img = (file) => 'data:image/' + (file.endsWith('.svg') ? 'svg+xml' : 'png') + ';base64,' + fs.readFileSync(file).toString('base64');
+// Mono runtime marks (mono: true in web/js/runtimes.js) are recoloured light, as the App does on dark.
+const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+const logo = (i) => {
+  if (!MONO.includes(i)) return img(path.join(ASSETS, i + '.svg'));
+  const svg = fs.readFileSync(path.join(ASSETS, i + '.svg'), 'utf8').replace(/(fill|stroke)="#[0-9a-f]{3,8}"/gi, '$1="#e6edf3"')
+    .replace(/^<svg\s/, '<svg fill="#e6edf3" ');
+  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+};
 const dark = fs.readFileSync(path.join(WEB, 'css/themes/dark.css'), 'utf8');
 // The strip's real CSS, minus the document-level rules of its own webview.
 const strip = fs.readFileSync(path.join(WEB, 'css/tab-strip.css'), 'utf8').replace(/html, body \{[^}]*\}/, '');
@@ -22,7 +30,7 @@ function page(scene, lang) {
   const t = copy[lang][scene.id];
   const tabs = scene.tab === 'home' ? ['Baton', ...copy[lang].tabs.slice(1)] : copy[lang].tabs;
   const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-desktop.png`));
-  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img src="${logo(i)}">`).join('')}</div>` : '';
   const top = scene.id === "agents" ? 480 : 432;
   const k = scene.id === 'agents' ? (WIN_W - 100) / 1280 : K;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
