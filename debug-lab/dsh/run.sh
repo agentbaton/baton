@@ -78,7 +78,7 @@ fi
 step S7 postmortem fix 4.2: acp default model to deepseek-account
 mkdir -p ~/.dsh/profiles/acp
 [ -f ~/.dsh/profiles/acp/cordis.patch.yml ] && { echo "existing acp patch:"; cat ~/.dsh/profiles/acp/cordis.patch.yml; cp ~/.dsh/profiles/acp/cordis.patch.yml /tmp/acp.bak; }
-printf -- '- id: agent-default-model\n  config:\n    provider: deepseek-account\n    model: deepseek-flash\n    reasoningEffort: high\n' >> ~/.dsh/profiles/acp/cordis.patch.yml
+printf -- '- id: agent-default-model\n  config:\n    provider: deepseek-account\n    model: deepseek-flash\n    reasoningEffort: high\n' > ~/.dsh/profiles/acp/cordis.patch.yml
 cat ~/.dsh/profiles/acp/cordis.patch.yml
 P defaultModel
 P acp-new /tmp/sid-account '["deepseek-account","deepseek-flash"]'
