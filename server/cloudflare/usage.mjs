@@ -1,5 +1,5 @@
 // Usage points (Workers Analytics Engine, env.USAGE; absent on self-hosts) and the monthly cost cap of one AccountObject.
-// No content and no account id leave the object: accounts appear as a hash. Point layout (server/cloudflare/monitor.mjs):
+// No content and no account id leave the object: accounts appear as a hash. Point layout:
 // blobs [kind, account, day, platform|os|role, country, network, new|version|reason, device], doubles [seconds, apps, code, weight].
 // `app` / `bridge`: each App (token) / computer once a day; `device` is a hash of it (the monitor's device count).
 // `relay`: an App (token) or Bridge (device) through the mainland-China relay, once a day each: [relay, account, day, role].
