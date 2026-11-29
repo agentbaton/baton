@@ -1,0 +1,17 @@
+name: dsh-desktop-lab
+on:
+  push:
+    branches: ['debug/dsh-desktop']
+permissions: { contents: read }
+jobs:
+  lab:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: bash debug-lab/dsh/run.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: dsh-lab, path: '${{ runner.temp }}/out' }
