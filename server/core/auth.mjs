@@ -44,13 +44,15 @@ export function createAuth({ env, table, currentKey, log }) {
       : (await table.getItem({ Key: { pk: `TOKEN#${digest}`, sk: '-' }, ConsistentRead: true })).Item;
     if (!row || !(await table.getItem({ Key: { pk: `ACCOUNT#${row.accountId}`, sk: 'META' }, ConsistentRead: true })).Item) return null;
     const result = { accountId: row.accountId, kind: row.kind, deviceName: row.deviceName ?? '', tokenHash: digest };
-    // At most hourly: the stored value where the row carries it (Cloudflare, survives eviction), else per instance.
-    if (Math.max(seen.get(digest) ?? 0, row.lastSeen ?? 0) < time - SEEN_SECONDS) {
+    // At most hourly: the stored value where the row carries it, else per instance. LAST_SEEN off (Cloudflare): never
+    // written, and an older row's value is removed once.
+    const off = env.LAST_SEEN === 'off';
+    if (off ? 'lastSeen' in row : Math.max(seen.get(digest) ?? 0, row.lastSeen ?? 0) < time - SEEN_SECONDS) {
       seen.set(digest, time);
       try {
         await table.updateItem({ Key: { pk: `ACCOUNT#${row.accountId}`, sk: `TOKEN#${digest}` },
-          UpdateExpression: 'SET lastSeen = :now', ConditionExpression: 'attribute_exists(pk)',
-          ExpressionAttributeValues: { ':now': Math.floor(time) } });
+          UpdateExpression: off ? 'REMOVE lastSeen' : 'SET lastSeen = :now', ConditionExpression: 'attribute_exists(pk)',
+          ...(off ? {} : { ExpressionAttributeValues: { ':now': Math.floor(time) } }) });
       } catch (error) {
         log(`lastSeen not written: ${error.message}`);
       }

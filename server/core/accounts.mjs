@@ -37,8 +37,10 @@ export function locationHint({ relay, continent, lon } = {}) {
   return { OC: 'oc', SA: 'sam', AF: 'afr' }[continent];
 }
 const JAPAN = new Set(['NRT', 'KIX']);
+const TOO_MANY = 'Too many requests, try again later.';
 
-// A direct caller's address, signed (`ip|country|asn|expiry.signature`), for its requests through the relay (docs/v2-cn-relay.md).
+// A direct caller's address, signed (`ip|||expiry.signature`; older tokens also carry country|asn), for its requests through
+// the relay (docs/v2-cn-relay.md).
 const IP_TOKEN_SECONDS = 7 * 86400;
 async function ipSignature(secret, payload) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(`ip-token|${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -62,7 +64,7 @@ export function need(body, ...fields) {
 }
 
 // sockets: { query(account, role, device?), post(endpoint, id, data), deleteConnection(endpoint, id), handleDisconnect(id) }
-export function createAccounts({ env, table, auth, devices, sockets, log, place }) {
+export function createAccounts({ env, table, auth, devices, sockets, log, place, limit }) {
   const open = () => env.OPEN_REGISTRATION === 'true';
   // Cloudflare: the Web App (WEB_URL) is on another origin than the API, which pairing links then name.
   const api = () => (env.API_URL ? { api: env.API_URL } : {});
@@ -89,15 +91,17 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
   // The mainland-China relay (docs/v2-cn-relay.md) hides its users' addresses.
   const relayed = (request) => (env.RELAY_IPS ?? '').split(',').includes(ip(request));
   // Through the relay a signed address (x-baton-ip) counts, at `own` times the limit; without one, the relay's.
-  async function perIp(name, request, limit, own = 1) {
+  // With a `limit` port (Cloudflare's rate limiter, its own fixed limit) no row is written.
+  async function perIp(name, request, max, own = 1) {
     const signed = relayed(request) && await readIpToken(env.IP_TOKEN_KEY, request.headers.get('x-baton-ip'));
-    return rate(`${name}#${signed ? signed.ip : ip(request)}`, signed ? limit * own : limit);
+    const key = `${name}#${signed ? signed.ip : ip(request)}`;
+    if (!limit) return rate(key, signed ? max * own : max);
+    if (!(await limit(key))) throw new HTTPError(429, TOO_MANY);
   }
   // /api/version signs direct callers' addresses, only where a relay is configured.
   async function ipToken(request) {
-    const edge = edgeOf(request);
-    const secret = env.API_ENTRIES && !edge.relay && env.IP_TOKEN_KEY;
-    return secret ? issueIpToken(secret, { ip: ip(request), country: edge.country, asn: edge.asn }) : undefined;
+    const secret = env.API_ENTRIES && !relayed(request) && env.IP_TOKEN_KEY;
+    return secret ? issueIpToken(secret, { ip: ip(request) }) : undefined;
   }
   function edgeOf(request) {
     let edge = {};
@@ -111,7 +115,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
       Key: { pk: `RATE#${scope}`, sk: String(start) }, UpdateExpression: 'ADD n :one SET #ttl = :ttl',
       ConditionExpression: 'attribute_not_exists(n) OR n < :limit', ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: { ':one': 1, ':limit': limit, ':ttl': start + 7200 } })) === false) {
-      throw new HTTPError(429, 'Too many requests, try again later.');
+      throw new HTTPError(429, TOO_MANY);
     }
   }
 
@@ -136,7 +140,8 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
   }
 
   const listTokens = async (account) => (await tokenRows(account)).map((row) => ({ id: row.sk.slice(6, 18),
-    deviceName: row.deviceName ?? '', kind: row.kind, lastSeen: Math.trunc(row.lastSeen ?? row.createdAt ?? 0) }));
+    deviceName: row.deviceName ?? '', kind: row.kind,
+    lastSeen: env.LAST_SEEN === 'off' ? 0 : Math.trunc(row.lastSeen ?? row.createdAt ?? 0) }));
 
   const pairKey = async (code) => ({ pk: `PAIR#${await sha256(code)}`, sk: '-' });
 
@@ -187,7 +192,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
     // The computer's code it comes with must stay open until the approval: no empty account is left behind.
     const pair = body.code && (await table.getItem({ Key: await pairKey(body.code) })).Item;
     if (body.code && !(pair?.kind === 'bridge' && !('accountId' in pair) && pair.ttl > nowInt() + REGISTER_MARGIN)) throw new HTTPError(404, GONE);
-    if (place) await placeAccount(body, request, pair); // before anything reads the account: its first access places it
+    if (place) await placeAccount(body, request); // before anything reads the account: its first access places it
     if (await selfHosted(body.accountId) || (await devices.list(body.accountId)).length) throw new HTTPError(409, 'Account exists.');
     if (await conditional(async () => table.putItem({ Item: { pk: `ACCOUNT#${body.accountId}`, sk: 'META', hosted: true,
       joinSecretHash: await sha256(body.joinSecret), keySealed: body.keySealed, phraseSealed: body.phraseSealed, head: body.fp, createdAt: nowInt() },
@@ -197,10 +202,10 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
     return { token: await issue(body.accountId, 'app', body.deviceName, body.install) };
   }
 
-  // The account's object goes near its first computer (the pairing code's), else this App. Through the relay it must be in
-  // Japan: elsewhere the App retries with a new key (a new account id), up to twice.
-  async function placeAccount(body, request, pair) {
-    const edge = pair?.edge || edgeOf(request);
+  // The account's object goes near this App. Through the relay it must be in Japan: elsewhere the App retries with a
+  // new key (a new account id), up to twice.
+  async function placeAccount(body, request) {
+    const edge = edgeOf(request);
     const colo = await place(body.accountId, locationHint(edge)).catch(() => ''); // unknown: kept
     if (edge.relay && colo && !JAPAN.has(colo) && Number(body.retry || 0) < 2) throw new HTTPError(425, 'Placing the account; retry with a new key.');
   }
@@ -258,7 +263,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place 
     }
     await perIp('start', request, 10);
     const [code, poll] = [body.code || tokenUrlsafe(16), tokenUrlsafe(16)];
-    await newCode(code, { kind: 'bridge', pollHash: await sha256(poll), deviceName: body.deviceName, edge: edgeOf(request) });
+    await newCode(code, { kind: 'bridge', pollHash: await sha256(poll), deviceName: body.deviceName });
     return { code, poll, expiresIn: LINK_SECONDS, web: env.WEB_URL ?? '', ...api() };
   }
 

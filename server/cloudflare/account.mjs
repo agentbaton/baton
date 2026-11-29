@@ -6,7 +6,6 @@ import { nowInt, randomHex } from '../core/util.mjs';
 import { MAX_FRAME_BYTES, bridgesFull, leastActive, limits, refuse, server, toResponse } from './ports.mjs';
 import { createCredentials, storageInfo } from './r2.mjs';
 import { createItems, createTable, serve } from './store.mjs';
-import { Usage, describe, today } from './usage.mjs';
 
 const SILENT_MS = 75_000; // three missed 25 s text pings
 const ACTIVE_MS = 60_000; // an App's last activity is written at most this often
@@ -21,7 +20,6 @@ export class AccountObject extends DurableObject {
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
     this.credentials = createCredentials(env, ctx.storage);
     this.swept = 0;
-    this.usage = new Usage(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"action":"realtime_ping"}', '{"action":"realtime_pong"}'));
   }
 
@@ -59,23 +57,20 @@ export class AccountObject extends DurableObject {
     const device = query.get('device') ?? '';
     const core = this.core(account);
     const resolved = await core.auth.resolve(query.get('apiKey') ?? '');
-    if (!resolved || resolved.accountId !== account) return this.usage.refuse(account, 4401, 'unauthorized');
+    if (!resolved || resolved.accountId !== account) return refuse(4401, 'unauthorized');
     if (!['app', 'bridge', 'notify'].includes(role) || (resolved.kind !== 'key' && (resolved.kind === 'bridge') !== (role === 'bridge'))
-      || (resolved.kind === 'bridge' && device && device !== resolved.deviceName) || device.length > 200) return this.usage.refuse(account, 4403, 'forbidden');
-    if (await this.usage.blocked()) return refuse(4429, 'monthly_limit');
+      || (resolved.kind === 'bridge' && device && device !== resolved.deviceName) || device.length > 200) return refuse(4403, 'forbidden');
+    if (await this.blocked()) return refuse(4429, 'monthly_limit');
     const max = limits(this.env);
     if (role === 'bridge' && bridgesFull(this.live('bridge'), device, max.bridges)) return refuse(4429, 'too_many_bridges');
     const [client, socket] = Object.values(new WebSocketPair());
     const id = randomHex(12);
     const tok = role === 'notify' && resolved.tokenHash ? [`tok:${resolved.tokenHash}`] : []; // one notify socket per App token
     this.ctx.acceptWebSocket(socket, [role, `id:${id}`, ...(role === 'bridge' && device ? [`dev:${device}`] : []), ...tok]);
-    const me = { role, id, account, device, tokenHash: resolved.tokenHash ?? '', connectedAt: Date.now(),
-      ...(role !== 'notify' ? { info: describe(request), day: today() } : {}) };
+    const me = { role, id, account, device, tokenHash: resolved.tokenHash ?? '', connectedAt: Date.now() };
     socket.serializeAttachment(me);
     // `hello=1`: the App's address at once, saving the round trip of asking (older Apps ask, and would count a second answer as a reconnect).
     if (role === 'app' && query.get('hello') === '1') send(socket, { action: 'whoami', connectionId: id });
-    if (role !== 'notify') await this.usage.joined(me.info, me, () => this.store('getItem', { Key: { pk: `ACCOUNT#${account}`, sk: 'META' } })
-      .result?.Item?.createdAt >= Date.parse(new Date().toISOString().slice(0, 10)) / 1000).catch((error) => console.log(`usage: ${error.message}`));
     if (role === 'bridge' && device) {
       for (const [old] of this.live(`dev:${device}`)) {
         if (old === socket) continue;
@@ -100,10 +95,6 @@ export class AccountObject extends DurableObject {
     if (size > MAX_FRAME_BYTES) return this.retire(ws, 1009, 'frame too large');
     // Any frame but the auto-answered ping is activity: the least recently active App goes first at the limit.
     if (me.role === 'app' && Date.now() - (me.activeAt ?? me.connectedAt) > ACTIVE_MS) ws.serializeAttachment(me = { ...me, activeAt: Date.now() });
-    if (me.info && me.day !== today()) { // Bridges heartbeat every 4 minutes; an App's pings never wake the object
-      ws.serializeAttachment(me = { ...me, day: today() });
-      await this.usage.joined(me.info, me, () => false).catch((error) => console.log(`usage: ${error.message}`));
-    }
     if (typeof message !== 'string' || me.role === 'notify') return; // a notify socket only pings
     // {"to":"<id>",…}: forwarded unchanged to that socket of this account, between an App and a Bridge.
     if (message.startsWith('{"to":"')) {
@@ -159,18 +150,18 @@ export class AccountObject extends DurableObject {
     }
   }
 
-  async webSocketClose(ws, code) {
+  async webSocketClose(ws) {
     try { ws.close(1000, 'closed'); } catch {}
-    await this.leave(ws, code);
+    await this.leave(ws);
   }
 
   async webSocketError(ws) {
-    await this.leave(ws, 1006);
+    await this.leave(ws);
   }
 
   // The monitor Worker's cost cap, through its binding to this namespace (no route of the public Worker calls it); 0 lifts it.
   async monthlyLimit(until) {
-    await this.usage.block(until);
+    await this.block(until);
     if (until > Date.now()) for (const role of ['app', 'bridge', 'notify']) for (const [ws] of this.live(role)) await this.retire(ws, 4429, 'monthly_limit');
   }
 
@@ -188,8 +179,24 @@ export class AccountObject extends DurableObject {
     await this.ctx.storage.deleteAll();
     this.store = serve(createItems(this.ctx.storage.sql), (fn) => this.ctx.storage.transactionSync(fn)); // an empty table again
     this.server = null;
-    this.usage = new Usage(this.ctx, this.env);
+    this.cap = undefined;
   }
+
+  // The cost cap's block time, the only thing kept besides the rows. An older version kept it in 'usage' with
+  // daily App token prefixes and computer ids: the time moves to 'cap' and the rest goes.
+  async blocked() {
+    if (this.cap === undefined) {
+      const kept = await this.ctx.storage.get(['cap', 'usage']);
+      this.cap = kept.get('cap') ?? kept.get('usage')?.blockedUntil ?? 0;
+      if (kept.has('usage')) {
+        await this.ctx.storage.put('cap', this.cap);
+        await this.ctx.storage.delete('usage');
+      }
+    }
+    return this.cap > Date.now();
+  }
+
+  async block(until) { this.cap = until; await this.ctx.storage.put('cap', until); }
 
   // The account's Apps with a token now (removed ones are gone): the monitor's App count.
   async appCount(account) {
@@ -220,12 +227,12 @@ export class AccountObject extends DurableObject {
   }
 
   async retire(ws, code, reason) {
-    await this.leave(ws, code); // marked `closing` first: a dead socket stays listed for minutes
+    await this.leave(ws); // marked `closing` first: a dead socket stays listed for minutes
     try { ws.close(code, reason); } catch {}
   }
 
   // Once per socket (marked `closing`, which routing skips): Apps → peer_left to Bridges, joined Bridges → Apps.
-  async leave(ws, code) {
+  async leave(ws) {
     const a = ws.deserializeAttachment();
     if (!a || a.closing) return;
     a.closing = Date.now();
@@ -233,7 +240,6 @@ export class AccountObject extends DurableObject {
     if (a.role === 'app') {
       for (const [bridge] of this.live('bridge')) send(bridge, { action: 'peer_left', id: a.id });
     } else if (a.joined) await this.notifyApps(a.account);
-    if (a.role !== 'notify') await this.usage.left(a, code).catch((error) => console.log(`usage: ${error.message}`));
   }
 
   record(a) {
@@ -292,6 +298,13 @@ export class IndexObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
+    // Once: earlier versions kept per-address rate rows (RATE#<scope>#<ip>) and pairing codes' location (edge).
+    ctx.blockConcurrencyWhile(async () => {
+      if (await ctx.storage.get('no-addresses')) return;
+      ctx.storage.sql.exec("DELETE FROM items WHERE pk >= 'RATE#' AND pk < 'RATE$' AND (pk LIKE '%.%' OR pk LIKE '%:%')");
+      ctx.storage.sql.exec("UPDATE items SET v = json_remove(v, '$.edge') WHERE pk >= 'PAIR#' AND pk < 'PAIR$'");
+      await ctx.storage.put('no-addresses', 1);
+    });
   }
 
   op(name, params) {

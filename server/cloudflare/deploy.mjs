@@ -2,12 +2,12 @@
 // Development deploy of the hosted service through the Cloudflare API (no wrangler). Idempotent.
 //   node server/cloudflare/deploy.mjs --name pr2-baton --bucket pr2-baton-files --api-domain api.agentbaton.app \
 //     [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
-//     [--relay] [--skip-build] [--rate-limit] [--max-apps 20] [--max-bridges 5] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
+//     [--relay] [--skip-build] [--rate-limit] [--rate-limit-namespace 1001] [--max-apps 20] [--max-bridges 5] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
 // One Worker on every domain: the API host serves REST, /ws and the Bridge package; the web host the web app (default:
 // the API host); on the install domain only the routes /install and /install.ps1 (the scripts always name the API host), the
 // rest of that host stays someone else's (the homepage).
 // env: CF_ACCOUNT_ID, CF_API_TOKEN. --secrets: { API_KEY, API_KEY_NAME, ORIGIN_SECRET?, R2_API_TOKEN?, R2_PARENT_KEY_ID? }.
-// --rate-limit adds the zone's rate-limiting rule for the API host. --relay-domain: the mainland-China relay's host (docs/v2-cn-relay.md),
+// --rate-limit adds the zone's rate-limiting rule for the API host; --rate-limit-namespace: the RATE_LIMIT binding's id (Workers on one id share their counts). --relay-domain: the mainland-China relay's host (docs/v2-cn-relay.md),
 // a DNS-only record per --relay-ips address, answered only from those. --zero-rtt turns on the zone's TLS 0-RTT. --max-apps / --max-bridges: sockets per account (defaults in ports.mjs).
 // --relay first deploys push-relay/worker.mjs as <name>-push with the APNs key read from stdin (the relay's SSM JSON).
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
 const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' },
   'api-domain': { type: 'string' }, 'web-domain': { type: 'string' }, 'install-domain': { type: 'string' }, zone: { type: 'string', default: '387d3d961b05753a9bb536e6545f817b' }, secrets: { type: 'string' },
   relay: { type: 'boolean', default: false }, 'skip-build': { type: 'boolean', default: false }, 'rate-limit': { type: 'boolean', default: false },
-  'max-apps': { type: 'string' }, 'max-bridges': { type: 'string' }, 'usage-dataset': { type: 'string' }, 'relay-domain': { type: 'string' },
+  'max-apps': { type: 'string' }, 'max-bridges': { type: 'string' }, 'rate-limit-namespace': { type: 'string', default: '1001' }, 'relay-domain': { type: 'string' },
   'relay-ips': { type: 'string', default: '' }, 'zero-rtt': { type: 'boolean', default: false } } });
 const { CF_ACCOUNT_ID: ACCOUNT, CF_API_TOKEN: TOKEN } = process.env;
 if (!ACCOUNT || !TOKEN) throw new Error('CF_ACCOUNT_ID and CF_API_TOKEN are required');
@@ -36,10 +36,8 @@ if (!API_HOST || [...domains, INSTALL_HOST ?? 'x.y'].some((d) => !/^[a-z0-9-]+(\
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}`;
 const DATE = '2026-04-07';
 const RELAY = `${flags.name}-push`;
-// Usage points (Workers Analytics Engine, enabled once in the dashboard); --usage-dataset '' deploys without them.
-const DATASET = flags['usage-dataset'] ?? `${flags.name.replaceAll('-', '_')}_usage`;
-// Tokens travel in WebSocket URL queries: logs must never record them.
-const OBSERVABILITY = { enabled: true, redact_query_string: true, logs: { enabled: true, invocation_logs: false, persist: true, head_sampling_rate: 1 } };
+// Tokens travel in WebSocket URL queries: logs must never record them. Not persisted (live tail only): nothing about users is kept.
+const OBSERVABILITY = { enabled: true, redact_query_string: true, logs: { enabled: true, invocation_logs: false, persist: false, head_sampling_rate: 1 } };
 const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...opts }) ?? '').trim();
 
 async function cf(method, route, body, { auth = TOKEN, ok404 = false } = {}) {
@@ -245,13 +243,14 @@ const vars = { API_URL: `https://${API_HOST}`, WEB_URL: `https://${WEB_HOST}`, A
 const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name: 'FILES', bucket_name: flags.bucket },
   { type: 'durable_object_namespace', name: 'ACCOUNT', class_name: 'AccountObject' },
   { type: 'durable_object_namespace', name: 'INDEX', class_name: 'IndexObject' },
-  ...(DATASET ? [{ type: 'analytics_engine', name: 'USAGE', dataset: DATASET }] : []),
+  // Per-address limits of sign-in and pairing (accounts.mjs perIp), counted per Cloudflare location; no rows.
+  { type: 'ratelimit', name: 'RATE_LIMIT', namespace_id: flags['rate-limit-namespace'], simple: { limit: 3, period: 60 } }, // a sign-in through the relay may take 3 (placement retries)
   ...((await exists(RELAY)) ? [{ type: 'service', name: 'PUSH', service: RELAY }] : []),
   ...Object.entries(vars).filter(([, v]) => v).map(([name, text]) => ({ type: 'plain_text', name, text })),
   ...['API_KEY', 'ORIGIN_SECRET', 'R2_API_TOKEN'].filter((n) => secrets[n]).map((name) => ({ type: 'secret_text', name, text: secrets[name] })),
   ...(RELAY_HOST ? [await ipTokenKey()] : [])];
 const modules = [...fs.readdirSync(path.join(ROOT, 'server/core')).filter((f) => f.endsWith('.mjs')).map((f) => `server/core/${f}`),
-  ...['worker', 'account', 'store', 'ports', 'r2', 'usage'].map((f) => `server/cloudflare/${f}.mjs`)].map((f) => [f, f]);
+  ...['worker', 'account', 'store', 'ports', 'r2'].map((f) => `server/cloudflare/${f}.mjs`)].map((f) => [f, f]);
 await upload(flags.name, { main_module: 'server/cloudflare/worker.mjs', compatibility_date: DATE, bindings, assets: await assets(flags.name),
   observability: OBSERVABILITY }, modules, { new_tag: 'v1', new_sqlite_classes: ['AccountObject', 'IndexObject'] });
 for (const hostname of domains) await cf('PUT', '/workers/domains', { hostname, service: flags.name, zone_id: flags.zone, environment: 'production' });
