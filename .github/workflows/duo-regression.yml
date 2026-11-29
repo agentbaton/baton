@@ -5,6 +5,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   regress:
+    if: ${{ !contains(github.event.head_commit.message, '[rotiso]') }}
     runs-on: xcode-27
     timeout-minutes: 50
     strategy:

@@ -41,6 +41,8 @@ final class Tour: XCTestCase {
 
     func testHome() { rotate() }
 
+    func testRotate3() { rotate(); rotate("-r2"); rotate("-r3") }
+
     func testSession() {
         rotate()
         rotate("-r2")
