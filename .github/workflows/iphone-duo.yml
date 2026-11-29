@@ -67,6 +67,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with: { name: rot, path: '${{ runner.temp }}/out/rot' }
       - if: ${{ !contains(github.event.head_commit.message, '[disco]') && !contains(github.event.head_commit.message, '[rot]') }}
+        timeout-minutes: 22
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: if [[ "$MSG" == *"[geometry]"* ]]; then debug-lab/duo/geometry.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; else debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; fi
       - uses: actions/upload-artifact@v6
