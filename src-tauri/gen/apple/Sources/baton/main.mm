@@ -798,36 +798,6 @@ static void baton_install_skeleton_overlay(void) {
     baton_attach_skeleton_overlay(kw);
 }
 
-// LAB PROBE (debug branch only): window geometry, safe area, reserved regions, vertical bar edge.
-static void baton_probe(void) {
-    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
-        if (![sc isKindOfClass:[UIWindowScene class]]) continue;
-        UIWindowScene *ws = (UIWindowScene *)sc;
-        for (UIWindow *w in ws.windows) {
-            UIView *v = w.rootViewController.view ?: w;
-            NSMutableString *r = [NSMutableString string];
-            if (@available(iOS 27.1, *)) {
-                for (UIViewReservedRegionKind *k in @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind]) {
-                    for (UIViewReservedRegion *g in [v reservedRegionsOfKind:k options:UIViewReservedRegionQueryOptionsIncludeInactive]) {
-                        [r appendFormat:@"%@ %@ m=%@ active=%d; ", k == UIViewReservedRegionKind.occlusionRegionKind ? @"occ" : @"div",
-                            NSStringFromCGRect(g.frame), NSStringFromUIEdgeInsets(g.margins), g.isActive];
-                    }
-                }
-                [r appendFormat:@"vbar=%ld", (long)w.traitCollection.verticalBarEdge];
-            }
-            WKWebView *wv = baton_find_webview_in_view(v);
-            NSLog(@"BATONPROBE scene=%@ state=%ld win=%@ key=%d safe=%@ addl=%@ vsafe=%@ sb=%@ screen=%@ size=%ld/%ld orient=%ld wv=%@ wvsafe=%@ %@",
-                [ws.session.persistentIdentifier substringToIndex:6], (long)ws.activationState, NSStringFromCGRect(w.bounds), w.isKeyWindow,
-                NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
-                NSStringFromUIEdgeInsets(v.safeAreaInsets), NSStringFromCGRect(ws.statusBarManager.statusBarFrame),
-                NSStringFromCGRect(ws.screen.bounds), (long)w.traitCollection.horizontalSizeClass, (long)w.traitCollection.verticalSizeClass,
-                (long)ws.effectiveGeometry.interfaceOrientation, wv ? NSStringFromCGRect(wv.frame) : @"-",
-                wv ? NSStringFromUIEdgeInsets(wv.safeAreaInsets) : @"-", r);
-        }
-    }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
-}
-
 int main(int argc, char * argv[]) {
 	[WKWebView class]; // force-load WebKit framework
 	baton_install_window_skeleton_swizzle();
@@ -839,7 +809,6 @@ int main(int argc, char * argv[]) {
 	dispatch_async(dispatch_get_main_queue(), ^{ baton_fix_viewport(); });
 	// The system writes or refreshes the launch snapshots during the first seconds after launch.
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_sync_launch_snapshots(); });
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
 	ffi::start_app();
 	return 0;
 }

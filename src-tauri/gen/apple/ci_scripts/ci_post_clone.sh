@@ -32,7 +32,7 @@ npm run build
 # CI checkout only: build phases do not inherit this PATH, and xcode-script needs the `tauri ios build` options server.
 PBXPROJ="${REPO}/src-tauri/gen/apple/baton.xcodeproj/project.pbxproj"
 OPTIONS_SERVER="${CI_PRIMARY_REPOSITORY_PATH}/src-tauri/gen/apple/ci_scripts/tauri-options.mjs"
-sed -i '' "s#shellScript = \"npm run -- tauri ios xcode-script#shellScript = \"export PATH=${HOME}/.cargo/bin:${NODE_DIR}/bin:\$PATH; node ${OPTIONS_SERVER} npm run -- tauri ios xcode-script#" "${PBXPROJ}"
+sed -i '' "s#npm run -- tauri ios xcode-script#export PATH=${HOME}/.cargo/bin:${NODE_DIR}/bin:\$PATH; node ${OPTIONS_SERVER} npm run -- tauri ios xcode-script#" "${PBXPROJ}"
 grep -q "export PATH=${HOME}/.cargo/bin" "${PBXPROJ}" || { echo "ERROR: failed to patch build phase PATH" >&2; exit 1; }
 
 node --version; cargo --version

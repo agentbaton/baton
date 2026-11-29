@@ -1,0 +1,7 @@
+#!/bin/sh
+# swift-rs runs `swift build` for the Tauri Swift packages. Xcode 27's default Swift Build backend
+# also builds them for the macOS host (no UIKit) and hides @_cdecl exports; keep SwiftPM's native one.
+REAL="$(xcrun -f swift)" || exit 1
+[ "$1" = build ] || exec "$REAL" "$@"
+shift
+exec "$REAL" build --build-system native "$@"
