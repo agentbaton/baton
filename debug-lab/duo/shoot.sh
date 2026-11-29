@@ -24,52 +24,57 @@ TYPE=$(python3 -c "import json,sys;d=json.load(open('$D/simctl.json'));print([t[
 RT=$(python3 -c "import json;d=json.load(open('$D/simctl.json'));r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any('Duo' in t['name'] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])")
 echo "TYPE=$TYPE RT=$RT" | tee "$D/chosen.txt"
 U=$(xcrun simctl create duo "$TYPE" "$RT"); echo "UDID=$U" >> "$D/chosen.txt"
-xcrun simctl boot "$U"; open -a Simulator --args -CurrentDeviceUDID "$U"; xcrun simctl bootstatus "$U" -b
+xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
 sleep 20
 xcrun simctl ui "$U" appearance dark
 xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-shot() { # shot <name>
-  xcrun simctl io "$U" screenshot "$OUT/shots/$1.png" 2>> "$D/shot-errors.txt"
-  for disp in internal external; do xcrun simctl io "$U" screenshot --display=$disp "$OUT/shots/$1-$disp.png" 2>> "$D/shot-errors.txt" || true; done
-  screencapture -x "$OUT/shots/$1-mac.png"
+ls "$XC/Contents/Developer/Applications" "$XC/Contents/Applications" > "$D/xcode-apps.txt" 2>&1
+xcrun simctl io "$U" enumerate > "$D/enumerate-boot.txt" 2>&1
+shot() { # shot <name>: both displays
+  for disp in 1 3; do xcrun simctl io "$U" screenshot --display=$disp "$OUT/shots/$1-d$disp.png" >> "$D/shot-errors.txt" 2>&1 || echo "$1 d$disp failed" >> "$D/shot-errors.txt"; done
 }
-menus() { osascript -e 'tell application "System Events" to tell process "Simulator" to get {name of every menu bar item of menu bar 1, name of every menu item of menu 1 of menu bar item "Device" of menu bar 1}' 2>&1; }
-shot 00-boot-home
-menus > "$D/menus.txt"; cat "$D/menus.txt"
-osascript -e 'tell application "System Events" to tell process "Simulator" to get entire contents of menu 1 of menu bar item "Device" of menu bar 1' > "$D/device-menu-full.txt" 2>&1
-prep() { # prep <src app> <dst> <scene 0|1>
+cfg() { echo "+ screenConfig $*" >> "$D/posture.txt"; xcrun simctl io "$U" screenConfig "$@" >> "$D/posture.txt" 2>&1; echo "rc=$?" >> "$D/posture.txt"; }
+fold_open() { cfg --display=3 power on; cfg --display=1 power off; }
+fold_close() { cfg --display=1 power on; cfg --display=3 power off; }
+prep() { # prep <src app> <dst> <scene 0|1> [nols]
   rm -rf "$2"; cp -R "$1" "$2"
   [ "$3" = 1 ] && plutil -insert UIApplicationSceneManifest -json '{"UIApplicationSupportsMultipleScenes":true}' "$2/Info.plist"
+  [ "${4:-}" = nols ] && rm -rf "$2/Base.lproj/LaunchScreen.storyboardc" "$2/LaunchScreen.storyboardc"
   codesign -f -s - --deep "$2" > /dev/null 2>&1
 }
-run_variant() { # run_variant <label> <app>
+alive() { xcrun simctl spawn "$U" launchctl list | grep -q batonai; }
+run_variant() { # run_variant <label> <app> <posture test 0|1>
   local v=$1 app=$2
   xcrun simctl uninstall "$U" com.batonai.app; xcrun simctl install "$U" "$app" || { echo "$v install failed" >> "$D/results.txt"; return; }
   for s in home session approve; do
     xcrun simctl launch "$U" com.batonai.app > "$D/launch-$v-$s.txt" 2>&1
     sleep 16
-    if xcrun simctl spawn "$U" launchctl list | grep -q batonai; then st=running; else st=NOT-RUNNING; fi
+    if alive; then st=running; else st=NOT-RUNNING; fi
     echo "$v $s $st" | tee -a "$D/results.txt"
     shot "$v-$s"
     [ $st = running ] || break
     [ $s = approve ] || xcrun simctl terminate "$U" com.batonai.app
   done
-  xcrun simctl spawn "$U" log show --last 3m --style compact --predicate 'process == "Baton" OR eventMessage CONTAINS[c] "batonai"' > "$D/log-$v.txt" 2>&1
+  if [ "$3" = 1 ] && alive; then
+    echo "== $v" >> "$D/posture.txt"
+    fold_open; sleep 1; shot "$v-p1-open-1s"; sleep 5; shot "$v-p2-open-6s"
+    fold_close; sleep 6; shot "$v-p3-closed"
+    fold_open; sleep 6; shot "$v-p4-open-again"
+    xcrun simctl io "$U" enumerate > "$D/enumerate-$v-open.txt" 2>&1
+    cfg --display=3 geometry 2853x2007; sleep 6; shot "$v-p5-open-geom-landscape"
+    cfg --display=3 geometry 2007x2853; sleep 3
+    cfg --display=1 power on; cfg --display=3 power on; sleep 6; shot "$v-p6-both-on"
+    echo "$v after posture: $(alive && echo running || echo NOT-RUNNING)" >> "$D/results.txt"
+  fi
+  xcrun simctl spawn "$U" log show --last 3m --style compact --predicate 'process == "Baton"' > "$D/log-$v.txt" 2>&1
 }
+shot 00-boot-home
 W="$RUNNER_TEMP/variants"; mkdir -p "$W"
-[ -d "$IN/app26/Baton.app" ] && prep "$IN/app26/Baton.app" "$W/A.app" 0 && run_variant A-sdk26 "$W/A.app"
-[ -d "$IN/app26/Baton.app" ] && prep "$IN/app26/Baton.app" "$W/A2.app" 1 && run_variant A2-sdk26-scene "$W/A2.app"
-[ -d "$IN/app27/Baton.app" ] && prep "$IN/app27/Baton.app" "$W/B.app" 0 && run_variant B-sdk27 "$W/B.app"
-[ -d "$IN/app27/Baton.app" ] && prep "$IN/app27/Baton.app" "$W/C.app" 1 && run_variant C-sdk27-scene "$W/C.app"
-# Try every Device-menu item that looks like a fold/posture control on the last variant still running.
-osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of menu bar item "Device" of menu bar 1' | tr ',' '\n' | sed 's/^ *//' > "$D/device-items.txt"
-i=0
-grep -i -E "fold|posture|hinge|open|close|display|flip|half|tent" "$D/device-items.txt" | grep -v -i "window" | while read -r item; do
-  i=$((i+1)); echo "click: $item" >> "$D/clicked.txt"
-  osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$item\" of menu 1 of menu bar item \"Device\" of menu bar 1" >> "$D/clicked.txt" 2>&1
-  sleep 6; shot "zz-menu-$i"
-done
-for k in 124 124 123; do osascript -e 'tell application "Simulator" to activate' -e "tell application \"System Events\" to key code $k using command down" >> "$D/rotate.txt" 2>&1; sleep 6; shot "zz-rotate-$k-$RANDOM"; done
-ls "$D/../shots" | head -100
+A26="$IN/app26/Baton.app"; A27="$IN/app27/Baton.app"
+[ -d "$A26" ] && prep "$A26" "$W/A.app" 0 && run_variant A-sdk26 "$W/A.app" 1
+[ -d "$A27" ] && prep "$A27" "$W/C2.app" 1 nols && run_variant C2-sdk27-scene-nolaunchsb "$W/C2.app" 1
+[ -d "$A27" ] && prep "$A27" "$W/C.app" 1 && run_variant C-sdk27-scene "$W/C.app" 0
+[ -d "$A26" ] && prep "$A26" "$W/A2.app" 1 && run_variant A2-sdk26-scene "$W/A2.app" 0
 find ~/Library/Logs/DiagnosticReports -name "Baton*" -exec cp {} "$D/" \; 2>/dev/null
+ls "$OUT/shots"
 true
