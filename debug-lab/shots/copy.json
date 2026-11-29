@@ -47,12 +47,11 @@
    "sub": "Alerts when a run finishes or waits for input"
   },
   "live": {
-   "title": "Watch it work,<br><em>live</em>",
+   "title": "Watch your agents<br><em>work, live</em>",
    "sub": "Every reply, diff and test run as it happens"
   },
   "agents": {
-   "title": "Works with the agents<br><em>you already use</em>",
-   "sub": "Finds the sessions on your computer. Nothing to change."
+   "title": "Works with the agents<br><em>you already use</em>"
   },
   "terminal": {
    "title": "Your terminal,<br><em>on your phone</em>",
@@ -101,12 +100,11 @@
    "sub": "任务完成或等待输入时及时提醒"
   },
   "live": {
-   "title": "实时看它<br><em>干活</em>",
+   "title": "实时看着<br><em>Agent 干活</em>",
    "sub": "每一条回复、改动和测试结果都实时同步"
   },
   "agents": {
-   "title": "支持你正在用的<br><em>各种 Agent</em>",
-   "sub": "自动发现电脑上已有的 Session，什么都不用改"
+   "title": "支持你正在用的<br><em>各种 Agent</em>"
   },
   "terminal": {
    "title": "电脑上的终端，<br><em>手机上直接用</em>",

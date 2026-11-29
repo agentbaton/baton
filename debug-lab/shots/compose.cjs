@@ -22,7 +22,7 @@ function page(scene, lang, form) {
   const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-${form}.png`));
   const devW = phone ? 1060 : 1640;
   const extra = scene.id === 'notify' ? notifications(copy[lang].notifications) : '';
-  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img${MONO.has(i) ? ' class="mono"' : ''} src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<span><img${MONO.has(i) ? ' class="mono"' : ''} src="${img(path.join(ASSETS, i + '.svg'))}"></span>`).join('')}</div>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   *{box-sizing:border-box;margin:0}
   body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;
@@ -41,8 +41,9 @@ function page(scene, lang, form) {
   .island{position:absolute;top:34px;left:50%;transform:translateX(-50%);width:330px;height:96px;border-radius:60px;background:#000;display:${phone ? 'block' : 'none'}}
   .home-ind{display:${phone ? 'block' : 'none'};height:77px;background:#0d1117;position:relative}
   .home-ind:after{content:'';position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:320px;height:12px;border-radius:6px;background:#f0f6fc}
-  .logos{position:relative;display:flex;justify-content:center;gap:34px;margin-top:56px}
-  .logos img{width:104px;height:104px;padding:20px;border-radius:30px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+  .logos{position:absolute;left:0;right:0;top:${phone ? 508 : 560}px;display:flex;justify-content:center;gap:30px}
+  .logos span{display:flex;align-items:center;justify-content:center;width:132px;height:132px;border-radius:36px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+  .logos img{width:84px;height:84px}
   .notes{position:absolute;left:50%;transform:translateX(-50%);top:${phone ? 990 : 900}px;width:${devW - 80}px;display:flex;flex-direction:column;gap:30px;z-index:3}
   .logos img.mono{filter:brightness(0) invert(.92)}
   .note{display:flex;gap:30px;align-items:center;padding:38px 40px;border-radius:56px;background:rgba(40,44,52,.82);backdrop-filter:blur(30px);
@@ -55,7 +56,7 @@ function page(scene, lang, form) {
   .dim .screen img.app,.dim .screen .home-ind{filter:brightness(.45) blur(2px)}
   .dim .screen .sb{background:#0a0c0f}
   </style></head><body><div class="glow"></div>
-  <h1>${t.title}</h1><p class="sub">${t.sub}</p>${logos}
+  <h1>${t.title}</h1>${t.sub ? `<p class="sub">${t.sub}</p>` : ''}${logos}
   <div class="dev ${scene.id === 'notify' ? 'dim' : ''}"><div class="screen">${statusBar}<img class="app" src="${shot}"><div class="home-ind"></div><div class="island"></div></div></div>${extra}
   </body></html>`;
 }

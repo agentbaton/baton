@@ -13,7 +13,7 @@ jobs:
       - run: sw_vers; node -v
       - run: npm ci --ignore-scripts && (cd bridge && npm ci)
       - run: cd debug-lab/shots && mkdir -p tools && cd tools && npm init -y > /dev/null && npm i playwright@1.57 && npx playwright install webkit
-      - run: BROWSER=webkit SHOTS=home ONLY=agents debug-lab/shots/run.sh "$RUNNER_TEMP/out"
+      - run: BROWSER=webkit SHOTS="home live" ONLY="live agents" debug-lab/shots/run.sh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: store-shots, path: '${{ runner.temp }}/out' }
