@@ -27,6 +27,9 @@ TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin)
 RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])" "$TYPE")
 U=$(xcrun simctl create lab "$TYPE" "$RT"); note "device $DEV $TYPE $RT $U"
 xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; sleep 20
+# No first-use keyboard tutorials (they replace the keyboard in shots).
+for k in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction KeyboardDidShowProductivityTutorial; do
+  xcrun simctl spawn "$U" defaults write com.apple.keyboard.preferences $k -bool true; done
 xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 > /dev/null 2>&1
 
 shot() { xcrun simctl io "$U" screenshot "$OUT/shots/$1.png" > /dev/null 2>&1; note "shot $1"; }
@@ -40,7 +43,7 @@ cold() {
   xcrun simctl launch "$U" $BID > "$D/launch-$tag.txt" 2>&1; note "launched $tag $(cat "$D/launch-$tag.txt")"
   sleep 7; kill -INT $rp; wait $rp 2> /dev/null; note "rec-stopped $tag"
   sleep $((wait > 7 ? wait - 7 : 0)); shot "$tag"
-  xcrun simctl spawn "$U" launchctl list | grep -q batonai && note "alive $tag" || note "NOT-RUNNING $tag"
+  pgrep -f "Baton.app/Baton" > /dev/null && note "alive $tag" || note "NOT-RUNNING $tag"
 }
 stop() { xcrun simctl terminate "$U" $BID > /dev/null 2>&1; sleep 3; }
 uitest() { # uitest <tag> <testHome|testSession>
@@ -49,16 +52,16 @@ uitest() { # uitest <tag> <testHome|testSession>
     -destination "id=$U" -only-testing:LabUITests/Tour/$2 > "$D/xctest-$1.txt" 2>&1; note "uitest $1 rc=$?"
   shot "$1-after"
 }
-splash() { # copy the live and saved launch snapshots, classify with main.mm's rule
+splash() { # copy the launch snapshots (wherever this runtime keeps them), classify with main.mm's rule
   local c; c=$(xcrun simctl get_app_container "$U" $BID data) || return
-  local dst="$OUT/splash/$1"; mkdir -p "$dst"
-  (cd "$c/Library" && find SplashBoard "Application Support/BatonLaunchSnapshots" -type f -exec ls -la {} \; ; \
-    find SplashBoard "Application Support/BatonLaunchSnapshots" -type f -exec shasum {} \;) > "$dst/ls.txt" 2>&1
-  cp -R "$c/Library/SplashBoard" "$dst/" 2> /dev/null; cp -R "$c/Library/Application Support/BatonLaunchSnapshots" "$dst/saved" 2> /dev/null
-  find "$dst" -name "*.ktx" -print0 | xargs -0 "$W/snapstyle" > "$dst/styles.txt" 2>&1
-  plutil -p "$dst/saved/manifest.plist" >> "$dst/styles.txt" 2>&1
-  xcrun simctl spawn "$U" defaults read $BID baton-appearance >> "$dst/styles.txt" 2>&1
-  note "splash $1: $(grep -c ktx "$dst/styles.txt") ktx"
+  local dst="$OUT/splash/$1" dev="$HOME/Library/Developer/CoreSimulator/Devices/$U/data"; mkdir -p "$dst"
+  find "$dev" -name "*.ktx" 2> /dev/null | grep -i batonai > "$dst/files.txt"
+  { find "$dev" -type d -name "*SplashBoard*" 2> /dev/null | head -20; find "$c/Library" -maxdepth 4 | head -80
+    while read -r f; do ls -la "$f"; shasum "$f"; done < "$dst/files.txt"; } > "$dst/ls.txt" 2>&1
+  local i=0; while read -r f; do i=$((i + 1)); cp "$f" "$dst/$i-$(basename "$f")"; "$W/snapstyle" "$f" >> "$dst/styles.txt" 2>&1; done < "$dst/files.txt"
+  plutil -p "$c/Library/Application Support/BatonLaunchSnapshots/manifest.plist" >> "$dst/styles.txt" 2>&1
+  plutil -p "$c/Library/Preferences/$BID.plist" >> "$dst/styles.txt" 2>&1
+  note "splash $1: $(wc -l < "$dst/files.txt") ktx"
 }
 web_theme() { # set localStorage baton-theme (app not running): UTF-16LE blob
   local c db hex; c=$(xcrun simctl get_app_container "$U" $BID data)
