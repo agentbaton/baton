@@ -178,7 +178,8 @@ if (window.visualViewport && _isMobile) {
     _webKitPans = _isIOS && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
       || (_webKitPans && (!focused || focused === document.body)));
     var chromeHeight = 0;
-    if (_isIOS && kbUp && !_webKitPans
+    // A body transform would carry the docked tools with it.
+    if (_isIOS && kbUp && !_webKitPans && !document.body.classList.contains('side-dock')
       && !document.querySelector('#projectTerminalPage, #gitStatusPage:not([hidden]), #internalBrowserPage:not([hidden])')) {
       var topBar = document.querySelector('.top-bar');
       var breadcrumb = document.getElementById('breadcrumb');
