@@ -178,6 +178,9 @@ Done:
   images are uploaded on the main thread (`withImages`, called by `history-service` and the watcher). Live turns
   get no rows of their own: the log watcher hands the new rows to the running turn (`deliver`), tagging the
   first prompt row after a send `live:user:<turnId>`; other Sessions' rows go to subscribers.
+- dsh: the newest npm `@deepseek-ai/dsh`, run by a Node ≥ 24.9; else (macOS) the desktop app's own command
+  `DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, spawned directly (its `exec` keeps fd 3; a Node
+  `process.execve` wrapper loses it). Its acp profile still defaults to `deepseek-official` (API key).
 - Interaction: one `dsh --profile acp --patch ~/.baton-bridge/dsh-baton.patch.yml` per Session; sends queue in
   it (ACP admits one prompt), and when the queue empties: `session/close` → EOF → the log is read to its end →
   `stream_end`. The overlay pins approval to ask and adds ask_user_question with `dsh-ask.mjs`, which asks
