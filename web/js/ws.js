@@ -143,16 +143,16 @@ if (window.visualViewport && _isMobile) {
     return (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
       || document.documentElement.dataset.fold === 'tabletop';
   };
-  var syncSplit = function () {
-    if (isSplit() === _split) return;
-    _split = !_split;
+  var syncSplit = function (force) {
+    if (isSplit() === _split && force !== true) return;
+    _split = isSplit();
     window.webkit?.messageHandlers?.batonSplit?.postMessage(_split);
   };
   if (typeof MutationObserver === 'function') {
     new MutationObserver(syncSplit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
   }
-  syncSplit();
+  syncSplit(true);
   // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
   window.__batonKeyboard = function (overlap, duration) {
     if (!_split) return;
@@ -161,7 +161,7 @@ if (window.visualViewport && _isMobile) {
     var ease = duration + 'ms ease-out';
     if (bar) {
       bar.style.transition = 'padding-bottom ' + ease;
-      bar.classList.toggle('kb-up', overlap > 0);
+      bar.classList.toggle('kb-up', overlap > 150); // as for viewport events: a hardware keyboard's bar is no keyboard
     }
     document.body.style.transition = 'height ' + ease;
     document.body.style.top = '0px';
