@@ -13,6 +13,7 @@ static char _baton_skeleton_controller_key;
 static char _baton_safe_area_script_installed_key;
 static char _baton_appearance_installed_key;
 static char _baton_page_load_observer_key;
+static char _baton_scroll_lock_key;
 static void baton_observe_page_loads(WKWebView *wv);
 
 static NSDictionary *baton_saved_appearance(void) {
@@ -190,14 +191,61 @@ static void baton_follow_keyboard(NSNotification *note, WKWebView *wv) {
         options:curve | UIViewAnimationOptionBeginFromCurrentState animations:^{ sv.contentOffset = CGPointMake(sv.contentOffset.x, target); } completion:nil];
 }
 
+// Split layouts (a docked tool, tabletop pose) must not move as a whole: the chat column shrinks above
+// the keyboard instead, so the docked tool stays put. The page reports them (batonSplit) and gets the
+// keyboard's overlap and duration as it starts moving (ws.js __batonKeyboard); the root never pans.
+static BOOL _baton_split = NO;
+@interface BatonSplitHandler : NSObject <WKScriptMessageHandler>
+@end
+
+@implementation BatonSplitHandler
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if (message.frameInfo.isMainFrame) _baton_split = [message.body isEqual:@YES];
+}
+@end
+
+@interface BatonScrollLock : NSObject
+@end
+
+@implementation BatonScrollLock
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(UIScrollView *)scrollView
+                        change:(NSDictionary *)change context:(void *)context {
+    if (_baton_split && scrollView.contentOffset.y != 0) scrollView.contentOffset = CGPointMake(scrollView.contentOffset.x, 0);
+}
+@end
+
+static void baton_split_keyboard(NSNotification *note, WKWebView *wv, BOOL showing) {
+    if (!wv.window) return;
+    CGFloat overlap = 0;
+    CGRect end = [wv convertRect:[note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue] fromView:nil];
+    // iPad: a floating or split keyboard does not reach the bottom and covers nothing to make room for.
+    if (showing && CGRectGetMaxY(end) >= CGRectGetMaxY([wv convertRect:wv.window.bounds fromView:wv.window]) - 0.5) {
+        overlap = MAX(0, CGRectGetMaxY(wv.bounds) - CGRectGetMinY(end));
+    }
+    double duration = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+    [wv evaluateJavaScript:[NSString stringWithFormat:@"window.__batonKeyboard&&window.__batonKeyboard(%.1f,%.0f)",
+        overlap, duration * 1000] completionHandler:nil];
+}
+
 static void baton_install_appearance_bridge(WKWebView *webview) {
     if (objc_getAssociatedObject(webview, &_baton_appearance_installed_key)) return;
     BatonAppearanceHandler *handler = [BatonAppearanceHandler new];
     [webview.configuration.userContentController addScriptMessageHandler:handler name:@"batonAppearance"];
     [webview.configuration.userContentController addScriptMessageHandler:[BatonComposerHandler new] name:@"batonComposer"];
+    [webview.configuration.userContentController addScriptMessageHandler:[BatonSplitHandler new] name:@"batonSplit"];
+    BatonScrollLock *lock = [BatonScrollLock new];
+    [webview.scrollView addObserver:lock forKeyPath:@"contentOffset" options:0 context:NULL];
+    objc_setAssociatedObject(webview.scrollView, &_baton_scroll_lock_key, lock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     __weak WKWebView *weakWebview = webview;
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillShowNotification object:nil
-        queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) { baton_follow_keyboard(note, weakWebview); }];
+        queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+            if (_baton_split) baton_split_keyboard(note, weakWebview, YES);
+            else baton_follow_keyboard(note, weakWebview);
+        }];
+    [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillHideNotification object:nil
+        queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+            if (_baton_split) baton_split_keyboard(note, weakWebview, NO);
+        }];
     objc_setAssociatedObject(webview, &_baton_appearance_installed_key, handler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSString *script = [NSString stringWithFormat:@"window.__BATON_NATIVE_THEME__='%@';", baton_preference()];
     [webview.configuration.userContentController addUserScript:[[WKUserScript alloc]
