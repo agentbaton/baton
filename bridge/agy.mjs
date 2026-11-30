@@ -14,7 +14,7 @@ import { open } from './sqlite-ro.mjs';
 export const HOME = path.join(os.homedir(), '.gemini');
 export const APPS = ['antigravity-cli', 'antigravity', 'antigravity-ide'];
 const LOG = path.join('.system_generated', 'logs', 'transcript_full.jsonl');
-const HEAD = /^\{"step_index":(\d+),"source":"(\w+)","type":"(\w+)"(?:,"status":"\w*")?(?:,"created_at":"[^"]*")?(?:,"model":"([^"]+)")?/;
+const HEAD = /^\{"step_index":(\d+),"source":"(\w+)","type":"(\w+)"(?:,"status":"(\w*)")?(?:,"created_at":"[^"]*")?(?:,"model":"([^"]+)")?/;
 const BUF = Buffer.allocUnsafe(1 << 16);
 const dbs = Object.fromEntries(await Promise.all(APPS.map(async (app) => [app, await open(path.join(HOME, app, 'conversation_summaries.db'))])));
 const meta = new Map(); // app → { version, rows: Map(id → summary row) }
@@ -60,7 +60,7 @@ function advance(file, id, state) {
     let head = ''; // the start of a line an earlier read began
     for (let pos = state.offset, n, s, i; (n = fs.readSync(fd, BUF, 0, BUF.length, pos)) > 0; pos += n) {
       for (s = 0, i = BUF.indexOf(10); i !== -1 && i < n; s = i + 1, i = BUF.indexOf(10, s)) {
-        state.model = HEAD.exec(head + BUF.latin1Slice(s, Math.min(i, s + 200)))?.[4] || state.model;
+        state.model = HEAD.exec(head + BUF.latin1Slice(s, Math.min(i, s + 200)))?.[5] || state.model;
         head = '';
         Object.assign(state, { lines: state.lines + 1, offset: pos + i + 1 });
       }
@@ -170,28 +170,33 @@ function stepRow(s, id, calls, line) {
 
 // agy stores nothing for a cancelled, denied or killed step. A turn whose last planner step has a call without a
 // result, ended by the next prompt (or the end of a turn no longer running), gets error results for its open calls
-// and an interrupted row, after the line before that prompt (or the last line).
-const cutRows = (id, line, ids, timestamp) => [...ids.map((tool_use_id) => ({ type: 'user', content: [{ type: 'tool_result', tool_use_id,
+// and an interrupted row, after the line before that prompt (or the last line). A command agy moved to a background
+// task (result RUNNING) stays open until its task reports back (a cancelled task does not count); its rows (`#cutb`)
+// wait while the conversation runs.
+const TASK_END = /Task id \\"[^"\\]*\/task-(\d+)\\" (?!was canceled)/;
+const cutRows = (id, line, ids, timestamp, bg) => [...ids.map((tool_use_id) => ({ type: 'user', content: [{ type: 'tool_result', tool_use_id,
   content: 'The tool use was rejected or interrupted.', is_error: true }] })), { type: 'user', content: text('[Request interrupted by user for tool use]') }]
-  .map((row, k) => ({ ...row, uuid: `${id}:L${line}#cut${k}`, timestamp }));
+  .map((row, k) => ({ ...row, uuid: `${id}:L${line}#cut${bg ? 'b' : ''}${k}`, timestamp }));
 
 export class AgyReader {
   constructor(file) {
     this.id = parse(file).id;
     this.calls = new Map(); // planner step → [line, tool call count]
     this.cuts = new Map(); // line → open tool ids of the turn a prompt after it ended
+    this.bg = new Map(); // background task step → tool id
     const turn = () => ({ open: new Set(), last: -1 });
     this.turn = turn();
     this.index = new LineIndex(file, {
       onLine: (buf, s, e, line) => {
-        const [, step, source, type] = HEAD.exec(buf.latin1Slice(s, Math.min(e, s + 200))) || [];
+        const [, step, source, type, status] = HEAD.exec(buf.latin1Slice(s, Math.min(e, s + 200))) || [];
         if (type === 'PLANNER_RESPONSE') {
           try { stepRow(JSON.parse(buf.utf8Slice(s, e)), this.id, this.calls, line); } catch {}
           const [at, n] = this.calls.get(+step) || [];
           this.turn.last = at === line ? line : -1;
           for (let i = 0; at === line && i < n; i++) this.turn.open.add(`${line}#${i}`);
-        } else if (type === 'GENERIC') {
-          const call = callOf(+step, this.calls);
+        } else if (type === 'GENERIC' || (type === 'SYSTEM_MESSAGE' && this.bg.size)) {
+          const call = type === 'GENERIC' ? callOf(+step, this.calls) : this.bg.get(TASK_END.exec(buf.utf8Slice(s, e))?.[1]);
+          if (status === 'RUNNING') { this.bg.set(step, call); return; }
           this.turn.open.delete(call);
           for (const [at, ids] of this.cuts) if (ids.includes(call)) ids.length > 1 ? ids.splice(ids.indexOf(call), 1) : this.cuts.delete(at);
         } else if (source === 'USER_EXPLICIT') {
@@ -199,14 +204,16 @@ export class AgyReader {
           this.turn = turn();
         }
       },
-      onReset: () => { this.calls.clear(); this.cuts.clear(); this.turn = turn(); },
+      onReset: () => { this.calls.clear(); this.cuts.clear(); this.bg.clear(); this.turn = turn(); },
     });
   }
 
   tail() {
     const ids = [...this.turn.open];
-    return ids.some((id) => id.startsWith(`${this.turn.last}#`)) ? ids : null;
+    return ids.some((id) => id.startsWith(`${this.turn.last}#`) || this.background(id)) ? ids : null;
   }
+
+  background(id) { return [...this.bg.values()].includes(id); }
 
   update() { return this.index.update(); }
   get epoch() { return this.index.epoch; }
@@ -224,7 +231,7 @@ export class AgyReader {
       let s, row;
       try { row = stepRow(s = JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch {}
       const cut = this.cuts.get(line) || (line === last && this.tail());
-      for (const [k, r] of [row, ...(cut ? cutRows(this.id, line, cut, s?.created_at) : [])].entries()) {
+      for (const [k, r] of [row, ...(cut ? cutRows(this.id, line, cut, s?.created_at, cut.some((c) => this.background(c))) : [])].entries()) {
         if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content } })), orderKey: nativeOrderKey(line, k) });
       }
     }

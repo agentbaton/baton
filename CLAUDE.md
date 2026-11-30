@@ -288,7 +288,10 @@ Done:
   turn whose last planner step has a call without a result, ended by the next prompt (or idle), gets error results for
   its open calls and `[Request interrupted by user for tool use]` (`<id>:L<line>#cut<k>`, after the line before that
   prompt or the last line; the Bridge drops the tail ones while the conversation runs) — 10 such turns in the 31 test
-  conversations, all cancels/denies/kills. A turn that stored no reply and no open call (429 or a cancel mid-text look
+  conversations, all cancels/denies/kills. A command agy moved to a background task (result `RUNNING`) stays open, even
+  past a later reply or prompt, until a `[Message] … Task id "<sid>/task-<step>" …` row reports it (`was canceled`
+  does not count); its rows are `#cutb<k>` and wait while the conversation runs (a steer before the task ends is not
+  cut). A turn that stored no reply and no open call (429 or a cancel mid-text look
   alike) is left as is; only a Baton cancel adds `[Request interrupted by user]` after its last row (in memory).
 - Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
   its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`: one snapshot

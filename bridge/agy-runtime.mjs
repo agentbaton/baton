@@ -204,14 +204,14 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
   return d.busy;
 }
 
-// Rows as Baton knows them: a running turn's interrupted rows (after the last of `lines`) are dropped; a Baton cancel
-// gets its row.
+// Rows as Baton knows them: a running conversation's interrupted rows after the last of `lines` or for a background
+// task are dropped; a Baton cancel gets its row.
 function settle(id, rows, lines) {
   const rec = id && recOf(id);
   const tail = `${id}:L${(lines ?? rec?.state.lines) - 1}#cut`;
   const live = conns.get(id)?.turn || (rec && agy.catalog.status(rec, held()) === 'running');
   for (let i = rows.length - 1; i >= 0; i--) {
-    if (live && rows[i].uuid.startsWith(tail)) rows.splice(i, 1);
+    if (live && (rows[i].uuid.startsWith(tail) || rows[i].uuid.includes('#cutb'))) rows.splice(i, 1);
     else if (cancels.get(rows[i].uuid)) {
       rows.splice(i + 1, 0, { uuid: `${rows[i].uuid}#cut0`, type: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }],
         timestamp: rows[i].timestamp, orderKey: rows[i].orderKey.replace(/\d+$/, '0001') });
