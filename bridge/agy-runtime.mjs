@@ -32,7 +32,7 @@ const watches = {};
 
 const sid = (id) => storageSessionId('agy', id);
 // Holders plus Baton's own turns (agy acp takes no lock), so a Baton turn's subagents run too.
-const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid }); return h; };
+const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid, since: c.turn.at }); return h; };
 // The copy the lists show: the newest transcript of that id.
 const recOf = (id) => APPS.map((app) => sessionIndex.records.get(transcript(app, id))).filter((r) => r?.state).sort((a, b) => b.ms - a.ms)[0];
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
@@ -71,7 +71,7 @@ function close(c) {
 }
 
 function newTurn(c, sessionId, callbacks) {
-  const turn = { sessionId, callbacks, tags: [], prompts: 0, block: null, blocks: 0, asks: new Map() };
+  const turn = { sessionId, callbacks, at: Date.now(), tags: [], prompts: 0, block: null, blocks: 0, asks: new Map() };
   turn.ended = new Promise((resolve) => { turn.end = resolve; });
   const on = { start: callbacks.onBlockStart, delta: callbacks.onDelta, input: callbacks.onInputDelta, stop: callbacks.onBlockStop };
   turn.framer = new StreamFramer((f) => on[f.t]?.(sessionId, ...(f.t === 'start' ? [f.blockId, f.kind, f.name] : f.chunk === undefined ? [f.blockId] : [f.chunk, f.blockId])));

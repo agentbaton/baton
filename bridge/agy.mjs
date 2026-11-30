@@ -108,10 +108,11 @@ function replied(rec) {
 }
 
 // A run counts only while a holder (of it or its parent) lives: agy keeps RUNNING after its process was killed. A
-// rewritten run lasts until its turn ends (or its last step is a reply).
+// rewritten run lasts until its turn ends (or its last step is a reply). A child last written before its parent's
+// Baton turn started (`since`) died earlier.
 function status(rec, held) {
-  const row = summaries(rec.app).get(rec.id);
-  if (!held.has(`${rec.app}/${rec.id}`) && !held.has(`${rec.app}/${row?.parent}`)) return 'completed';
+  const row = summaries(rec.app).get(rec.id), p = held.get(`${rec.app}/${row?.parent}`);
+  if (!held.has(`${rec.app}/${rec.id}`) && !(p && !(rec.ms < p.since))) return 'completed';
   return row?.run && (row.status === 'CASCADE_RUN_STATUS_RUNNING' || !replied(rec)) ? 'running' : 'completed';
 }
 
