@@ -34,7 +34,7 @@ t 120 xcrun simctl install "$U" "$IN/app27/Baton.app"
 xcrun simctl spawn "$U" log stream --style compact --predicate 'eventMessage CONTAINS "BATONPROBE" OR eventMessage CONTAINS "Terminating app"' > "$D/probe.log" 2>&1 &
 LP=$!
 open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20
-t 30 xcrun simctl launch "$U" com.batonai.app > "$D/launch.txt" 2>&1; note "launch: $(cat "$D/launch.txt")"; sleep 15
+t 90 xcrun simctl launch "$U" com.batonai.app > "$D/launch.txt" 2>&1; note "launch: $(cat "$D/launch.txt")"; sleep 15
 if pgrep -f "Baton.app/Baton" > /dev/null; then note "alive after launch"; else note "NOT-RUNNING after launch"
   t 40 xcrun simctl launch --console-pty "$U" com.batonai.app > "$D/console.txt" 2>&1; note "console relaunch rc=$?"
   t 30 xcrun simctl launch "$U" com.batonai.app >> "$D/launch.txt" 2>&1; sleep 12; fi
@@ -47,7 +47,9 @@ shot() { N=$((N+1)); local n=$(printf %02d $N)-$1
 RP=()
 rec() { for disp in "$@"; do xcrun simctl io "$U" recordVideo --codec=h264 --display=$disp --force "$V/$CLIP-d$disp.mp4" > "$D/rec-$CLIP-d$disp.txt" 2>&1 & RP+=($!); done
   for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$CLIP-d${!#}.txt" 2>/dev/null && break; sleep 0.1; done; note "REC START $CLIP $*"; }
-stop() { for p in "${RP[@]}"; do kill -INT "$p" 2>/dev/null; done; for p in "${RP[@]}"; do wait "$p" 2>/dev/null; done; RP=(); note "REC STOP $CLIP"; }
+stop() { for p in "${RP[@]}"; do kill -INT "$p" 2>/dev/null; done
+  for _ in $(seq 100); do alive=0; for p in "${RP[@]}"; do kill -0 "$p" 2>/dev/null && alive=1; done; [ $alive = 0 ] && break; sleep 0.1; done
+  for p in "${RP[@]}"; do kill -9 "$p" 2>/dev/null; done; RP=(); note "REC STOP $CLIP"; }
 rot4() { press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 3; } # completes a full turn after one Rotate Right
 shot 00-home-closed
 # 1. outer display: Home -> Session -> Files (rail) -> back
@@ -69,11 +71,15 @@ press "Rotate Right"; sleep 4; shot 08-inner-portrait-session
 CLIP=c5-tabletop; rec 3; sleep 1.5; press "Partially Open"; sleep 4; press Open; sleep 3; stop
 press "Partially Open"; sleep 4; shot 09-tabletop-session; press Open; sleep 3
 rot4; shot 10-open-landscape-back2
-# 6. fold back with a docked tool
+# 6a. fold back with a docked tool
 cmd "$FILES"; sleep 3; shot 11-open-files-docked-again
-CLIP=c6-fold-back; rec 1; sleep 1.5; press Closed; sleep 6; stop
-shot 12-closed-after-fold
-cmd "$HOME_"; sleep 3; shot 13-closed-home
+CLIP=c6a-fold-back-files; rec 1; sleep 1.5; press Closed; sleep 6; stop
+shot 12-closed-after-fold-files
+# 6b. unfold again, no tool, fold back
+press Open; sleep 5; cmd "$NOFILES"; sleep 3; shot 13-open-notool-before-fold
+CLIP=c6b-fold-back-notool; rec 1; sleep 1.5; press Closed; sleep 6; stop
+shot 14-closed-after-fold-notool
+cmd "$HOME_"; sleep 3; shot 15-closed-home
 pgrep -f "Baton.app/Baton" > /dev/null && note alive || note NOT-RUNNING
 kill $LP $SP 2>/dev/null; pkill -f "log stream"
 t 90 xcrun simctl spawn "$U" log show --last 20m --style compact --predicate 'process == "Baton" OR eventMessage CONTAINS "com.batonai"' > "$D/log-baton.txt" 2>&1

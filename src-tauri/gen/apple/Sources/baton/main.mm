@@ -1,6 +1,7 @@
 #include "bindings/bindings.h"
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
+#import <UserNotifications/UserNotifications.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <libkern/OSByteOrder.h>
@@ -417,6 +418,7 @@ static void baton_install_kb_swizzle(void) {
 // display), where that edge's status/camera area ends, and an active fold. A division counts as
 // a fold only when it spans the web view; the outer display's camera and status column are
 // reserved regions too.
+static NSArray *baton_window_regions(UIWindow *window);
 typedef struct { NSString *vbar; CGFloat vbarTop; NSString *fold; CGRect foldFrame; } BatonLayoutHints;
 
 static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
@@ -428,19 +430,16 @@ static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
         if (edge == UIVerticalBarEdgeTrailing) h.vbar = rtl ? @"left" : @"right";
         else if (edge == UIVerticalBarEdgeLeading) h.vbar = rtl ? @"right" : @"left";
         CGSize size = wv.bounds.size;
-        for (UIViewReservedRegionKind *kind in @[UIViewReservedRegionKind.occlusionRegionKind,
-                                                 UIViewReservedRegionKind.divisionRegionKind]) {
-            for (UIViewReservedRegion *region in [wv reservedRegionsOfKind:kind]) {
-                if (!region.isActive) continue;
-                CGRect r = region.frame;
-                BOOL onBarEdge = [h.vbar isEqual:@"right"] ? CGRectGetMaxX(r) >= size.width - 1
-                    : [h.vbar isEqual:@"left"] && CGRectGetMinX(r) <= 1;
-                if (onBarEdge && CGRectGetHeight(r) < size.height - 1) h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
-                if (h.fold.length || ![kind isEqual:UIViewReservedRegionKind.divisionRegionKind]) continue;
-                if (CGRectGetHeight(r) >= size.height - 1) h.fold = @"book";
-                else if (CGRectGetWidth(r) >= size.width - 1) h.fold = @"tabletop";
-                if (h.fold.length) h.foldFrame = r;
-            }
+        for (NSArray *entry in baton_window_regions(wv.window)) {
+            BOOL division = [entry[0] boolValue];
+            CGRect r = [wv convertRect:[entry[1] CGRectValue] fromView:nil];
+            BOOL onBarEdge = [h.vbar isEqual:@"right"] ? CGRectGetMaxX(r) >= size.width - 1
+                : [h.vbar isEqual:@"left"] && CGRectGetMinX(r) <= 1;
+            if (onBarEdge && CGRectGetHeight(r) < size.height - 1) h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
+            if (h.fold.length || !division) continue;
+            if (CGRectGetHeight(r) >= size.height - 1) h.fold = @"book";
+            else if (CGRectGetWidth(r) >= size.width - 1) h.fold = @"tabletop";
+            if (h.fold.length) h.foldFrame = r;
         }
     }
 #endif
@@ -594,22 +593,45 @@ static void baton_request_viewport_refresh(void) {
 }
 
 @interface BatonLayoutSentinel : UIView
+@property (nonatomic, readonly) NSArray *regions;
 @end
 @implementation BatonLayoutSentinel {
     CGSize _size;
 }
+// Active reserved regions in window coordinates, as [isDivision, rect]. Querying them during
+// layout lets UIKit lay this view out again when they change (they also arrive after launch).
+- (NSArray *)baton_queryRegions {
+    NSMutableArray *found = [NSMutableArray array];
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        for (UIViewReservedRegionKind *kind in @[UIViewReservedRegionKind.occlusionRegionKind,
+                                                 UIViewReservedRegionKind.divisionRegionKind]) {
+            for (UIViewReservedRegion *region in [self reservedRegionsOfKind:kind]) {
+                if (!region.isActive) continue;
+                [found addObject:@[@([kind isEqual:UIViewReservedRegionKind.divisionRegionKind]),
+                                   [NSValue valueWithCGRect:[self convertRect:region.frame toView:nil]]]];
+            }
+        }
+    }
+#endif
+    return found;
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (CGSizeEqualToSize(_size, self.bounds.size)) return;
+    NSArray *regions = [self baton_queryRegions];
+    if (CGSizeEqualToSize(_size, self.bounds.size) && [regions isEqualToArray:_regions ?: @[]]) return;
     _size = self.bounds.size;
+    _regions = regions;
     baton_request_viewport_refresh();
 }
 - (void)safeAreaInsetsDidChange {
     [super safeAreaInsetsDidChange];
+    [self setNeedsLayout];
     baton_request_viewport_refresh();
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
+    [self setNeedsLayout];
     baton_request_viewport_refresh();
 }
 @end
@@ -622,6 +644,11 @@ static void baton_install_layout_sentinel(UIWindow *window) {
     sentinel.userInteractionEnabled = NO;
     [window insertSubview:sentinel atIndex:0];
     objc_setAssociatedObject(window, &_baton_sentinel_key, sentinel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSArray *baton_window_regions(UIWindow *window) {
+    BatonLayoutSentinel *sentinel = window ? objc_getAssociatedObject(window, &_baton_sentinel_key) : nil;
+    return sentinel.regions ?: @[];
 }
 
 // A value evaluated before the page finished loading is lost with that document, so every load
@@ -809,9 +836,29 @@ static BOOL baton_is_main_window(UIWindow *window) {
 }
 
 // iOS 27 SDK apps must use the scene life cycle. With one scene (no second window on iPad or
-// iPhone Duo) Tao keeps its single-window path and creates the window at didFinishLaunching,
-// before the scene exists; the scene adopts it here.
-static NSHashTable<UIWindow *> *_baton_sceneless_windows;
+// iPhone Duo) Tao keeps its single-window path, which creates its window in didFinishLaunching.
+// A window created before its scene exists never follows the scene's rotation or size, so Tao's
+// launch runs once the scene connects and the window joins the scene before it gets its root.
+static IMP _baton_tao_launch;
+static NSDictionary *_baton_launch_options;
+
+static void baton_defer_tao_launch(void) {
+    Method method = class_getInstanceMethod([UIApplication class], @selector(setDelegate:));
+    IMP original = method_getImplementation(method);
+    method_setImplementation(method, imp_implementationWithBlock(^(UIApplication *app, id delegate) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            Method launch = class_getInstanceMethod([delegate class], @selector(application:didFinishLaunchingWithOptions:));
+            if (!launch) return;
+            _baton_tao_launch = method_getImplementation(launch);
+            method_setImplementation(launch, imp_implementationWithBlock(^BOOL(id d, UIApplication *a, NSDictionary *options) {
+                _baton_launch_options = options;
+                return YES;
+            }));
+        });
+        ((void (*)(id, SEL, id))original)(app, @selector(setDelegate:), delegate);
+    }));
+}
 
 static void baton_adopt_window(UIWindow *window) {
     if (window.windowScene) return;
@@ -821,8 +868,6 @@ static void baton_adopt_window(UIWindow *window) {
             return;
         }
     }
-    if (!_baton_sceneless_windows) _baton_sceneless_windows = [NSHashTable weakObjectsHashTable];
-    [_baton_sceneless_windows addObject:window];
 }
 
 @interface BatonSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -831,11 +876,22 @@ static void baton_adopt_window(UIWindow *window) {
 @implementation BatonSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
       options:(UISceneConnectionOptions *)options {
-    for (UIWindow *window in _baton_sceneless_windows.allObjects) {
-        window.windowScene = (UIWindowScene *)scene;
-        [window makeKeyAndVisible];
+    IMP launch = _baton_tao_launch;
+    if (!launch) return;
+    _baton_tao_launch = NULL;
+    UIApplication *app = UIApplication.sharedApplication;
+    ((BOOL (*)(id, SEL, id, id))launch)(app.delegate, @selector(application:didFinishLaunchingWithOptions:),
+                                        app, _baton_launch_options);
+    _baton_launch_options = nil;
+    // The push plugin sets the notification delegate during Tao's launch, after UIKit's launch
+    // finished: hand it the tap that opened the app (it ignores one it already handled).
+    UNNotificationResponse *response = options.notificationResponse;
+    id<UNUserNotificationCenterDelegate> center = UNUserNotificationCenter.currentNotificationCenter.delegate;
+    SEL tap = @selector(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:);
+    if (response && [center respondsToSelector:tap]) {
+        [center userNotificationCenter:UNUserNotificationCenter.currentNotificationCenter
+            didReceiveNotificationResponse:response withCompletionHandler:^{}];
     }
-    [_baton_sceneless_windows removeAllObjects];
 }
 
 // Tao's suspend/resume events come from these app-delegate callbacks, which scenes replace.
@@ -889,10 +945,10 @@ static void baton_install_window_skeleton_swizzle(void) {
         IMP rootOriginal = method_getImplementation(rootMethod);
         IMP rootReplacement = imp_implementationWithBlock(
             ^(UIWindow *window, UIViewController *controller) {
+                if (baton_is_main_window(window)) baton_adopt_window(window);
                 ((void (*)(id, SEL, UIViewController *))rootOriginal)(
                     window, rootSel, controller);
                 if (baton_is_main_window(window)) {
-                    baton_adopt_window(window);
                     baton_install_layout_sentinel(window);
                     baton_attach_skeleton_overlay(window);
                 }
@@ -985,6 +1041,7 @@ int main(int argc, char * argv[]) {
 		[NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
 			NSLog(@"BATONPROBE-EV deviceOrientation=%ld", (long)UIDevice.currentDevice.orientation); }];
 	});
+	baton_defer_tao_launch();
 	baton_install_window_skeleton_swizzle();
 	baton_install_scan_close_swizzle();
 	dispatch_async(dispatch_get_main_queue(), ^{ baton_install_skeleton_overlay(); });

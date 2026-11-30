@@ -58,6 +58,7 @@ private final class PushCoordinator: NSObject, UNUserNotificationCenterDelegate 
   private var registrationTimeout: DispatchWorkItem?
   var onClick: Channel?
   var openSession = ""
+  private var lastTap = ""
 
   func install() {
     UNUserNotificationCenter.current().delegate = self
@@ -162,6 +163,10 @@ private final class PushCoordinator: NSObject, UNUserNotificationCenterDelegate 
     withCompletionHandler completion: @escaping () -> Void
   ) {
     guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return completion() }
+    // main.mm also hands over the tap that launched the app.
+    let id = response.notification.request.identifier
+    guard id != lastTap else { return completion() }
+    lastTap = id
     let data = response.notification.request.content.userInfo.reduce(into: [String: String]()) { result, entry in
       if let key = entry.key as? String, let value = entry.value as? String {
         result[key] = value
