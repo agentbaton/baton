@@ -22,6 +22,7 @@ let config = null;
 const watches = {};
 
 const sid = (id) => storageSessionId('agy', id);
+const KEEP = 'Antigravity conversations are not deleted from Baton; delete them in Antigravity.';
 // Holders plus Baton's own turns (agy acp takes no lock), so a Baton turn's subagents run too.
 const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid, since: c.turn.at }); return h; };
 // The copy the lists show: the newest transcript of that id.
@@ -247,7 +248,13 @@ export default defineRuntimeAdapter({
   ...agy,
   catalog: { ...agy.catalog, running: held },
   displayName: 'Antigravity',
-  features: { create: true, send: true, interrupt: true, statusPolling: true },
+  features: { create: true, send: true, interrupt: true, deleteHistory: true, statusPolling: true },
+  // Baton deletes no Antigravity conversation; a project without one deletes as before.
+  deleteSessionHistory() { throw new Error(KEEP); },
+  deleteProjectHistory(hash) {
+    if ([...sessionIndex.records.values()].some((rec) => rec.runtime === 'agy' && sessionIndex.view(rec)?.project === hash)) throw new Error(KEEP);
+    return true;
+  },
   interaction: agyInteraction,
   watcher: defineRuntimeWatcher({
     runtime: 'agy',

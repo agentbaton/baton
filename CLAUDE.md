@@ -298,7 +298,8 @@ Done:
   alike) is left as is; only a Baton cancel adds `[Request interrupted by user]` after its last row (in memory).
 - Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
   its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`: one snapshot
-  per lock set, one for all on Linux); `agy acp` takes none. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
+  per lock set, one for all on Linux); `agy acp` takes none. A child last written before its parent's holder (or
+  Baton turn) started died earlier and is Done. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
   dir (IDLE with the same `last_modified_time`, then `''`), while a turn's own end writes IDLE with a new time: a row
   the watcher saw RUNNING that only such a rewrite changed still runs for a holder until its turn ends or its last step
   is a reply; a real IDLE is final (a row first seen as `''`, e.g. after a Bridge restart, is Done). The row has no
@@ -317,8 +318,10 @@ Done:
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
-  CLI-dir conversations only (`resumable: false`). Rename/delete are not offered: ACP has neither; rename is TUI/app
-  only, delete also `agy conversations clean <id>` (not wired yet).
+  CLI-dir conversations only (`resumable: false`). Rename is not offered and delete is refused ("Antigravity
+  conversations are not deleted from Baton"): ACP has neither; rename is TUI/app only, delete also
+  `agy conversations clean <id>` (not wired yet). A project without agy conversations deletes as usual; one with
+  them deletes the other runtimes' files, reports that error and stays listed.
 
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.

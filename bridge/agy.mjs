@@ -9,6 +9,7 @@ import { LineIndex } from './history-line-index.mjs';
 import { readPage } from './history-page.mjs';
 import { lockHolder, lockHolders } from './dsh-locks.mjs';
 import { previewText } from './session.mjs';
+import { startedMs } from './turn-process.mjs';
 import { open } from './sqlite-ro.mjs';
 
 export const HOME = path.join(os.homedir(), '.gemini');
@@ -86,10 +87,10 @@ function view(rec, index) {
 // The agy TUI and the desktop app flock presence/<id>.lock while a conversation is open; `agy acp` takes none.
 export const presenceFiles = () => APPS.flatMap((app) => ls(path.join(HOME, app, 'presence')).filter((n) => n.endsWith('.lock')).map((n) => path.join(HOME, app, 'presence', n)));
 export function holders() {
-  const locks = lockHolders(presenceFiles), held = new Map(); // `<app>/<id>` → { pid }
+  const locks = lockHolders(presenceFiles), held = new Map(); // `<app>/<id>` → { pid, since: its start }
   for (const file of presenceFiles()) {
     const holder = lockHolder(file, locks);
-    if (holder) held.set(`${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file, '.lock')}`, holder);
+    if (holder) held.set(`${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file, '.lock')}`, { ...holder, since: startedMs(holder.pid) });
   }
   return held;
 }
@@ -109,7 +110,7 @@ function replied(rec) {
 
 // A run counts only while a holder (of it or its parent) lives: agy keeps RUNNING after its process was killed. A
 // rewritten run lasts until its turn ends (or its last step is a reply). A child last written before its parent's
-// Baton turn started (`since`) died earlier.
+// holder started (or its Baton turn: `since`) died earlier.
 function status(rec, held) {
   const row = summaries(rec.app).get(rec.id), p = held.get(`${rec.app}/${row?.parent}`);
   if (!held.has(`${rec.app}/${rec.id}`) && !(p && !(rec.ms < p.since))) return 'completed';

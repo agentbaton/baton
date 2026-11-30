@@ -18,3 +18,10 @@ test('agy: rows and tool ids keyed by line, results by step order, a failed comm
     [['c:L0', 'a'], ['c:L1', 'Bash:1#0,Bash:1#1,Write:1#2'], ['c:L2', 'out:1#0!'], ['c:L3', 'out:1#1'], ['c:L3#cutb0', 'out:1#1!'], ['c:L3#cutb1', 'out:1#2!'],
       ['c:L3#cutb2', '[Request interrupted by user for tool use]'], ['c:L4', 'b']]);
 });
+
+test('agy: a project without Antigravity conversations deletes; a conversation is not deleted', async () => {
+  const { default: adapter } = await import('../../bridge/agy-runtime.mjs');
+  assert.equal(adapter.features.deleteHistory, true);
+  assert.equal(await adapter.deleteProjectHistory('-home-claude-only'), true);
+  assert.throws(() => adapter.deleteSessionHistory('c'), /not deleted from Baton/);
+});
