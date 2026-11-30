@@ -54,6 +54,25 @@ rot4() { press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 2; press "Ro
 shot 00-home-closed
 panel() { grep "dylib) BATONPROBE cls=TaoUIWindow" "$D/probe.log" | tail -1 | sed 's/.*panel=//'; }
 files_on() { for _ in 1 2 3; do [ "$(panel)" = projectFilesPage ] && break; cmd "$FILES"; sleep 4; done; note "panel=$(panel)"; }
+mark() { note "MARK $1"; }
+if [ -n "${FINAL:-}" ]; then
+  BOTTOM="var c=document.getElementById('content');c.scrollTop=c.scrollHeight"
+  cmd "$SESSION"; sleep 3; press Open; sleep 5; cmd "$NOFILES"; sleep 2; shot f0-open-session
+  CLIP=c4-book-flat; rec 3; sleep 1.5; press "Partially Open"; mark book; sleep 4; press Open; mark flat; sleep 3.5; stop
+  shot f1-after-book-flat
+  press "Partially Open"; sleep 4; shot f1b-book; press Open; sleep 4; shot f1c-flat-again
+  press "Rotate Right"; sleep 4; shot f2-inner-portrait
+  CLIP=c5-tabletop; rec 3; sleep 1.5; press "Partially Open"; mark tabletop; sleep 4; press Open; mark flat; sleep 3.5; stop
+  shot f3-after-tabletop
+  press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 3
+  press Closed; sleep 5; cmd "$BOTTOM"; sleep 2; shot f4-closed-bottom
+  CLIP=c7-bottom; rec 3; sleep 1; for st in Open "Rotate Right" "Rotate Right" "Partially Open" Open Closed; do press "$st"; mark "c7 $st"; sleep 1.5; done; stop
+  shot f5-c7-end-closed
+  # same sequence again with a still per step (gap check)
+  cmd "$BOTTOM"; sleep 2; i=0
+  for st in Open "Rotate Right" "Rotate Right" "Partially Open" Open Closed; do i=$((i+1)); press "$st"; sleep 3; mark "seq $i $st"; shot "f6-$i-${st// /}"; done
+  kill $LP $SP 2>/dev/null; pkill -f "log stream"; t 60 xcrun simctl shutdown all; exit 0
+fi
 if [ -n "${ONLY6:-}" ]; then
   cmd "$SESSION"; sleep 3; press Open; sleep 5
   for k in 1 2; do files_on; shot 6-$k-open-files; CLIP=c6a-fold-back-files-$k; rec 1; sleep 1.5; press Closed; sleep 6; stop

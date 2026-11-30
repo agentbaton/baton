@@ -1026,7 +1026,8 @@ static void baton_probe(void) {
                  "return 'page '+innerWidth+'x'+innerHeight+' vbar='+(d.getAttribute('data-vbar')||'-')+' fold='+(d.getAttribute('data-fold')||'-')+"
                  "' vbarTop='+g('--vbar-top')+' foldxywh='+['x','y','w','h'].map(function(k){return g('--fold-'+k)}).join(',')+"
                  "' sat/sab/sal/sar='+['--sat','--sab','--sal','--sar'].map(g).join(',')+' hash='+location.hash.slice(0,40)+"
-                 "' panel='+(document.body&&document.body.dataset.sidePanel||'-')})()"
+                 "' panel='+(document.body&&document.body.dataset.sidePanel||'-')+"
+                 "(function(c){return c?' gap='+Math.round(c.scrollHeight-c.scrollTop-c.clientHeight)+' ch='+c.clientHeight:' gap=-'})(document.getElementById('content'))})()"
                 completionHandler:^(id res, NSError *err) { NSLog(@"%@ %@", line, res ?: @"page ?"); }];
         }
     }

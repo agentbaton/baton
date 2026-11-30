@@ -48,6 +48,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: app27, path: '${{ runner.temp }}/out' }
+      - uses: actions/upload-artifact@v6
+        if: ${{ contains(github.event.head_commit.message, '[final]') }}
+        with: { name: combined, path: '${{ runner.temp }}/out/app.tgz' }
   shoot:
     needs: [build26, build27]
     if: ${{ always() && !contains(github.event.head_commit.message, '[headers]') }}
@@ -84,7 +87,7 @@ jobs:
         with: { name: poses, path: '${{ runner.temp }}/out/poses' }
       - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
         timeout-minutes: 35
-        env: { ONLY6: "${{ contains(github.event.head_commit.message, '[only6]') && '1' || '' }}" }
+        env: { ONLY6: "${{ contains(github.event.head_commit.message, '[only6]') && '1' || '' }}", FINAL: "${{ contains(github.event.head_commit.message, '[final]') && '1' || '' }}" }
         run: debug-lab/duo/clips.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
       - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
         uses: actions/upload-artifact@v6

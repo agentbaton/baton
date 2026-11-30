@@ -92,21 +92,25 @@ function ensureToggle(el) {
   }
 }
 
-// Book pose fills the half right of the fold with the device's last-used tool. `auto` is
-// a tool opened that way: it closes again if the window stops docking, unless used.
+// Book pose fills the half right of the fold with the device's last-used tool. `auto` is a tool
+// opened that way and not touched since: it closes when the fold ends; a touch makes it a normal tool.
 function bookPose(now) {
   const device = state.appState.device;
   for (const el of now) {
     if (OPENERS[el.id] && !visible.has(el) && el.id !== auto) localStorage.setItem(LAST_TOOL_KEY + device, el.id);
   }
   const autoEl = auto && document.getElementById(auto);
-  if (auto && !now.has(autoEl)) {
-    if (visible.has(autoEl) && state.appState.session) autoHeld = true;
+  if (autoEl && visible.has(autoEl) && !now.has(autoEl)) {
+    // Closed by the user (or by leaving the Session): not reopened during this fold.
+    if (state.appState.session) autoHeld = true;
     auto = null;
   }
   if (!foldX()) {
     autoHeld = false;
-    if (auto && !wide.matches) { now.delete(autoEl); PANELS[auto](autoEl); auto = null; }
+    if (auto) {
+      if (autoEl && now.delete(autoEl)) PANELS[auto](autoEl);
+      auto = null;
+    }
     return;
   }
   if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session) return;
