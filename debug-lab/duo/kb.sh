@@ -50,7 +50,7 @@ launch() { SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$W/rotprobe.dylib" SIMCTL_CHILD_R
   note "launch $1 $(cat "$D/launch-$1.txt")"; }
 session() { # session <A|N>: Session page (duo-tour scene 1)
   local c db; c=$(xcrun simctl get_app_container "$U" $BID data); db=$(find "$c/Library/WebKit" -name localstorage.sqlite3 | head -1)
-  [ -n "$db" ] && sqlite3 "$db" "update ItemTable set value=cast(x'3100' as blob) where key='duoN'"
+  [ -n "$db" ] && sqlite3 "$db" "insert or replace into ItemTable(key, value) values('duoN', cast(x'3100' as blob))"
   launch "$1-session"; sleep 14
 }
 term_center() { # center of the docked terminal screen from the latest trace (points)
@@ -87,7 +87,13 @@ clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run t
 DH="$XC/Contents/Applications/DeviceHub.app"; DHP=""
 hub() { open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20; DHP=$(pgrep -x DeviceHub | head -1); note "DeviceHub pid=$DHP"
   t 30 "$W/click" ax "$DHP" > "$D/ax.txt" 2>&1; }
-press() { t 30 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1; note "press $1: $(tail -1 "$D/clicks.txt")"; sleep 7; }
+press() { # one retry: AX calls into Device Hub sometimes hang
+  for try in 1 2; do
+    t 45 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1 && break
+    note "press $1 try $try failed"; sleep 3
+  done
+  note "press $1: $(tail -1 "$D/clicks.txt")"; sleep 7; }
+winw() { cmd "dump-win"; sleep 1; grep "(rotprobe.dylib) ROTLAB dump-win native" "$D/log-N.txt" | tail -1 | sed 's/.* win={{0, 0}, {\([0-9.]*\),.*/\1/'; }
 tools_off() { js "window.closeProjectTerminal?.();window.deactivateProjectFiles?.();"; sleep 2; }
 files() { tools_off; js "window.openProjectFiles()"; sleep 4; cmd "dump-files"; }
 terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dump-terminal"; }
@@ -119,7 +125,8 @@ case $PROFILE in
   duo)
     install N; session N; hub
     DISP="--display=1"; clip kb-5-duo-outer-composer N composer
-    press Open; DISP="--display=3"; cmd "dump-open"
+    press Open; w=$(winw); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(winw); }
+    note "after Open window width $w"; DISP="--display=3"; cmd "dump-open"
     files; clip kb-3-duo-inner-landscape-files-composer N composer
     terminal; clip kb-3-duo-inner-landscape-terminal N terminal
     press "Rotate Right"; cmd "dump-rotright"
