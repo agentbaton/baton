@@ -43,6 +43,17 @@ static void dump(NSString *tag) {
                 NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
                 NSStringFromCGRect(wv.frame), NSStringFromUIEdgeInsets(wv.safeAreaInsets), NSStringFromCGSize(sv.contentSize),
                 NSStringFromCGPoint(sv.contentOffset), edge);
+            if (@available(iOS 27.1, *)) { // reserved regions as each view reports them (does the web view get them?)
+                for (UIView *v in @[wv, w.rootViewController.view ?: w, w]) {
+                    NSMutableString *r = [NSMutableString string];
+                    for (UIViewReservedRegionKind *k in @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind])
+                        for (NSNumber *opt in @[@0, @(UIViewReservedRegionQueryOptionsIncludeInactive)])
+                            for (UIViewReservedRegion *g in [v reservedRegionsOfKind:k options:opt.unsignedIntegerValue])
+                                [r appendFormat:@"%@%@ %@ active=%d; ", k == UIViewReservedRegionKind.occlusionRegionKind ? @"occ" : @"div",
+                                    opt.integerValue ? @"(+inactive)" : @"", NSStringFromCGRect(g.frame), g.isActive];
+                    LOG(@"%@ regions %@ vbar=%ld %@", tag, NSStringFromClass(v.class), (long)v.traitCollection.verticalBarEdge, r);
+                }
+            }
             [wv evaluateJavaScript:JS completionHandler:^(id r, NSError *e) {
                 NSString *s = [r isKindOfClass:NSString.class] ? r : [NSString stringWithFormat:@"err %@", e.localizedDescription];
                 for (NSUInteger i = 0; i < s.length; i += 700)

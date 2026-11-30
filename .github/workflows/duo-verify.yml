@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ['iPhone Duo', 'iPhone 17 Pro Max']
+        device: ['iPhone Duo']
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +34,9 @@ jobs:
           for p in "app26 46233826191" "appN $RN"; do set -- $p
             gh run download "$2" -R "$GITHUB_REPOSITORY" -n $1 -D "$RUNNER_TEMP/apps/$1" && tar -xzf "$RUNNER_TEMP/apps/$1/app.tgz" -C "$RUNNER_TEMP/apps/$1"; done
           ls "$RUNNER_TEMP/apps"/*
-      - run: debug-lab/duo/verify.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" "${{ matrix.device }}"
+      - run: |
+          V="A N"; echo "$MSG" | grep -q '\[onlyN\]' && V=N
+          debug-lab/duo/verify.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" "${{ matrix.device }}" "$V"
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: 'verify-${{ strategy.job-index }}', path: '${{ runner.temp }}/out' }
