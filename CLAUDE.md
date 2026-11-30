@@ -291,8 +291,8 @@ Done:
   conversations, all cancels/denies/kills. A turn that stored no reply and no open call (429 or a cancel mid-text look
   alike) is left as is; only a Baton cancel adds `[Request interrupted by user]` after its last row (in memory).
 - Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
-  its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`, now one snapshot
-  per lock set); `agy acp` takes none. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
+  its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`: one snapshot
+  per lock set, one for all on Linux); `agy acp` takes none. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
   dir (IDLE with the same `last_modified_time`, then `''`), while a turn's own end writes IDLE with a new time: a row
   the watcher saw RUNNING that only such a rewrite changed still runs for a holder until its turn ends or its last step
   is a reply; a real IDLE is final (a row first seen as `''`, e.g. after a Bridge restart, is Done). The row has no

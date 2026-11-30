@@ -10,7 +10,6 @@ import { readPage } from './history-page.mjs';
 import { lockHolder, lockHolders } from './dsh-locks.mjs';
 import { previewText } from './session.mjs';
 import { open } from './sqlite-ro.mjs';
-import { recentKeys } from './transfer-store.mjs';
 
 export const HOME = path.join(os.homedir(), '.gemini');
 export const APPS = ['antigravity-cli', 'antigravity', 'antigravity-ide'];
@@ -86,8 +85,8 @@ function view(rec, index) {
 
 // The agy TUI and the desktop app flock presence/<id>.lock while a conversation is open; `agy acp` takes none.
 export const presenceFiles = () => APPS.flatMap((app) => ls(path.join(HOME, app, 'presence')).filter((n) => n.endsWith('.lock')).map((n) => path.join(HOME, app, 'presence', n)));
-export function holders(locks = lockHolders(presenceFiles)) {
-  const held = new Map(); // `<app>/<id>` → { pid }
+export function holders() {
+  const locks = lockHolders(presenceFiles), held = new Map(); // `<app>/<id>` → { pid }
   for (const file of presenceFiles()) {
     const holder = lockHolder(file, locks);
     if (holder) held.set(`${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file, '.lock')}`, holder);
@@ -112,21 +111,21 @@ function replied(rec) {
 // rewritten run lasts until its turn ends (or its last step is a reply).
 function status(rec, held) {
   const row = summaries(rec.app).get(rec.id);
-  if (!held?.has(`${rec.app}/${rec.id}`) && !held?.has(`${rec.app}/${row?.parent}`)) return 'completed';
+  if (!held.has(`${rec.app}/${rec.id}`) && !held.has(`${rec.app}/${row?.parent}`)) return 'completed';
   return row?.run && (row.status === 'CASCADE_RUN_STATUS_RUNNING' || !replied(rec)) ? 'running' : 'completed';
 }
 
 // ---------- history: one step → at most one row, by line (steps may be written out of order) ----------
-export function mapTool(name, a = {}) {
+export function mapTool(name, a) {
   switch (name) {
-    case 'run_command': return ['Bash', { command: a.CommandLine ?? '', description: a.toolSummary }];
-    case 'read_file': return ['Read', { file_path: a.Path ?? '' }];
-    case 'write_file': return ['Write', { file_path: a.Path ?? '', content: a.Content ?? '' }];
-    case 'edit_file': return ['Edit', { file_path: a.Path ?? '', old_string: a.Target ?? '', new_string: a.Replacement ?? '' }];
-    case 'search_web': return ['WebSearch', { query: a.query ?? '' }];
-    case 'invoke_subagent': return ['Agent', { description: a.Role ?? '', subagent_type: a.TypeName ?? '', prompt: a.Prompt ?? '' }];
-    case 'ask_question': return ['AskUserQuestion', { questions: (a.questions || []).map((q) => ({ question: q.question, multiSelect: !!q.is_multi_select, options: (q.options || []).map((label) => ({ label })) })) }];
-    case 'update_steps': return ['TodoWrite', { todos: (a.steps || []).map((s) => ({ content: s.title, status: s.status === 'done' ? 'completed' : s.status })) }];
+    case 'run_command': return ['Bash', { command: a.CommandLine, description: a.toolSummary }];
+    case 'read_file': return ['Read', { file_path: a.Path }];
+    case 'write_file': return ['Write', { file_path: a.Path, content: a.Content }];
+    case 'edit_file': return ['Edit', { file_path: a.Path, old_string: a.Target, new_string: a.Replacement }];
+    case 'search_web': return ['WebSearch', { query: a.query }];
+    case 'invoke_subagent': return ['Agent', { description: a.Role, subagent_type: a.TypeName, prompt: a.Prompt }];
+    case 'ask_question': return ['AskUserQuestion', { questions: a.questions.map((q) => ({ question: q.question, multiSelect: !!q.is_multi_select, options: q.options.map((label) => ({ label })) })) }];
+    case 'update_steps': return ['TodoWrite', { todos: a.steps.map((s) => ({ content: s.title, status: s.status === 'done' ? 'completed' : s.status })) }];
   }
   return [`mcp__agy__${name}`, a];
 }
@@ -143,12 +142,12 @@ function callOf(k, calls) {
   return null;
 }
 
-export function stepRow(s, id, calls, line) {
+function stepRow(s, id, calls, line) {
   const base = { uuid: `${id}:L${line}`, timestamp: s.created_at };
   switch (s.type) {
     case 'USER_INPUT': {
-      const t = /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(s.content || '')?.[1] ?? s.content;
-      return s.source === 'USER_EXPLICIT' && (t || s.media) ? { ...base, type: 'user', content: [...(t ? text(t) : []), ...images(s)] } : null;
+      const t = /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(s.content)?.[1];
+      return { ...base, type: 'user', content: [...(t ? text(t) : []), ...images(s)] };
     }
     case 'PLANNER_RESPONSE': {
       if (s.tool_calls?.length) calls.set(s.step_index, [line, s.tool_calls.length]);
@@ -156,16 +155,15 @@ export function stepRow(s, id, calls, line) {
         const [name, input] = mapTool(c.name, c.args);
         return { type: 'tool_use', id: `${line}#${i}`, name, input };
       })];
-      return content.length ? { ...base, type: 'assistant', content } : null;
+      return { ...base, type: 'assistant', content };
     }
     case 'GENERIC': {
       const call = callOf(s.step_index, calls);
-      const out = String(s.content ?? '').replace(RESULT_HEAD, '');
+      const out = s.content.replace(RESULT_HEAD, '');
       return call && { ...base, type: 'user', content: [{ type: 'tool_result', tool_use_id: call,
         content: s.media ? [...text(out), ...images(s)] : out, is_error: s.status === 'INVALID' || !!s.error || /^Command exited with code -?[1-9]/.test(out) }] };
     }
-    case 'ERROR_MESSAGE': return { ...base, type: 'system_event', content: s.error || 'Error' };
-    default: return null;
+    case 'ERROR_MESSAGE': return { ...base, type: 'system_event', content: s.error };
   }
 }
 
@@ -241,18 +239,10 @@ function messages(file) {
   });
 }
 
-// A prompt Baton sent keeps the App's turn id (main thread: the live drain sets it, history pages read it).
-export const promptIds = recentKeys();
-export async function withImages(rows) {
-  for (const row of rows) row.nativeId ||= promptIds.get(row.uuid);
-  return rows;
-}
-
 export default {
   runtime: 'agy',
   module: import.meta.url,
   catalog: { virtualProjects: { [APP_PROJECT]: 'Antigravity' }, kind: 'file', files, match: parse, newState, advance, summarize: (file, id) => advance(file, id, newState()), view, status, running: holders },
   history: (target) => new AgyReader(target.file),
   messages,
-  withImages,
 };

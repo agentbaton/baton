@@ -6,8 +6,8 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 
 const TTL_MS = 2000;
-const snapshots = new Map(); // DSH sessions dir, or a function listing the lock files → { at, locks, pending }
-const snap = (source) => snapshots.get(source) || snapshots.set(source, { at: 0, locks: new Map() }).get(source);
+const snapshots = new Map(); // DSH sessions dir, or a function listing the lock files (Linux: one for all) → { at, locks, pending }
+const snap = (source, key = process.platform === 'linux' ? '' : source) => snapshots.get(key) || snapshots.set(key, { at: 0, locks: new Map() }).get(key);
 
 // /proc/locks names a file by "major:minor:inode" (hex device numbers).
 function linuxKey(st) {

@@ -11,7 +11,7 @@ test('agy: rows and tool ids keyed by line, results by step order, a failed comm
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, [{ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '<USER_REQUEST>\na\n</USER_REQUEST>' },
     { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: { CommandLine: 'ls' } }, { name: 'write_file', args: { Path: '/a' } }] },
-    { type: 'GENERIC', content: 'Created At: x\nCommand exited with code 2.' }, { step_index: 9, type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'b' },
+    { type: 'GENERIC', content: 'Created At: x\nCommand exited with code 2.' }, { step_index: 9, type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '<USER_REQUEST>b</USER_REQUEST>' },
   ].map((s, i) => `${JSON.stringify({ step_index: i, source: 'MODEL', ...s })}\n`).join(''));
   const reader = new AgyReader(file);
   reader.update();

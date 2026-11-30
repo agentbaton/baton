@@ -3,7 +3,7 @@
 // transcript, so a live turn and its history match.
 import fs from 'node:fs';
 import path from 'node:path';
-import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, promptIds, summaries, transcript, withImages } from './agy.mjs';
+import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { RpcStdio } from './rpc-stdio.mjs';
 import { finishProcess, sessionProcess } from './turn-process.mjs';
@@ -23,7 +23,8 @@ import { recentKeys } from './transfer-store.mjs';
 const conns = new Map(); // conversation id → { key, app, cwd, id, rpc, ready, loaded, turn }
 const drains = new Map(); // transcript → { reader, from, busy, again }
 const commands = new Map(); // cwd → ACP available commands
-const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for (main thread only, like promptIds)
+const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for
+const promptIds = recentKeys(); // prompt row → the App's turn id of a prompt Baton sent (the live drain sets it, history pages read it)
 let bin = null;
 let config = null;
 let spawned = 0;
@@ -67,7 +68,7 @@ function close(c) {
   return finishProcess(c.key, c.id && c.rpc && (() => c.rpc.request('session/close', { sessionId: c.id }, { timeoutMs: 5000 })));
 }
 
-function newTurn(c, sessionId, streamId, callbacks) {
+function newTurn(c, sessionId, callbacks) {
   const turn = { sessionId, callbacks, tags: [], prompts: 0, block: null, blocks: 0, asks: new Map() };
   turn.ended = new Promise((resolve) => { turn.end = resolve; });
   const on = { start: callbacks.onBlockStart, delta: callbacks.onDelta, input: callbacks.onInputDelta, stop: callbacks.onBlockStop };
@@ -90,7 +91,7 @@ function prompt(c, turn, text, streamId) {
     try { images.push({ type: 'image', mimeType: `image/${ext.toLowerCase().replace('jpg', 'jpeg')}`, data: fs.readFileSync(file, 'base64') }); return ''; } catch { return match; }
   });
   call(c, 'session/prompt', { sessionId: c.id, prompt: [{ type: 'text', text: rest.trim() || text }, ...images] }, 0)
-    .then((result) => --turn.prompts || endTurn(c, turn, result?.stopReason), (error) => endTurn(c, turn, 'error', error.message));
+    .then((result) => --turn.prompts || endTurn(c, turn, result.stopReason), (error) => endTurn(c, turn, 'error', error.message));
 }
 
 async function endTurn(c, turn, stop, error) {
@@ -103,7 +104,7 @@ async function endTurn(c, turn, stop, error) {
   if (stop === 'cancelled' && d?.last && !d.reader.tail()) cancels.set(d.last, true);
   if (error) console.error(`[agy] turn failed: ${error}`);
   c.turn = null;
-  turn.callbacks.onResult?.(turn.sessionId, { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' });
+  turn.callbacks.onResult(turn.sessionId, { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' });
   const closing = close(c);
   turn.end();
   await closing;
@@ -117,7 +118,7 @@ function notified(c, method, p) {
   if (u.sessionUpdate === 'available_commands_update') commands.set(c.cwd, u.availableCommands);
   if (!turn) return;
   if (u.sessionUpdate === 'tool_call') stopBlock(turn);
-  else if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') {
+  else if (u.sessionUpdate === 'agent_message_chunk' && u.content.type === 'text') {
     if (!turn.block) turn.framer.start(turn.block = `t${++turn.blocks}`, 'text');
     turn.framer.delta(turn.block, u.content.text);
   }
@@ -125,11 +126,10 @@ function notified(c, method, p) {
 }
 
 // ask_question arrives as a form: per question `qN` (oneOf options, or an array of them) and a free-text `qN_other`.
-function askRequest(schema = {}) {
-  const props = schema.properties || {};
-  return Object.entries(props).filter(([key]) => !key.endsWith('_other')).map(([id, p]) => {
+function askRequest({ properties }) {
+  return Object.entries(properties).filter(([key]) => !key.endsWith('_other')).map(([id, p]) => {
     const multi = p.type === 'array';
-    return { id, question: p.title || '', multiSelect: multi, options: ((multi ? p.items?.anyOf || p.items?.oneOf : p.oneOf) || []).map((o) => ({ label: o.title, value: o.const })) };
+    return { id, question: p.title, multiSelect: multi, options: (multi ? p.items.anyOf : p.oneOf).map((o) => ({ label: o.title, value: o.const })) };
   });
 }
 
@@ -159,7 +159,7 @@ async function requested(c, method, p) {
   if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
   if (!turn) return { outcome: { outcome: 'cancelled' } };
   const pick = (kind) => ({ outcome: { outcome: 'selected', optionId: p.options.find((o) => o.kind === kind)?.optionId } });
-  const [name, input] = mapTool(p.toolCall?.name, p.toolCall?.rawInput);
+  const [name, input] = mapTool(p.toolCall.name, p.toolCall.rawInput);
   return new Promise((resolve) => {
     turn.asks.set(p.toolCall.toolCallId, { resolve, pick });
     turn.callbacks.onControlRequest({ request_id: p.toolCall.toolCallId, request: { tool_name: name, input } });
@@ -204,9 +204,9 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
 
 // Rows as Baton knows them: a running turn's interrupted rows (after the last of `lines`) are dropped; a Baton cancel
 // gets its row.
-function settle(id, rows, lines = recOf(id)?.state.lines) {
+function settle(id, rows, lines) {
   const rec = id && recOf(id);
-  const tail = `${id}:L${lines - 1}#cut`;
+  const tail = `${id}:L${(lines ?? rec?.state.lines) - 1}#cut`;
   const live = conns.get(id)?.turn || (rec && agy.catalog.status(rec, holders()) === 'running');
   for (let i = rows.length - 1; i >= 0; i--) {
     if (live && rows[i].uuid.startsWith(tail)) rows.splice(i, 1);
@@ -272,7 +272,7 @@ const agyInteraction = defineInteractionAdapter({
     if (!row) throw new Error('Antigravity conversation not found on this device.');
     const cwd = cwdOf(row) || path.join(HOME, rec.app, 'brain', id, 'scratch');
     let c = conns.get(id);
-    while (c?.turn?.ending) c = (await c.turn.ended) ?? conns.get(id);
+    while (c?.turn?.ending) c = await c.turn.ended.then(() => conns.get(id));
     if (c?.turn) {
       await c.turn.sent;
       return prompt(c, c.turn, text, streamId);
@@ -283,12 +283,12 @@ const agyInteraction = defineInteractionAdapter({
       // History comes from the transcript, so the conversation is resumed without a replay.
       c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] });
     }
-    const turn = newTurn(c, sessionId, streamId, callbacks);
+    const turn = newTurn(c, sessionId, callbacks);
     if (!drains.has(rec.file)) {
       sessionIndex.touch(rec.file);
       drain(rec.file);
     }
-    await (turn.sent = c.loaded.then(() => { prompt(c, turn, text, streamId); callbacks.onAccepted?.(); }, (error) => {
+    await (turn.sent = c.loaded.then(() => { prompt(c, turn, text, streamId); callbacks.onAccepted(); }, (error) => {
       c.turn = null;
       close(c);
       throw error;
@@ -303,7 +303,7 @@ const agyInteraction = defineInteractionAdapter({
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
-      const turn = newTurn(c, sid(c.id), streamId, callbacks);
+      const turn = newTurn(c, sid(c.id), callbacks);
       turn.sent = Promise.resolve(prompt(c, turn, text, streamId));
     } catch (error) {
       close(c);
@@ -318,7 +318,7 @@ const agyInteraction = defineInteractionAdapter({
     for (const ask of turn.asks.values()) ask.resolve(ask.cancelled || { outcome: { outcome: 'cancelled' } });
     turn.asks.clear();
     // Still starting: cancel once the prompt is written (its call writes one microtask after turn.sent).
-    if (await turn.sent?.then(() => c.ready, () => true)) return;
+    if (await turn.sent.then(() => c.ready, () => true)) return;
     if (c.turn === turn) c.rpc.notify('session/cancel', { sessionId: id });
   },
 
@@ -335,15 +335,15 @@ const agyInteraction = defineInteractionAdapter({
   async heldElsewhere(id) {
     const rec = recOf(id);
     await refreshLocks(presenceFiles);
-    const holder = rec && holders().get(`${rec.app}/${id}`);
+    const held = holders(), holder = rec && held.get(`${rec.app}/${id}`);
     if (!holder) return null;
-    return rec.app === APPS[0] ? { pid: holder.pid, status: agy.catalog.status(rec, holders()) === 'running' ? 'running' : 'idle', canTerminate: true, label: 'An Antigravity terminal' }
+    return rec.app === APPS[0] ? { pid: holder.pid, status: agy.catalog.status(rec, held) === 'running' ? 'running' : 'idle', canTerminate: true, label: 'An Antigravity terminal' }
       : { pid: 0, status: 'idle', canTerminate: false, sendAnyway: true, label: 'The Antigravity app' };
   },
 
   // agy's commands and Skills, as the last turn in this folder received them (they name no arguments).
   listCommands({ cwd }) {
-    return { commands: (commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description || '', behavior: 'compose' })), skills: [] };
+    return { commands: (commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' })), skills: [] };
   },
 
   shutdown: () => Promise.all([...conns.values()].map(close)),
@@ -384,7 +384,7 @@ export default defineRuntimeAdapter({
   }),
   discover: () => ({ sessions: [] }),
   findSessionFile: (id) => recOf(id)?.file || null,
-  withImages: async (rows) => settle(rows[0]?.uuid.split(':')[0], await withImages(rows)),
+  withImages: (rows) => { for (const row of rows) row.nativeId ||= promptIds.get(row.uuid); return settle(rows[0]?.uuid.split(':')[0], rows); },
   baselineToEnd() {},
   createStatusContext: () => ({ held: holders() }),
   inspectActiveSession(active, { held }) {
