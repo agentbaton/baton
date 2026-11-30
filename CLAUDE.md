@@ -783,8 +783,8 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
   every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` (edge where system bars go vertical,
   Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
   ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
-  `src-tauri/patches/swift-rs` (1.0.7 + `--build-system native`) works around SwiftPM's Swift Build
-  backend; drop it once swift-rs/Tauri fix it.
+  `[patch.crates-io]` pins swift-rs to `agentbaton/swift-rs` (1.0.7 + `--build-system native`) for SwiftPM's
+  Swift Build backend; drop it once swift-rs/Tauri fix it.
 - Bundle identifier: `com.batonai.app`
 - Built-in dev server (no http-server needed), hot-reload
 - Android system Back: each page registers Tauri's `onBackButtonPress` (listeners survive page
