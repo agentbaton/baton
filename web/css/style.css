@@ -1821,16 +1821,15 @@ html.native-mobile-app[data-vbar] .top-bar > * {
 }
 html.native-mobile-app[data-vbar] .top-left { justify-content: center; width: 44px; height: 44px; }
 html.native-mobile-app[data-vbar] .top-title { display: none; }
-/* Short landscape windows (phone landscape) give the page all the height. */
-@media (orientation: landscape) and (max-height: 500px) {
-  html.native-mobile-app .top-bar,
-  html.native-mobile-app .breadcrumb {
-    display: none !important;
-  }
-  html.native-mobile-app #content,
-  html.native-mobile-app .edge-back-content {
-    padding-top: var(--sat, env(safe-area-inset-top, 0px));
-  }
+/* Short landscape windows (phone landscape) give the page all the height; html.short-landscape
+   (native-mobile.js) measures the height without the keyboard. */
+html.native-mobile-app.short-landscape .top-bar,
+html.native-mobile-app.short-landscape .breadcrumb {
+  display: none !important;
+}
+html.native-mobile-app.short-landscape #content,
+html.native-mobile-app.short-landscape .edge-back-content {
+  padding-top: var(--sat, env(safe-area-inset-top, 0px));
 }
 
 @media (max-width: 400px) {

@@ -179,7 +179,7 @@ test('short landscape hides navigation chrome; live side safe areas apply in eve
 
   assert.match(
     css,
-    /@media \(orientation: landscape\) and \(max-height: 500px\)\s*\{[\s\S]*html\.native-mobile-app \.top-bar,\s*html\.native-mobile-app \.breadcrumb\s*\{\s*display:\s*none !important;/s,
+    /html\.native-mobile-app\.short-landscape \.top-bar,\s*html\.native-mobile-app\.short-landscape \.breadcrumb\s*\{\s*display:\s*none !important;/s,
   );
   assert.match(
     css,

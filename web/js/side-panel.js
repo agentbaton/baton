@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { layoutPixels } from './page-zoom.js';
 import '../css/side-panel.css';
 
 // Large windows dock the full-screen tool pages to the right of a device's pages
@@ -22,7 +23,10 @@ const LAST_TOOL_KEY = 'baton-side-panel-tool:';
 const OPENERS = { projectFilesPage: 'openProjectFiles', projectTerminalPage: 'openProjectTerminalPage', gitStatusPage: 'openGitStatusPage' };
 let auto = null;
 let autoHeld = false;
-const wide = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine), (pointer: coarse) and (min-width: 620px) and (min-height: 500px)');
+const wide = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
+const touch = window.matchMedia('(pointer: coarse) and (min-width: 620px)');
+// Touch windows also need 500px of height without the keyboard (native-mobile.js), so typing never undocks.
+const large = () => wide.matches || (touch.matches && (window.__batonBaseHeight?.() ?? innerHeight) >= 500);
 // Below 800px: smaller minimums and an even split (Duo inner portrait, small iPad windows).
 const limits = width => width < 800 ? { panel: 300, chat: 320 } : { panel: 320, chat: 380 };
 const MAX_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
@@ -50,11 +54,11 @@ function foldX() {
   const root = document.documentElement;
   if (root.dataset.fold !== 'book') return null;
   const style = getComputedStyle(root);
-  return [parseFloat(style.getPropertyValue('--fold-x')) || 0, parseFloat(style.getPropertyValue('--fold-w')) || 0];
+  return ['--fold-x', '--fold-w'].map(name => layoutPixels(parseFloat(style.getPropertyValue(name)) || 0));
 }
 
 function panelWidth() {
-  const width = window.innerWidth;
+  const width = layoutPixels(window.innerWidth);
   const fold = foldX();
   if (fold) return Math.round(width - fold[0] - fold[1]);
   const { panel, chat } = limits(width);
@@ -65,7 +69,7 @@ function panelWidth() {
 }
 
 function canDock() {
-  return wide.matches && !!state.appState.device && state.appState.session !== '__new__';
+  return large() && !!state.appState.device && state.appState.session !== '__new__';
 }
 
 function ensureToggle(el) {
@@ -170,8 +174,9 @@ handle.addEventListener('pointerdown', event => {
   handle.setPointerCapture(event.pointerId);
   document.body.classList.add('side-dock-resizing');
   const move = e => {
-    const { panel, chat } = limits(window.innerWidth);
-    const width = Math.max(panel, Math.min(window.innerWidth - e.clientX, window.innerWidth - chat));
+    const pageWidth = layoutPixels(window.innerWidth);
+    const { panel, chat } = limits(pageWidth);
+    const width = Math.max(panel, Math.min(layoutPixels(window.innerWidth - e.clientX), pageWidth - chat));
     document.documentElement.style.setProperty('--side-w', Math.round(width) + 'px');
   };
   const end = e => {
@@ -180,7 +185,7 @@ handle.addEventListener('pointerdown', event => {
     handle.removeEventListener('pointercancel', end);
     document.body.classList.remove('side-dock-resizing');
     const width = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w'));
-    if (width) localStorage.setItem(RATIO_KEY, String(width / window.innerWidth));
+    if (width) localStorage.setItem(RATIO_KEY, String(width / layoutPixels(window.innerWidth)));
     window.dispatchEvent(new Event('resize'));
   };
   handle.addEventListener('pointermove', move);
@@ -215,7 +220,8 @@ function watchPanels() {
 new MutationObserver(watchPanels).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
 new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
 wide.addEventListener('change', sync);
-window.addEventListener('resize', () => { if (active) sync(); });
+touch.addEventListener('change', sync);
+window.addEventListener('resize', () => { if (active || touch.matches) sync(); });
 watchPanels();
 
 // Docked tools own Esc only when the key comes from inside them. Clicking a
@@ -233,4 +239,5 @@ function keyInPanel(event) {
 window.sideDockKeeps = device => active && owner.device === device;
 window.sideDockOutside = event => active && !keyInPanel(event);
 window.sideDockInside = event => active && keyInPanel(event);
+window.sideDockPanel = selector => active && [...visible].some(el => el.matches(selector));
 window.syncSidePanel = sync;

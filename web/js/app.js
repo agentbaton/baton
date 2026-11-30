@@ -447,7 +447,8 @@ function openRuntimePicker() {
   var right = Math.max(8, width - rect.right - 4);
   // In a vertical rail (html[data-vbar]) it opens beside the button instead, the arrow pointing at it.
   var side = document.documentElement.dataset.vbar || '';
-  menu.dataset.side = side;
+  if (side) menu.dataset.side = side;
+  else delete menu.dataset.side;
   menu.style.top = (side ? rect.top : rect.bottom + 10) + 'px';
   menu.style.right = side === 'left' ? 'auto' : (side ? width - rect.left + 10 : right) + 'px';
   menu.style.left = side === 'left' ? (rect.right + 10) + 'px' : '';
