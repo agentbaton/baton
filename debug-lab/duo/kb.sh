@@ -1,0 +1,129 @@
+#!/bin/bash
+# kb.sh <apps dir> <out> <ipad11|ipad13|duo|iphone>: keyboard open -> type -> close clips with docked tools.
+# Apps: <apps>/appN (combined native + web PR build), <apps>/app26 (A). rotprobe.dylib logs keyboard notes + 10 Hz layout
+# traces; the XCUITest testType taps the target, types, closes and logs MARK epochs (clips are trimmed on Linux).
+set -uo pipefail
+IN="$1"; OUT="$2"; PROFILE="$3"
+LAB="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$OUT/shots" "$OUT/d" "$OUT/video"; D="$OUT/d"
+t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+XC=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1); sudo xcode-select -s "$XC/Contents/Developer"
+BID=com.batonai.app
+note() { echo "$(date +%s.%N | cut -c1-14) $(date +%T) $*" | tee -a "$D/timeline.txt"; }
+W="$RUNNER_TEMP/lab"; rm -rf "$W"; cp -R "$LAB/uitest" "$W"
+(brew list xcodegen > /dev/null 2>&1 || brew install xcodegen) > /dev/null 2>&1
+(cd "$W" && xcodegen generate > "$D/xcodegen.txt" 2>&1)
+t 900 xcodebuild build-for-testing -project "$W/Lab.xcodeproj" -scheme Lab -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$W/dd" > "$D/uitest-build.txt" 2>&1; note "uitest build rc=$?"
+XCTR=$(ls "$W"/dd/Build/Products/*.xctestrun | head -1)
+xcrun -sdk iphonesimulator clang -dynamiclib -fobjc-arc -target arm64-apple-ios15.0-simulator -framework UIKit -framework WebKit \
+  "$LAB/rotprobe.m" -o "$W/rotprobe.dylib" > "$D/dylib-build.txt" 2>&1; note "dylib rc=$?"; codesign -f -s - "$W/rotprobe.dylib"
+t 300 xcrun swiftc -O "$LAB/click.swift" -o "$W/click" > "$D/click-build.txt" 2>&1; note "click rc=$?"
+
+case $PROFILE in ipad11) DEV='iPad Pro 11-inch (M5)';; ipad13) DEV='iPad Pro 13-inch (M5)';; duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
+TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if t['name']==sys.argv[1]][0])" "$DEV")
+RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])" "$TYPE")
+U=$(xcrun simctl create lab "$TYPE" "$RT"); note "device $DEV $RT $U"
+xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; sleep 20
+for k in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction KeyboardDidShowProductivityTutorial; do
+  xcrun simctl spawn "$U" defaults write com.apple.keyboard.preferences $k -bool true; done
+xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 > /dev/null 2>&1
+xcrun simctl ui "$U" appearance dark
+xcrun simctl io "$U" enumerate > "$D/enumerate.txt" 2>&1
+
+DISP=""
+shot() { t 20 xcrun simctl io "$U" screenshot $DISP "$OUT/shots/$1.png" > /dev/null 2>&1; }
+cmd() { echo "$1" > "$W/rot.cmd"; sleep 1; }
+js() { cmd "js:$1"; }
+stop() { xcrun simctl terminate "$U" $BID > /dev/null 2>&1; sleep 2; }
+LP=""
+install() { # install <A|N>
+  [ -n "$LP" ] && kill $LP 2> /dev/null
+  local app="$IN/appN/Baton.app"; [ "$1" = A ] && app="$IN/app26/Baton.app"
+  xcrun simctl uninstall "$U" $BID > /dev/null 2>&1; xcrun simctl install "$U" "$app"; note "installed $1"
+  xcrun simctl spawn "$U" log stream --style compact --predicate 'process == "Baton" AND (eventMessage CONTAINS "ROTLAB" OR eventMessage CONTAINS "erminat")' > "$D/log-$1.txt" 2>&1 &
+  LP=$!
+  launch "$1-first"; sleep 12; stop
+}
+launch() { SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$W/rotprobe.dylib" SIMCTL_CHILD_ROTLAB_CMD="$W/rot.cmd" xcrun simctl launch "$U" $BID > "$D/launch-$1.txt" 2>&1
+  note "launch $1 $(cat "$D/launch-$1.txt")"; }
+session() { # session <A|N>: Session page (duo-tour scene 1)
+  local c db; c=$(xcrun simctl get_app_container "$U" $BID data); db=$(find "$c/Library/WebKit" -name localstorage.sqlite3 | head -1)
+  [ -n "$db" ] && sqlite3 "$db" "update ItemTable set value=cast(x'3100' as blob) where key='duoN'"
+  launch "$1-session"; sleep 14
+}
+term_center() { # center of the docked terminal screen from the latest trace (points)
+  grep "ROTLAB trace {" "$D/log-$1.txt" | tail -1 | sed 's/.*ROTLAB trace //' | python3 -c "
+import json,sys
+try:
+  r=json.loads(sys.stdin.read()); x,y,w,h=r['term']; print(int(x+w/2), int(y+h/2))
+except Exception: print('')"
+}
+REC=""
+clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run testType
+  local name=$1 v=$2 target=$3; shift 3
+  cmd "trace:45"
+  local tap=""; [ "$target" = terminal ] && tap=$(term_center $v)
+  t 120 xcrun simctl io "$U" recordVideo --codec=h264 $DISP --force "$OUT/video/$name.mp4" 2> "$D/rec-$name.txt" &
+  REC=$!
+  for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$name.txt" && break; sleep 0.1; done
+  note "rec-start $name"
+  local envs=(TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$name" TEST_RUNNER_TARGET="$target")
+  [ -n "$tap" ] && envs+=(TEST_RUNNER_TAPX="${tap% *}" TEST_RUNNER_TAPY="${tap#* }")
+  for kv in "$@"; do envs+=("TEST_RUNNER_$kv"); done
+  env "${envs[@]}" perl -e 'alarm shift; exec @ARGV' 240 xcodebuild test-without-building -xctestrun "$XCTR" -destination "id=$U" \
+    -only-testing:LabUITests/Tour/testType > "$D/xctest-$name.txt" 2>&1; note "clip $name rc=$? tap=[$tap]"
+  sleep 1; kill -INT $REC; wait $REC 2> /dev/null; note "rec-stop $name"
+  shot "$name-end"
+}
+DH="$XC/Contents/Applications/DeviceHub.app"; DHP=""
+hub() { open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20; DHP=$(pgrep -x DeviceHub | head -1); note "DeviceHub pid=$DHP"
+  t 30 "$W/click" ax "$DHP" > "$D/ax.txt" 2>&1; }
+press() { t 30 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1; note "press $1: $(tail -1 "$D/clicks.txt")"; sleep 7; }
+tools_off() { js "window.closeProjectTerminal?.();window.deactivateProjectFiles?.();"; sleep 2; }
+files() { tools_off; js "window.openProjectFiles()"; sleep 4; cmd "dump-files"; }
+terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dump-terminal"; }
+
+case $PROFILE in
+  ipad11)
+    install A; session A; clip kb-1-ipad11-A-portrait-composer A composer; stop
+    install N; session N
+    files; clip kb-1-ipad11-portrait-files-composer N composer
+    terminal; clip kb-1-ipad11-portrait-terminal N terminal
+    tools_off; clip kb-2-ipad11-floating-composer N composer FLOAT=1
+    hub; press "Capture Keyboard"; clip kb-2-ipad11-hwkb-composer N composer; press "Capture Keyboard"
+    ;;
+  ipad13)
+    install A; session A; clip kb-1-ipad13-A-landscape-composer A composer ORIENT=3; stop
+    install N; session N
+    files; clip kb-1-ipad13-landscape-files-composer N composer ORIENT=3
+    terminal; clip kb-1-ipad13-landscape-terminal N terminal ORIENT=3
+    ;;
+  iphone)
+    for v in A N; do
+      install $v; session $v
+      clip kb-6-iphone17pm-$v-portrait-composer $v composer
+      clip kb-6-iphone17pm-$v-landscape-composer $v composer ORIENT=3
+      stop
+    done
+    ;;
+  duo)
+    install N; session N; hub
+    DISP="--display=1"; clip kb-5-duo-outer-composer N composer
+    press Open; DISP="--display=3"; cmd "dump-open"
+    files; clip kb-3-duo-inner-landscape-files-composer N composer
+    terminal; clip kb-3-duo-inner-landscape-terminal N terminal
+    press "Rotate Right"; cmd "dump-rotright"
+    files; clip kb-3-duo-inner-portrait-files-composer N composer
+    terminal; clip kb-3-duo-inner-portrait-terminal N terminal
+    tools_off; press "Partially Open"; cmd "dump-tabletop"
+    clip kb-4-duo-tabletop-composer N composer
+    press "Rotate Right"; sleep 3; cmd "dump-book"
+    clip kb-4-duo-book-composer N composer
+    press "Rotate Right"; press "Rotate Right"; press Open; press Closed
+    ;;
+esac
+stop; [ -n "$LP" ] && kill $LP 2> /dev/null
+find ~/Library/Logs/DiagnosticReports -name "Baton*" -exec cp {} "$D/" \; 2> /dev/null
+ls "$OUT/video"
+true

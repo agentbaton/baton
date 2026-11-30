@@ -95,6 +95,42 @@ static void fallback(NSString *how) {
     }
 }
 
+static WKWebView *main_wv(void) {
+    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes)
+        if ([sc isKindOfClass:UIWindowScene.class])
+            for (UIWindow *w in ((UIWindowScene *)sc).windows) { WKWebView *wv = find_wv(w); if (wv) return wv; }
+    return nil;
+}
+
+static void eval_js(NSString *code) {
+    [main_wv() evaluateJavaScript:code completionHandler:^(id r, NSError *e) {
+        LOG(@"js-eval %@ -> %@ %@", [code substringToIndex:MIN(80, code.length)], r ?: @"", e ? e.localizedDescription : @"");
+    }];
+}
+
+// Compact layout sample: composer, docked panel, terminal, visual viewport, #content gap, body offsets, focus, fold.
+static NSString *const TJS = @"(function(){var r=function(s){var e=typeof s==='string'?document.querySelector(s):s;if(!e)return null;var b=e.getBoundingClientRect();"
+    "return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];};"
+    "var c=document.getElementById('content'),vv=visualViewport,ae=document.activeElement,"
+    "p=document.querySelector('body.side-dock #projectFilesPage:not([hidden]), body.side-dock #projectTerminalPage, body.side-dock #gitStatusPage:not([hidden])');"
+    "return JSON.stringify({t:Math.round(performance.now()),bar:r('#input-bar'),inp:r('#msg-input'),panel:p?[p.id].concat(r(p)):null,"
+    "term:r('#projectTerminalPage .xterm-screen'),kbar:r('[aria-label=\"Terminal keys\"]'),vv:[Math.round(vv.width),Math.round(vv.height),Math.round(vv.offsetTop),Math.round(vv.offsetLeft)],"
+    "iw:innerWidth,ih:innerHeight,gap:c?Math.round(c.scrollHeight-c.clientHeight-c.scrollTop):null,"
+    "body:[document.body.style.top,document.body.style.height,document.body.style.transform],cls:document.body.className.slice(0,90),"
+    "ae:ae?String(ae.id||ae.className||ae.nodeName).slice(0,30):null,fold:document.documentElement.dataset.fold||'',vbar:document.documentElement.dataset.vbar||''});})()";
+
+static void trace_for(NSInteger secs) {
+    __block NSInteger left = MAX(1, secs) * 10;
+    dispatch_source_t t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(t, DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC, 10 * NSEC_PER_MSEC);
+    __block dispatch_source_t keep = t;
+    dispatch_source_set_event_handler(t, ^{
+        if (left-- <= 0) { dispatch_source_cancel(keep); keep = nil; return; }
+        [main_wv() evaluateJavaScript:TJS completionHandler:^(id r, NSError *e) { LOG(@"trace %@", r ?: e.localizedDescription); }];
+    });
+    dispatch_resume(t);
+}
+
 __attribute__((constructor)) static void rot_init(void) {
     __block int n = 0;
     dispatch_async(dispatch_get_main_queue(), ^{ [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications]; });
@@ -123,8 +159,23 @@ __attribute__((constructor)) static void rot_init(void) {
         c = [c stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if ([c isEqualToString:@"request"]) request_second();
         else if ([c isEqualToString:@"reroot"] || [c isEqualToString:@"attempt"]) fallback(c);
+        else if ([c hasPrefix:@"js:"]) eval_js([c substringFromIndex:3]);
+        else if ([c hasPrefix:@"trace:"]) trace_for(c.integerValue ?: [[c substringFromIndex:6] integerValue]);
         else dump(c);
     });
+    // Keyboard frames in window coordinates.
+    for (NSString *name in @[UIKeyboardWillShowNotification, UIKeyboardDidShowNotification, UIKeyboardWillHideNotification,
+                             UIKeyboardDidHideNotification, UIKeyboardWillChangeFrameNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            UIWindow *w = nil;
+            for (UIScene *sc in UIApplication.sharedApplication.connectedScenes)
+                if ([sc isKindOfClass:UIWindowScene.class]) for (UIWindow *x in ((UIWindowScene *)sc).windows) if (find_wv(x)) w = x;
+            CGRect end = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+            CGRect inWin = w ? [w convertRect:end fromCoordinateSpace:w.screen.coordinateSpace] : end;
+            LOG(@"kbnote %@ end=%@ win=%@ dur=%@ local=%@", [name stringByReplacingOccurrencesOfString:@"UIKeyboard" withString:@""],
+                NSStringFromCGRect(end), NSStringFromCGRect(inWin), note.userInfo[UIKeyboardAnimationDurationUserInfoKey],
+                note.userInfo[UIKeyboardIsLocalUserInfoKey]);
+        }];
     dispatch_resume(t);
     objc_setAssociatedObject(NSProcessInfo.processInfo, "rot", t, OBJC_ASSOCIATION_RETAIN);
     LOG(@"loaded");

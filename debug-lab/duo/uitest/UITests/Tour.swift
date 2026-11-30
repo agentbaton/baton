@@ -41,6 +41,41 @@ final class Tour: XCTestCase {
 
     func testHome() { rotate() }
 
+    // Keyboard clip: TARGET composer|terminal, optional ORIENT (UIDeviceOrientation raw), FLOAT=1 (pinch to the floating
+    // keyboard), TAPX/TAPY (points, fallback when the target is not hittable). MARK lines carry epoch times for trimming.
+    func mark(_ m: String) { log("MARK \(m) \(String(format: "%.3f", Date().timeIntervalSince1970))") }
+    func testType() {
+        if let o = env["ORIENT"], let v = Int(o), let d = UIDeviceOrientation(rawValue: v) { XCUIDevice.shared.orientation = d; sleep(3) }
+        for (i, v) in app.textViews.allElementsBoundByIndex.enumerated() {
+            log("tv[\(i)] label=\(v.label) ph=\(v.placeholderValue ?? "") frame=\(v.frame) hit=\(v.isHittable)")
+        }
+        let terminal = env["TARGET"] == "terminal"
+        let el = terminal ? app.textViews.matching(NSPredicate(format: "label CONTAINS[c] 'terminal'")).firstMatch
+            : app.textViews.matching(NSPredicate(format: "placeholderValue CONTAINS[c] 'message'")).firstMatch
+        let kb = app.keyboards.firstMatch
+        let sample = { (what: String) in
+            for i in 0..<12 { usleep(100_000); self.log("\(what) t+\(i * 100)ms kb=\(kb.exists ? kb.frame : .zero) el=\(el.exists ? el.frame : .zero)") }
+        }
+        mark("tap")
+        if el.exists && el.isHittable { el.tap() }
+        else if let x = Double(env["TAPX"] ?? ""), let y = Double(env["TAPY"] ?? "") {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); log("tapped at \(x),\(y)")
+        } else { log("target not found"); return }
+        sample("open")
+        if env["FLOAT"] == "1", kb.exists {
+            kb.pinch(withScale: 0.4, velocity: -2); sleep(2); log("after pinch kb=\(kb.exists ? kb.frame : .zero)")
+        }
+        mark("up"); save("up")
+        if terminal || !el.exists { app.typeText("hello lab") } else { el.typeText("hello lab") }
+        sleep(1); mark("typed"); save("typed")
+        let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'commit this to'")).firstMatch
+        mark("close")
+        if text.exists && text.isHittable { text.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap() }
+        sample("close")
+        sleep(1); mark("closed"); save("closed")
+        log("end kb=\(kb.exists) el=\(el.exists ? el.frame : .zero)")
+    }
+
     func testLand() { save("portrait"); turn(.landscapeLeft, "landL"); turn(.landscapeRight, "landR"); turn(.portrait, "portrait2") }
 
     func testRotate3() { rotate(); rotate("-r2"); rotate("-r3") }
