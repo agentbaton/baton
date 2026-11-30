@@ -860,7 +860,12 @@ static void baton_defer_tao_launch(void) {
     }));
 }
 
+// Tao's window, kept so a scene the system reconnects after discarding it in the background
+// gets the same window back.
+static UIWindow *_baton_main_window;
+
 static void baton_adopt_window(UIWindow *window) {
+    if (!_baton_main_window) _baton_main_window = window;
     if (window.windowScene) return;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if ([scene isKindOfClass:[UIWindowScene class]]) {
@@ -877,7 +882,11 @@ static void baton_adopt_window(UIWindow *window) {
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
       options:(UISceneConnectionOptions *)options {
     IMP launch = _baton_tao_launch;
-    if (!launch) return;
+    if (!launch) {
+        _baton_main_window.windowScene = (UIWindowScene *)scene;
+        [_baton_main_window makeKeyAndVisible];
+        return;
+    }
     _baton_tao_launch = NULL;
     UIApplication *app = UIApplication.sharedApplication;
     ((BOOL (*)(id, SEL, id, id))launch)(app.delegate, @selector(application:didFinishLaunchingWithOptions:),
