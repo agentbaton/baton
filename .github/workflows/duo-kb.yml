@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: ${{ fromJSON(contains(github.event.head_commit.message, '[kbnoiphone]') && '["ipad11","ipad13","duo"]' || '["ipad11","ipad13","duo","iphone"]') }}
+        profile: ${{ fromJSON(contains(github.event.head_commit.message, '[kbipad11]') && '["ipad11"]' || contains(github.event.head_commit.message, '[kbnoiphone]') && '["ipad11","ipad13","duo"]' || '["ipad11","ipad13","duo","iphone"]') }}
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5

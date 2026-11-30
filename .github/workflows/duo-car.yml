@@ -1,0 +1,46 @@
+name: Duo Assets.car (Xcode 26.6 car in the 27.1 build)
+on:
+  push:
+    branches: ['debug/duo-verify']
+permissions: { contents: read, actions: read }
+jobs:
+  build26:
+    if: ${{ contains(github.event.head_commit.message, '[car]') }}
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: debug-lab/duo/build.sh "$RUNNER_TEMP/out" 26.6
+      - name: car26
+        run: |
+          C="$RUNNER_TEMP/out/car26"; mkdir -p "$C"; T="$RUNNER_TEMP/x"; mkdir -p "$T"
+          tar -xzf "$RUNNER_TEMP/out/app.tgz" -C "$T"; A="$T/Baton.app"
+          cp "$A/Assets.car" "$C/"; cp "$A"/AppIcon*.png "$C/" 2>/dev/null || true
+          for k in CFBundleIcons "CFBundleIcons~ipad" CFBundleIconName; do plutil -extract "$k" json -o "$C/$k.json" "$A/Info.plist" || true; done
+          xcrun assetutil --info "$A/Assets.car" > "$C/assets-info.json"; ls -la "$A" > "$C/app-ls.txt"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: b26, path: '${{ runner.temp }}/out' }
+  car:
+    needs: [build26]
+    if: ${{ always() && contains(github.event.head_commit.message, '[car]') }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ['iPhone 17 Pro Max', 'iPad Pro 13-inch (M5)']
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: fetch apps
+        run: |
+          for p in "appN 46410708296" "b26 ${{ github.run_id }}"; do set -- $p
+            gh run download "$2" -R "$GITHUB_REPOSITORY" -n $1 -D "$RUNNER_TEMP/apps/$1" && tar -xzf "$RUNNER_TEMP/apps/$1/app.tgz" -C "$RUNNER_TEMP/apps/$1"; done
+          ls "$RUNNER_TEMP/apps"/*
+      - run: debug-lab/duo/car.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" "${{ matrix.device }}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: 'car-${{ strategy.job-index }}', path: '${{ runner.temp }}/out' }

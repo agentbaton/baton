@@ -11,7 +11,7 @@ final class Tour: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication(bundleIdentifier: "com.batonai.app")
         log("state=\(app.state.rawValue)")
-        if app.state != .runningForeground { app.activate() }
+        if env["NOACTIVATE"] != "1" && app.state != .runningForeground { app.activate() }
     }
 
     func log(_ s: String) {

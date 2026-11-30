@@ -56,6 +56,21 @@ session() { # session <A|N>: Session page (duo-tour scene 1)
   js "if(!/6f1c2b9e/.test(location.hash))location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11'"; sleep 6
   cmd "dump-session"
 }
+page_ok() { # page_ok <A|N>: the Session page is rendered (not a blank WebView after a WebKit GPU-process hang)
+  cmd "check-page"; sleep 2
+  grep "(rotprobe.dylib) ROTLAB check-page js\[0\]" "$D/log-$1.txt" | tail -1 | grep -q '"ch":[1-9]'
+}
+session_ok() { # session_ok <A|N>: session, and once more after rebooting the simulator if the page is blank
+  session $1
+  page_ok $1 && return 0
+  note "page blank ($1): rebooting the simulator"; shot "$1-blank-page"
+  xcrun simctl shutdown "$U"; sleep 5; xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; sleep 20
+  kill $LP 2> /dev/null
+  xcrun simctl spawn "$U" log stream --style compact --predicate 'process == "Baton" AND (eventMessage CONTAINS "ROTLAB" OR eventMessage CONTAINS "erminat")' >> "$D/log-$1.txt" 2>&1 &
+  LP=$!
+  session $1
+  page_ok $1 && note "page ok after reboot ($1)" || note "page still blank ($1)"
+}
 term_center() { # center of the docked terminal screen from the latest trace (points)
   grep "ROTLAB trace {" "$D/log-$1.txt" | tail -1 | sed 's/.*ROTLAB trace //' | python3 -c "
 import json,sys
@@ -103,8 +118,8 @@ terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dum
 
 case $PROFILE in
   ipad11)
-    install A; session A; clip kb-1-ipad11-A-portrait-fullscreen-composer A composer ORIENT=1; stop
-    install N; session N
+    install A; session_ok A; clip kb-1-ipad11-A-portrait-fullscreen-composer A composer ORIENT=1; stop
+    install N; session_ok N
     clip kb-1-ipad11-N-portrait-fullscreen-composer N composer ORIENT=1
     files; clip kb-1-ipad11-portrait-files-composer N composer ORIENT=1
     ;;
