@@ -2665,6 +2665,7 @@ function handleCodexSendConflict(pending, msg) {
   confirm.style.display = '';
   setButtonLoading(confirm);
   confirm.textContent = writer.sendAnyway ? 'Send anyway' : 'Take over and send';
+  confirm.classList.toggle('danger', !writer.sendAnyway);
   cancel.disabled = false;
   showCenteredModal(modal);
   return true;

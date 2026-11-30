@@ -3,7 +3,7 @@
 // transcript, so a live turn and its history match.
 import fs from 'node:fs';
 import path from 'node:path';
-import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, meta, parse, presenceFiles, promptIds, summaries, transcript } from './agy.mjs';
+import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, promptIds, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { RpcStdio } from './rpc-stdio.mjs';
 import { finishProcess, sessionProcess } from './turn-process.mjs';
@@ -218,14 +218,17 @@ function changed(file) {
   if (!parse(file)) return;
   const before = sessionIndex.records.get(file)?.state?.lines ?? 0;
   sessionIndex.touch(file);
+  const rec = sessionIndex.records.get(file);
+  if (!rec?.state) return; // not warmed yet: warm-up reads it
   void drain(file, before);
-  void reportStatus(sessionIndex.records.get(file));
+  void reportStatus(rec);
 }
 
-// A summary commit: views and statuses of the rows it changed.
+// A summary commit: views and statuses of the rows it changed since the watcher last looked.
+const seen = {};
 function summariesChanged(app) {
-  const old = meta.get(app)?.rows;
-  const rows = summaries(app);
+  const old = seen[app];
+  const rows = (seen[app] = summaries(app));
   if (rows === old) return;
   for (const [id, row] of rows) {
     if (JSON.stringify(row) === JSON.stringify(old?.get(id))) continue;
@@ -293,7 +296,9 @@ const agyInteraction = defineInteractionAdapter({
     if (!turn) return;
     for (const ask of turn.asks.values()) ask.resolve(ask.cancelled || { outcome: { outcome: 'cancelled' } });
     turn.asks.clear();
-    c.rpc.notify('session/cancel', { sessionId: id });
+    // Still starting: cancel once the prompt is written (its call writes one microtask after turn.sent).
+    if (await turn.sent?.then(() => c.ready, () => true)) return;
+    if (c.turn === turn) c.rpc.notify('session/cancel', { sessionId: id });
   },
 
   replyControl(id, requestId, reply) {
@@ -343,6 +348,7 @@ export default defineRuntimeAdapter({
         for (const app of APPS) {
           const dir = path.join(HOME, app);
           if (!watches[app] && fs.existsSync(dir)) {
+            seen[app] = summaries(app);
             watches[app] = watch(app, dir, (_event, name) => (name?.startsWith('conversation_summaries.db') ? summariesChanged(app) : name === 'brain' && arm()));
           }
           if (!watches[`${app}/brain`] && fs.existsSync(path.join(dir, 'brain'))) {

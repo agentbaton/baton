@@ -18,7 +18,7 @@ const LOG = path.join('.system_generated', 'logs', 'transcript_full.jsonl');
 const HEAD = /^\{"step_index":(\d+),"source":"\w+","type":"(\w+)"/;
 const BUF = Buffer.allocUnsafe(1 << 16);
 const dbs = Object.fromEntries(await Promise.all(APPS.map(async (app) => [app, await open(path.join(HOME, app, 'conversation_summaries.db'))])));
-export const meta = new Map(); // app → { version, rows: Map(id → summary row) }
+const meta = new Map(); // app → { version, rows: Map(id → summary row) }
 
 const ls = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
 export const transcript = (app, id) => path.join(HOME, app, 'brain', id, LOG);
@@ -109,24 +109,25 @@ const text = (t) => [{ type: 'text', text: t }];
 const images = (s) => (s.media || []).map((m) => ({ type: 'image', path: m.uri.startsWith('file:') ? fileURLToPath(m.uri) : m.uri }));
 const RESULT_HEAD = /^(?:(?:Created|Completed) At: \S+\n)+/;
 
-// Tool results carry no call id: step k answers call k-P-1 of the nearest planner step P before it.
+// Tool results carry no call id: step k answers call k-P-1 of the nearest planner step P before it. Rows and tool
+// ids are keyed by line: two processes writing one conversation repeat step numbers.
 function callOf(k, calls) {
-  for (let p = k - 1; p >= 0; p--) if (calls.has(p)) return k - p - 1 < calls.get(p) ? `${p}#${k - p - 1}` : null;
+  for (let p = k - 1; p >= 0; p--) if (calls.has(p)) return k - p - 1 < calls.get(p)[1] ? `${calls.get(p)[0]}#${k - p - 1}` : null;
   return null;
 }
 
-export function stepRow(s, id, calls) {
-  const base = { uuid: `${id}:${s.step_index}`, timestamp: s.created_at };
+export function stepRow(s, id, calls, line) {
+  const base = { uuid: `${id}:L${line}`, timestamp: s.created_at };
   switch (s.type) {
     case 'USER_INPUT': {
       const t = /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(s.content || '')?.[1] ?? s.content;
       return s.source === 'USER_EXPLICIT' && (t || s.media) ? { ...base, type: 'user', content: [...(t ? text(t) : []), ...images(s)] } : null;
     }
     case 'PLANNER_RESPONSE': {
-      if (s.tool_calls?.length) calls.set(s.step_index, s.tool_calls.length);
+      if (s.tool_calls?.length) calls.set(s.step_index, [line, s.tool_calls.length]);
       const content = [...(s.thinking ? [{ type: 'thinking', thinking: s.thinking }] : []), ...(s.content ? text(s.content) : []), ...(s.tool_calls || []).map((c, i) => {
         const [name, input] = mapTool(c.name, c.args);
-        return { type: 'tool_use', id: `${s.step_index}#${i}`, name, input };
+        return { type: 'tool_use', id: `${line}#${i}`, name, input };
       })];
       return content.length ? { ...base, type: 'assistant', content } : null;
     }
@@ -146,9 +147,9 @@ export class AgyReader {
     this.id = parse(file).id;
     this.calls = new Map(); // planner step → tool call count
     this.index = new LineIndex(file, {
-      onLine: (buf, s, e) => {
+      onLine: (buf, s, e, line) => {
         if (HEAD.exec(buf.latin1Slice(s, Math.min(e, s + 120)))?.[2] !== 'PLANNER_RESPONSE') return;
-        try { stepRow(JSON.parse(buf.utf8Slice(s, e)), this.id, this.calls); } catch {}
+        try { stepRow(JSON.parse(buf.utf8Slice(s, e)), this.id, this.calls, line); } catch {}
       },
       onReset: () => this.calls.clear(),
     });
@@ -167,7 +168,7 @@ export class AgyReader {
     const out = [];
     for (let line = lo; line < hi; line++) {
       let row;
-      try { row = stepRow(JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls); } catch { continue; }
+      try { row = stepRow(JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch { continue; }
       if (!row) continue;
       const msg = await extractForApp({ ...row, message: { content: row.content } });
       out.push({ ...msg, orderKey: nativeOrderKey(line) });
@@ -179,8 +180,8 @@ export class AgyReader {
 function messages(file) {
   const { id } = parse(file);
   const calls = new Map();
-  return fs.readFileSync(file, 'utf8').split('\n').flatMap((line) => {
-    try { return stepRow(JSON.parse(line), id, calls) || []; } catch { return []; }
+  return fs.readFileSync(file, 'utf8').split('\n').flatMap((raw, line) => {
+    try { return stepRow(JSON.parse(raw), id, calls, line) || []; } catch { return []; }
   });
 }
 
