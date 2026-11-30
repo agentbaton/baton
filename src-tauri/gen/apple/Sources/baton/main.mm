@@ -1,6 +1,7 @@
 #include "bindings/bindings.h"
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
+#import <UserNotifications/UserNotifications.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <libkern/OSByteOrder.h>
@@ -835,9 +836,29 @@ static BOOL baton_is_main_window(UIWindow *window) {
 }
 
 // iOS 27 SDK apps must use the scene life cycle. With one scene (no second window on iPad or
-// iPhone Duo) Tao keeps its single-window path and creates the window at didFinishLaunching,
-// before the scene exists; the scene adopts it here.
-static NSHashTable<UIWindow *> *_baton_sceneless_windows;
+// iPhone Duo) Tao keeps its single-window path, which creates its window in didFinishLaunching.
+// A window created before its scene exists never follows the scene's rotation or size, so Tao's
+// launch runs once the scene connects and the window joins the scene before it gets its root.
+static IMP _baton_tao_launch;
+static NSDictionary *_baton_launch_options;
+
+static void baton_defer_tao_launch(void) {
+    Method method = class_getInstanceMethod([UIApplication class], @selector(setDelegate:));
+    IMP original = method_getImplementation(method);
+    method_setImplementation(method, imp_implementationWithBlock(^(UIApplication *app, id delegate) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            Method launch = class_getInstanceMethod([delegate class], @selector(application:didFinishLaunchingWithOptions:));
+            if (!launch) return;
+            _baton_tao_launch = method_getImplementation(launch);
+            method_setImplementation(launch, imp_implementationWithBlock(^BOOL(id d, UIApplication *a, NSDictionary *options) {
+                _baton_launch_options = options;
+                return YES;
+            }));
+        });
+        ((void (*)(id, SEL, id))original)(app, @selector(setDelegate:), delegate);
+    }));
+}
 
 static void baton_adopt_window(UIWindow *window) {
     if (window.windowScene) return;
@@ -847,8 +868,6 @@ static void baton_adopt_window(UIWindow *window) {
             return;
         }
     }
-    if (!_baton_sceneless_windows) _baton_sceneless_windows = [NSHashTable weakObjectsHashTable];
-    [_baton_sceneless_windows addObject:window];
 }
 
 @interface BatonSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -857,12 +876,22 @@ static void baton_adopt_window(UIWindow *window) {
 @implementation BatonSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
       options:(UISceneConnectionOptions *)options {
-    for (UIWindow *window in _baton_sceneless_windows.allObjects) {
-        window.windowScene = (UIWindowScene *)scene;
-        [window makeKeyAndVisible];
-        if (@available(iOS 16.0, *)) [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+    IMP launch = _baton_tao_launch;
+    if (!launch) return;
+    _baton_tao_launch = NULL;
+    UIApplication *app = UIApplication.sharedApplication;
+    ((BOOL (*)(id, SEL, id, id))launch)(app.delegate, @selector(application:didFinishLaunchingWithOptions:),
+                                        app, _baton_launch_options);
+    _baton_launch_options = nil;
+    // The push plugin sets the notification delegate during Tao's launch, after UIKit's launch
+    // finished: hand it the tap that opened the app (it ignores one it already handled).
+    UNNotificationResponse *response = options.notificationResponse;
+    id<UNUserNotificationCenterDelegate> center = UNUserNotificationCenter.currentNotificationCenter.delegate;
+    SEL tap = @selector(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:);
+    if (response && [center respondsToSelector:tap]) {
+        [center userNotificationCenter:UNUserNotificationCenter.currentNotificationCenter
+            didReceiveNotificationResponse:response withCompletionHandler:^{}];
     }
-    [_baton_sceneless_windows removeAllObjects];
 }
 
 // Tao's suspend/resume events come from these app-delegate callbacks, which scenes replace.
@@ -887,12 +916,6 @@ static void baton_install_window_skeleton_swizzle(void) {
         Method visibleMethod = class_getInstanceMethod([UIWindow class], visibleSel);
         IMP visibleOriginal = method_getImplementation(visibleMethod);
         IMP visibleReplacement = imp_implementationWithBlock(^(UIWindow *window) {
-            // Shown before its scene exists, a window never follows the scene's rotation; the
-            // scene shows it once adopted.
-            if (baton_is_main_window(window) && !window.windowScene) {
-                baton_adopt_window(window);
-                if (!window.windowScene) return;
-            }
             if (baton_is_main_window(window)) {
                 baton_attach_skeleton_overlay(window);
             }
@@ -922,10 +945,10 @@ static void baton_install_window_skeleton_swizzle(void) {
         IMP rootOriginal = method_getImplementation(rootMethod);
         IMP rootReplacement = imp_implementationWithBlock(
             ^(UIWindow *window, UIViewController *controller) {
+                if (baton_is_main_window(window)) baton_adopt_window(window);
                 ((void (*)(id, SEL, UIViewController *))rootOriginal)(
                     window, rootSel, controller);
                 if (baton_is_main_window(window)) {
-                    baton_adopt_window(window);
                     baton_install_layout_sentinel(window);
                     baton_attach_skeleton_overlay(window);
                 }
@@ -979,6 +1002,7 @@ static void baton_install_skeleton_overlay(void) {
 
 int main(int argc, char * argv[]) {
 	[WKWebView class]; // force-load WebKit framework
+	baton_defer_tao_launch();
 	baton_install_window_skeleton_swizzle();
 	baton_install_scan_close_swizzle();
 	dispatch_async(dispatch_get_main_queue(), ^{ baton_install_skeleton_overlay(); });

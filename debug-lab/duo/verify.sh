@@ -42,9 +42,13 @@ scene() { # scene <0 home|1 session|2 approve>: next launch shows it
   hex=$(printf %s "$1" | iconv -f utf-8 -t utf-16le | xxd -p | tr -d '\n')
   sqlite3 "$db" "update ItemTable set value=cast(x'$hex' as blob) where key='duoN'"
 }
-uitest() { # uitest <tag> <test>
-  TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$1" xcodebuild test-without-building -xctestrun "$XCTR" \
-    -destination "id=$U" -only-testing:LabUITests/Tour/$2 > "$D/xctest-$1.txt" 2>&1; note "uitest $1 $2 rc=$?"
+uitest() { # uitest <tag> <test>; one retry when the runner itself fails (it sometimes crashes before the test starts)
+  local rc
+  for try in 1 2; do
+    TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$1" xcodebuild test-without-building -xctestrun "$XCTR" \
+      -destination "id=$U" -only-testing:LabUITests/Tour/$2 > "$D/xctest-$1-$try.txt" 2>&1; rc=$?; note "uitest $1 $2 try $try rc=$rc"
+    [ $rc = 0 ] && break
+  done
 }
 
 for V in $VARIANTS; do
@@ -70,8 +74,12 @@ for V in $VARIANTS; do
   # 5: second scene request.
   cmd "request"; sleep 5; cmd "after-request"; shot "$V-request"
   stop
-  # Lab fallbacks for the landscape safe area (iPhone, PR build only): applied after launch, then rotated.
-  if [ $V = N ] && [ $DUO = 0 ] && [ $IPAD = 0 ]; then
+  # A second Session cold start rotated 3x again (iPhone), for a second sample of the bottom gap.
+  if [ $DUO = 0 ] && [ $IPAD = 0 ]; then
+    scene 1; launch "$V-rot2"; sleep 14; cmd "pre-rot2"; uitest "$V-rot2" testRotate3; sleep 2; cmd "post-rot2"; shot "$V-rot2-post"; stop
+  fi
+  # Lab fallbacks for the landscape safe area (FALLBACK=1, iPhone, PR build only): applied after launch, then rotated.
+  if [ -n "${FALLBACK:-}" ] && [ $V = N ] && [ $DUO = 0 ] && [ $IPAD = 0 ]; then
     for f in reroot attempt; do
       scene 1; launch "$V-fb-$f"; sleep 12; cmd "$f"; cmd "fb-$f-portrait"
       uitest "$V-fb-$f" testLand; cmd "fb-$f-after"; stop
