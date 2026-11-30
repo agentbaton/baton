@@ -4,7 +4,19 @@ on:
     branches: ['debug/duo-size']
 permissions: { contents: read }
 jobs:
+  car26:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: debug/duo-combined-size, path: src }
+      - uses: actions/checkout@v5
+        with: { path: lab }
+      - run: cd src && ../lab/debug-lab/car26.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: car26, path: '${{ runner.temp }}/out' }
   size:
+    if: false
     strategy:
       fail-fast: false
       matrix:
