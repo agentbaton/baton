@@ -786,6 +786,9 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
   every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` (edge where system bars go vertical,
   Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
   ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
+  Split layouts (a docked tool, tabletop) report `batonSplit`; while one is up the keyboard never pans the
+  page (`BatonScrollLock`), and `ws.js` `__batonKeyboard(overlap, duration)` ends the chat column on the
+  keyboard so the docked tool stays put. Each page load resets it.
   `Assets.xcode26.car` replaces the asset catalog Xcode 27 compiles (it renders `AppIcon.icon` 2.8 MB
   larger) in a build phase; CI checks the archive ships it byte for byte. After changing `AppIcon.icon` or
   `Assets.xcassets`, recompile it with Xcode 26.6: `xcrun actool --compile <dir> --platform iphoneos
