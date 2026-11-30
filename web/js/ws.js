@@ -135,6 +135,34 @@ if (typeof ResizeObserver === 'function' && document.getElementById('content')) 
 
 if (window.visualViewport && _isMobile) {
   var _webKitPans = false;
+  // Split layouts (a docked tool, tabletop): the page must not pan as a whole, or the docked tool
+  // leaves the screen; main.mm keeps the root still and hands over the keyboard's overlap instead.
+  var _split = false;
+  var isSplit = function () {
+    var body = document.body;
+    return (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
+      || document.documentElement.dataset.fold === 'tabletop';
+  };
+  var syncSplit = function () {
+    if (isSplit() === _split) return;
+    _split = !_split;
+    window.webkit?.messageHandlers?.batonSplit?.postMessage(_split);
+  };
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(syncSplit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
+  }
+  syncSplit();
+  // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
+  window.__batonKeyboard = function (overlap, duration) {
+    if (!_split) return;
+    var bar = document.getElementById('input-bar');
+    if (bar) bar.classList.toggle('kb-up', overlap > 0);
+    document.body.style.transition = 'height ' + duration + 'ms ease-out';
+    document.body.style.top = '0px';
+    document.body.style.height = layoutPixels(_vpBaseHeight - overlap) + 'px';
+    setTimeout(function () { document.body.style.transition = ''; }, duration + 50);
+  };
   var syncMobileViewport = function () {
     var vv = window.visualViewport;
     // A native page zoom or rotation changes viewport units, unlike a keyboard.
@@ -179,11 +207,11 @@ if (window.visualViewport && _isMobile) {
     // keyboard is gone, since blur comes before the closing resize, unless another input took focus.
     // Any height: a process's first keyboard shows a short placeholder before the full one.
     var focused = document.activeElement;
-    _webKitPans = _isIOS && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
+    _webKitPans = _isIOS && !_split && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
       || (_webKitPans && (!focused || focused === document.body)));
     var chromeHeight = 0;
     // A body transform would carry the docked tools with it.
-    if (_isIOS && kbUp && !_webKitPans && !document.body.classList.contains('side-dock')
+    if (_isIOS && kbUp && !_webKitPans && !_split
       && !document.querySelector('#projectTerminalPage, #gitStatusPage:not([hidden]), #internalBrowserPage:not([hidden])')) {
       var topBar = document.querySelector('.top-bar');
       var breadcrumb = document.getElementById('breadcrumb');
@@ -247,7 +275,7 @@ if (window.visualViewport && _isMobile) {
     var composerFocus = function (focused) {
       var dock = focused && !document.body.classList.contains('new-session'); // New Session: WebKit centres it
       window.webkit?.messageHandlers?.batonComposer?.postMessage(dock); // main.mm: rises with the keyboard
-      dockComposer(dock);
+      dockComposer(dock && !_split);
     };
     messageInput.addEventListener('focus', function () {
       _inputFocusRequestsBottom = !!state.appState.session
