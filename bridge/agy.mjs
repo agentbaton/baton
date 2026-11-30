@@ -30,14 +30,19 @@ export function parse(file) {
 
 const files = () => APPS.flatMap((app) => ls(path.join(HOME, app, 'brain')).map((id) => transcript(app, id)));
 
+// Any `agy acp` session call (resume/new/list) rewrites its dir's RUNNING rows: IDLE with the same time, then ''. A
+// turn's own end writes IDLE with a new time. So a run is a RUNNING row, or one that only such a rewrite changed.
+const running = (row, old) => row.status === 'CASCADE_RUN_STATUS_RUNNING'
+  || (!!old?.run && (row.status === '' || (row.status === 'CASCADE_RUN_STATUS_IDLE' && !(row.at > old.at))));
+
 // The app's summary rows, re-read when another connection committed (a missing database has none).
 export function summaries(app) {
   const m = meta.get(app) || meta.set(app, { version: null, rows: new Map() }).get(app);
   try {
     const version = dbs[app].dataVersion();
     if (version !== m.version) {
-      m.rows = new Map(dbs[app].all('SELECT conversation_id id, title, preview, workspace_uris uris, status, parent_conversation_id parent FROM conversation_summaries')
-        .map((row) => [row.id, row]));
+      m.rows = new Map(dbs[app].all('SELECT conversation_id id, title, preview, workspace_uris uris, status, parent_conversation_id parent, last_modified_time at FROM conversation_summaries')
+        .map((row) => [row.id, { ...row, run: running(row, m.rows.get(row.id)) }]));
       m.version = version;
     }
   } catch {}
@@ -53,11 +58,14 @@ export const cwdOf = (row) => { try { return fileURLToPath(JSON.parse(row.uris)[
 function advance(file, id, state) {
   const fd = fs.openSync(file, 'r');
   try {
-    for (let pos = state.offset, n; (n = fs.readSync(fd, BUF, 0, BUF.length, pos)) > 0; pos += n) {
-      for (let s = 0, i = BUF.indexOf(10); i !== -1 && i < n; s = i + 1, i = BUF.indexOf(10, s)) {
-        state.model = HEAD.exec(BUF.latin1Slice(s, Math.min(i, s + 200)))?.[4] || state.model;
+    let head = ''; // the start of a line an earlier read began
+    for (let pos = state.offset, n, s, i; (n = fs.readSync(fd, BUF, 0, BUF.length, pos)) > 0; pos += n) {
+      for (s = 0, i = BUF.indexOf(10); i !== -1 && i < n; s = i + 1, i = BUF.indexOf(10, s)) {
+        state.model = HEAD.exec(head + BUF.latin1Slice(s, Math.min(i, s + 200)))?.[4] || state.model;
+        head = '';
         Object.assign(state, { lines: state.lines + 1, offset: pos + i + 1 });
       }
+      if (head.length < 200) head += BUF.latin1Slice(s, Math.min(n, s + 200 - head.length));
     }
   } finally {
     fs.closeSync(fd);
@@ -100,13 +108,12 @@ function replied(rec) {
   } catch { return false; }
 }
 
-// A run counts only while a holder (of it or its parent) lives: agy keeps RUNNING after its process was killed. Any
-// `agy acp` session call rewrites its dir's RUNNING rows, so a holder whose last step (written in the last 10 min) is
-// no reply runs too.
+// A run counts only while a holder (of it or its parent) lives: agy keeps RUNNING after its process was killed. A
+// rewritten run lasts until its turn ends (or its last step is a reply).
 function status(rec, held) {
   const row = summaries(rec.app).get(rec.id);
   if (!held?.has(`${rec.app}/${rec.id}`) && !held?.has(`${rec.app}/${row?.parent}`)) return 'completed';
-  return row?.status === 'CASCADE_RUN_STATUS_RUNNING' || (Date.now() - rec.ms < 600_000 && !replied(rec)) ? 'running' : 'completed';
+  return row?.run && (row.status === 'CASCADE_RUN_STATUS_RUNNING' || !replied(rec)) ? 'running' : 'completed';
 }
 
 // ---------- history: one step → at most one row, by line (steps may be written out of order) ----------

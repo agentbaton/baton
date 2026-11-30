@@ -180,13 +180,13 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
       try { d.reader.update(); } catch { return; }
       const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
       const { id } = parse(file);
-      const rows = settle(id, await d.reader.rows(d.from, end));
+      const rows = settle(id, await d.reader.rows(d.from, end), end);
       d.from = Math.max(d.from, end);
       d.last = rows.findLast((row) => !row.uuid.includes('#'))?.uuid || d.last;
       const turn = conns.get(id)?.turn;
       for (const row of turn ? rows : []) {
         // The App's bubble of each prompt Baton sent is that prompt's row.
-        if (row.type === 'user' && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
+        if (row.type === 'user' && !row.uuid.includes('#') && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
         if (row.type === 'assistant') stopBlock(turn);
         // The App draws a live tool card from a stream block; the stored row then fills it in.
         for (const block of row.content.filter?.((b) => b.type === 'tool_use') || []) {
@@ -202,11 +202,12 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
   return d.busy;
 }
 
-// Rows as Baton knows them: a running turn's interrupted rows are dropped; a Baton cancel gets its row.
-function settle(id, rows) {
+// Rows as Baton knows them: a running turn's interrupted rows (after the last of `lines`) are dropped; a Baton cancel
+// gets its row.
+function settle(id, rows, lines = recOf(id)?.state.lines) {
   const rec = id && recOf(id);
-  const tail = rec && `${id}:L${rec.state.lines - 1}#cut`;
-  const live = rec && (conns.get(id)?.turn || agy.catalog.status(rec, holders()) === 'running');
+  const tail = `${id}:L${lines - 1}#cut`;
+  const live = conns.get(id)?.turn || (rec && agy.catalog.status(rec, holders()) === 'running');
   for (let i = rows.length - 1; i >= 0; i--) {
     if (live && rows[i].uuid.startsWith(tail)) rows.splice(i, 1);
     else if (cancels.get(rows[i].uuid)) {

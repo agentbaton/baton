@@ -293,9 +293,10 @@ Done:
 - Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
   its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`, now one snapshot
   per lock set); `agy acp` takes none. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
-  dir (IDLE, then `''`), so a holder also runs while its transcript's last step is not a reply without tool calls,
-  if written in the last 10 min (a held conversation whose turn stored no reply stays running that long). The row has
-  no waiting state: needs_input only from Baton's own open requests.
+  dir (IDLE with the same `last_modified_time`, then `''`), while a turn's own end writes IDLE with a new time: a row
+  the watcher saw RUNNING that only such a rewrite changed still runs for a holder until its turn ends or its last step
+  is a reply; a real IDLE is final (a row first seen as `''`, e.g. after a Bridge restart, is Done). The row has no
+  waiting state: needs_input only from Baton's own open requests.
 - Interaction: one `agy acp` per Baton turn, `session/resume` (no replay) or `session/new` (CLI dir), then
   `session/prompt` (attached images as ACP image blocks); a send during the turn is another `session/prompt`: agy
   answers the earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last
