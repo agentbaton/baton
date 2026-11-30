@@ -1,0 +1,26 @@
+name: Duo size
+on:
+  push:
+    branches: ['debug/duo-size']
+permissions: { contents: read }
+jobs:
+  size:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: main-26.6, ref: main, runner: macos-26, xcode: '26.6' }
+          - { name: pr-27.1, ref: duo-combined-size, runner: xcode-27, xcode: '27.1' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '${{ matrix.ref }}', path: src }
+      - uses: actions/checkout@v5
+        with: { path: lab }
+      - uses: actions/setup-node@v5
+        with: { node-version: '24' }
+      - run: cd src && ../lab/debug-lab/size.sh "$RUNNER_TEMP/out" ${{ matrix.xcode }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: 'size-${{ matrix.name }}', path: '${{ runner.temp }}/out' }
