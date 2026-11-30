@@ -944,8 +944,47 @@ static void baton_install_skeleton_overlay(void) {
     baton_attach_skeleton_overlay(kw);
 }
 
+// LAB PROBE (debug branch only): every window's geometry + reserved regions, and the page's layout hints.
+static void baton_probe(void) {
+    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
+        if (![sc isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *ws = (UIWindowScene *)sc;
+        for (UIWindow *w in ws.windows) {
+            UIView *v = w.rootViewController.view ?: w;
+            NSMutableString *r = [NSMutableString string];
+            if (@available(iOS 27.1, *)) {
+                NSArray *kinds = @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind];
+                for (NSUInteger ki = 0; ki < kinds.count; ki++)
+                    for (UIViewReservedRegion *g in [v reservedRegionsOfKind:kinds[ki] options:UIViewReservedRegionQueryOptionsIncludeInactive])
+                        [r appendFormat:@"%@ %@ m=%@ a=%d; ", ki ? @"div" : @"occ", NSStringFromCGRect(g.frame), NSStringFromUIEdgeInsets(g.margins), g.isActive];
+                [r appendFormat:@"vbar=%ld", (long)w.traitCollection.verticalBarEdge];
+            }
+            WKWebView *wv = baton_find_webview_in_view(v);
+            NSString *line = [NSString stringWithFormat:@"BATONPROBE cls=%@ root=%@ lvl=%.0f hidden=%d key=%d win=%@ safe=%@ addl=%@ wvsafe=%@ orient=%ld size=%ld/%ld %@",
+                NSStringFromClass([w class]), NSStringFromClass([w.rootViewController class]), w.windowLevel, w.hidden, w.isKeyWindow,
+                NSStringFromCGRect(w.bounds), NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
+                wv ? NSStringFromUIEdgeInsets(wv.safeAreaInsets) : @"-", (long)ws.effectiveGeometry.interfaceOrientation,
+                (long)w.traitCollection.horizontalSizeClass, (long)w.traitCollection.verticalSizeClass, r];
+            if (!wv) { NSLog(@"%@", line); continue; }
+            [wv evaluateJavaScript:@"(function(){var d=document.documentElement,s=getComputedStyle(d);function g(n){return s.getPropertyValue(n).trim()||'-'}"
+                 "return 'page '+innerWidth+'x'+innerHeight+' vbar='+(d.getAttribute('data-vbar')||'-')+' fold='+(d.getAttribute('data-fold')||'-')+"
+                 "' vbarTop='+g('--vbar-top')+' foldxywh='+['x','y','w','h'].map(function(k){return g('--fold-'+k)}).join(',')+"
+                 "' sat/sab/sal/sar='+['--sat','--sab','--sal','--sar'].map(g).join(',')+' hash='+location.hash.slice(0,40)+"
+                 "' panel='+(document.body&&document.body.dataset.sidePanel||'-')})()"
+                completionHandler:^(id res, NSError *err) { NSLog(@"%@ %@", line, res ?: @"page ?"); }];
+        }
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
+}
+
 int main(int argc, char * argv[]) {
 	[WKWebView class]; // force-load WebKit framework
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
+		[NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+			NSLog(@"BATONPROBE-EV deviceOrientation=%ld", (long)UIDevice.currentDevice.orientation); }];
+	});
 	baton_install_window_skeleton_swizzle();
 	baton_install_scan_close_swizzle();
 	dispatch_async(dispatch_get_main_queue(), ^{ baton_install_skeleton_overlay(); });

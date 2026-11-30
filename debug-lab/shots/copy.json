@@ -1,0 +1,144 @@
+{
+ "scenes": [
+  {
+   "id": "home",
+   "shot": "home"
+  },
+  {
+   "id": "approve",
+   "shot": "approve"
+  },
+  {
+   "id": "notify",
+   "shot": "home"
+  },
+  {
+   "id": "live",
+   "shot": "live"
+  },
+  {
+   "id": "agents",
+   "shot": "home"
+  },
+  {
+   "id": "terminal",
+   "shot": "terminal"
+  },
+  {
+   "id": "git",
+   "shot": "git"
+  },
+  {
+   "id": "files",
+   "shot": "files"
+  }
+ ],
+ "en": {
+  "home": {
+   "title": "Your agents,<br><em>in your pocket</em>",
+   "sub": "Every computer, every session, one list"
+  },
+  "approve": {
+   "title": "Approve from<br><em>anywhere</em>",
+   "sub": "Say yes to a command without walking back to your desk"
+  },
+  "notify": {
+   "title": "Know the moment<br><em>it needs you</em>",
+   "sub": "Alerts when a run finishes or waits for input"
+  },
+  "live": {
+   "title": "Watch it work,<br><em>live</em>",
+   "sub": "Every reply, diff and test run as it happens"
+  },
+  "agents": {
+   "title": "Works with the agents<br><em>you already use</em>",
+   "sub": "Finds the sessions on your computer. Nothing to change."
+  },
+  "terminal": {
+   "title": "Your terminal,<br><em>on your phone</em>",
+   "sub": "Real shells on your computer, synced to every device"
+  },
+  "git": {
+   "title": "Review, commit<br><em>and push</em>",
+   "sub": "Changes and the full commit graph"
+  },
+  "files": {
+   "title": "Preview<br><em>anything</em>",
+   "sub": "Markdown, diagrams, PDF, Office and video"
+  },
+  "notifications": [
+   {
+    "project": "storefront",
+    "session": "Fix the flaky checkout test",
+    "time": "now",
+    "body": "✅ Done · The test passed 20 runs in a row."
+   },
+   {
+    "project": "pipeline",
+    "session": "Add retries to the S3 uploader",
+    "time": "2m ago",
+    "body": "🟡 Needs input · Which bucket should failed files go to?"
+   },
+   {
+    "project": "mobile",
+    "session": "Upgrade to React Native 0.80",
+    "time": "9m ago",
+    "body": "✅ Done · The iOS and Android builds pass."
+   }
+  ]
+ },
+ "zh": {
+  "home": {
+   "title": "你的 Agent，<br><em>随身带着</em>",
+   "sub": "所有电脑、所有 Session，一个列表看全"
+  },
+  "approve": {
+   "title": "随时随地<br><em>审批</em>",
+   "sub": "不用走回电脑前，手机上点一下就行"
+  },
+  "notify": {
+   "title": "需要你时，<br><em>立刻知道</em>",
+   "sub": "任务完成或等待输入时及时提醒"
+  },
+  "live": {
+   "title": "实时看它<br><em>干活</em>",
+   "sub": "每一条回复、改动和测试结果都实时同步"
+  },
+  "agents": {
+   "title": "支持你正在用的<br><em>各种 Agent</em>",
+   "sub": "自动发现电脑上已有的 Session，什么都不用改"
+  },
+  "terminal": {
+   "title": "电脑上的终端，<br><em>手机上直接用</em>",
+   "sub": "真实的终端，在每台设备上实时同步"
+  },
+  "git": {
+   "title": "查看改动、<br><em>提交和推送</em>",
+   "sub": "改动列表和完整的提交图"
+  },
+  "files": {
+   "title": "什么文件<br><em>都能预览</em>",
+   "sub": "Markdown、图表、PDF、Office 和视频"
+  },
+  "notifications": [
+   {
+    "project": "storefront",
+    "session": "修复不稳定的结账测试",
+    "time": "现在",
+    "body": "✅ Done · 测试连续 20 次通过。"
+   },
+   {
+    "project": "pipeline",
+    "session": "给 S3 上传加上重试",
+    "time": "2 分钟前",
+    "body": "🟡 Needs input · 失败的文件放到哪个 bucket？"
+   },
+   {
+    "project": "mobile",
+    "session": "升级到 React Native 0.80",
+    "time": "9 分钟前",
+    "body": "✅ Done · iOS 和 Android 构建都通过了。"
+   }
+  ]
+ }
+}

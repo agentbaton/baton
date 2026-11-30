@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="22505" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="Y6W-OH-hqX">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22504"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="s0d-6b-0kx">
+            <objects>
+                <viewController id="Y6W-OH-hqX" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="5EZ-qb-Rvc">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="topbar">
+                                <rect key="frame" x="0.0" y="0.0" width="393" height="103"/>
+                                <subviews>
+                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="BatonLogo" translatesAutoresizingMaskIntoConstraints="NO" id="tbemoji">
+                                        <rect key="frame" x="12" y="72" width="20" height="20"/>
+                                    </imageView>
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Baton" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="tbtitle">
+                                        <rect key="frame" x="38" y="71" width="86" height="21"/>
+                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="17"/>
+                                        <color key="textColor" name="Launch1"/>
+                                        <nil key="highlightedColor"/>
+                                    </label>
+                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="tbgear">
+                                        <rect key="frame" x="352" y="70" width="22" height="22"/><color key="backgroundColor" name="Launch2"/>
+                                        <constraints><constraint firstAttribute="width" constant="22" id="tbg-w"/><constraint firstAttribute="height" constant="22" id="tbg-h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="11"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes>
+                                    </view>
+                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="tbborder">
+                                        <rect key="frame" x="0.0" y="102" width="393" height="1"/><color key="backgroundColor" name="Launch3"/>
+                                        <constraints><constraint firstAttribute="height" constant="1" id="tbb-h"/></constraints>
+                                    </view>
+                                </subviews>
+                                <color key="backgroundColor" name="Launch4"/>
+                                <constraints>
+                                    <constraint firstItem="tbemoji" firstAttribute="leading" secondItem="topbar" secondAttribute="leading" constant="12" id="tbe-l"/>
+                                    <constraint firstItem="tbemoji" firstAttribute="centerY" secondItem="topbar" secondAttribute="bottom" constant="-21.6666666667" id="tbe-cy"/>
+                                    <constraint firstItem="tbtitle" firstAttribute="leading" secondItem="topbar" secondAttribute="leading" constant="38" id="tbt-l"/>
+                                    <constraint firstItem="tbtitle" firstAttribute="centerY" secondItem="topbar" secondAttribute="bottom" constant="-22.6666666667" id="tbt-cy"/>
+                                    <constraint firstAttribute="trailing" secondItem="tbgear" secondAttribute="trailing" constant="19" id="tbg-tr"/>
+                                    <constraint firstItem="tbgear" firstAttribute="centerY" secondItem="topbar" secondAttribute="bottom" constant="-22" id="tbg-cy"/>
+                                    <constraint firstItem="tbborder" firstAttribute="leading" secondItem="topbar" secondAttribute="leading" id="tbb-l"/>
+                                    <constraint firstAttribute="trailing" secondItem="tbborder" secondAttribute="trailing" id="tbb-tr"/>
+                                    <constraint firstItem="tbborder" firstAttribute="bottom" secondItem="topbar" secondAttribute="bottom" id="tbb-b"/>
+                                </constraints>
+                            </view>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="ACTIVE SESSIONS" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="titleActive"><rect key="frame" x="12" y="119" width="130" height="17"/><fontDescription key="fontDescription" type="system" weight="semibold" pointSize="14"/><color key="textColor" name="Launch5"/><nil key="highlightedColor"/></label>
+                            <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="8" translatesAutoresizingMaskIntoConstraints="NO" id="cardsStack">
+                                <rect key="frame" x="8" y="148" width="386" height="206"/>
+                                <subviews><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1"><rect key="frame" x="0" y="0" width="386" height="99"/><subviews><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1i"><rect key="frame" x="1" y="1" width="384" height="97"/><subviews><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1ib1"><rect key="frame" x="0" y="0" width="145" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c1ib1h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1ib2"><rect key="frame" x="0" y="0" width="58" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c1ib2h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1ib3"><rect key="frame" x="0" y="0" width="288" height="14"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="14" id="c1ib3h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1ib4"><rect key="frame" x="0" y="0" width="86" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c1ib4h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c1ib5"><rect key="frame" x="0" y="0" width="58" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c1ib5h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view></subviews><color key="backgroundColor" name="Launch4"/><constraints><constraint firstItem="c1ib1" firstAttribute="width" secondItem="c1i" secondAttribute="width" multiplier="0.4" constant="-9.6" id="c1ib1w"/><constraint firstItem="c1ib2" firstAttribute="width" secondItem="c1i" secondAttribute="width" multiplier="0.16" constant="-3.84" id="c1ib2w"/><constraint firstItem="c1ib3" firstAttribute="width" secondItem="c1i" secondAttribute="width" multiplier="0.8" constant="-19.2" id="c1ib3w"/><constraint firstItem="c1ib4" firstAttribute="width" secondItem="c1i" secondAttribute="width" multiplier="0.24" constant="-5.76" id="c1ib4w"/><constraint firstItem="c1ib5" firstAttribute="width" secondItem="c1i" secondAttribute="width" multiplier="0.16" constant="-3.84" id="c1ib5w"/><constraint firstItem="c1ib1" firstAttribute="leading" secondItem="c1i" secondAttribute="leading" constant="12" id="c1ib1l"/>
+        <constraint firstItem="c1ib1" firstAttribute="top" secondItem="c1i" secondAttribute="top" constant="16.5" id="c1ib1t"/>
+        <constraint firstAttribute="trailing" secondItem="c1ib2" secondAttribute="trailing" constant="12" id="c1ib2r"/>
+        <constraint firstItem="c1ib2" firstAttribute="centerY" secondItem="c1ib1" secondAttribute="centerY" id="c1ib2cy"/>
+        <constraint firstItem="c1ib3" firstAttribute="leading" secondItem="c1i" secondAttribute="leading" constant="12" id="c1ib3l"/>
+        <constraint firstItem="c1ib3" firstAttribute="top" secondItem="c1ib1" secondAttribute="bottom" constant="14.5" id="c1ib3t"/>
+        <constraint firstItem="c1ib4" firstAttribute="leading" secondItem="c1i" secondAttribute="leading" constant="12" id="c1ib4l"/>
+        <constraint firstItem="c1ib4" firstAttribute="top" secondItem="c1ib3" secondAttribute="bottom" constant="13" id="c1ib4t"/>
+        <constraint firstAttribute="trailing" secondItem="c1ib5" secondAttribute="trailing" constant="12" id="c1ib5r"/>
+        <constraint firstItem="c1ib5" firstAttribute="centerY" secondItem="c1ib4" secondAttribute="centerY" id="c1ib5cy"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="7"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view></subviews><color key="backgroundColor" name="Launch3"/><constraints><constraint firstAttribute="height" constant="99" id="c1h"/>
+        <constraint firstItem="c1i" firstAttribute="leading" secondItem="c1" secondAttribute="leading" constant="1" id="c1il"/>
+        <constraint firstItem="c1i" firstAttribute="top" secondItem="c1" secondAttribute="top" constant="1" id="c1it"/>
+        <constraint firstAttribute="trailing" secondItem="c1i" secondAttribute="trailing" constant="1" id="c1ir"/>
+        <constraint firstAttribute="bottom" secondItem="c1i" secondAttribute="bottom" constant="1" id="c1ib"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="8"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2"><rect key="frame" x="0" y="0" width="386" height="99"/><subviews><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2i"><rect key="frame" x="1" y="1" width="384" height="97"/><subviews><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2ib1"><rect key="frame" x="0" y="0" width="145" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c2ib1h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2ib2"><rect key="frame" x="0" y="0" width="58" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c2ib2h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2ib3"><rect key="frame" x="0" y="0" width="288" height="14"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="14" id="c2ib3h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2ib4"><rect key="frame" x="0" y="0" width="86" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c2ib4h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view><view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="c2ib5"><rect key="frame" x="0" y="0" width="58" height="12"/><color key="backgroundColor" name="Launch2"/><constraints><constraint firstAttribute="height" constant="12" id="c2ib5h"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="4"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view></subviews><color key="backgroundColor" name="Launch4"/><constraints><constraint firstItem="c2ib1" firstAttribute="width" secondItem="c2i" secondAttribute="width" multiplier="0.4" constant="-9.6" id="c2ib1w"/><constraint firstItem="c2ib2" firstAttribute="width" secondItem="c2i" secondAttribute="width" multiplier="0.16" constant="-3.84" id="c2ib2w"/><constraint firstItem="c2ib3" firstAttribute="width" secondItem="c2i" secondAttribute="width" multiplier="0.8" constant="-19.2" id="c2ib3w"/><constraint firstItem="c2ib4" firstAttribute="width" secondItem="c2i" secondAttribute="width" multiplier="0.24" constant="-5.76" id="c2ib4w"/><constraint firstItem="c2ib5" firstAttribute="width" secondItem="c2i" secondAttribute="width" multiplier="0.16" constant="-3.84" id="c2ib5w"/><constraint firstItem="c2ib1" firstAttribute="leading" secondItem="c2i" secondAttribute="leading" constant="12" id="c2ib1l"/>
+        <constraint firstItem="c2ib1" firstAttribute="top" secondItem="c2i" secondAttribute="top" constant="16.5" id="c2ib1t"/>
+        <constraint firstAttribute="trailing" secondItem="c2ib2" secondAttribute="trailing" constant="12" id="c2ib2r"/>
+        <constraint firstItem="c2ib2" firstAttribute="centerY" secondItem="c2ib1" secondAttribute="centerY" id="c2ib2cy"/>
+        <constraint firstItem="c2ib3" firstAttribute="leading" secondItem="c2i" secondAttribute="leading" constant="12" id="c2ib3l"/>
+        <constraint firstItem="c2ib3" firstAttribute="top" secondItem="c2ib1" secondAttribute="bottom" constant="14.5" id="c2ib3t"/>
+        <constraint firstItem="c2ib4" firstAttribute="leading" secondItem="c2i" secondAttribute="leading" constant="12" id="c2ib4l"/>
+        <constraint firstItem="c2ib4" firstAttribute="top" secondItem="c2ib3" secondAttribute="bottom" constant="13" id="c2ib4t"/>
+        <constraint firstAttribute="trailing" secondItem="c2ib5" secondAttribute="trailing" constant="12" id="c2ib5r"/>
+        <constraint firstItem="c2ib5" firstAttribute="centerY" secondItem="c2ib4" secondAttribute="centerY" id="c2ib5cy"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="7"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view></subviews><color key="backgroundColor" name="Launch3"/><constraints><constraint firstAttribute="height" constant="99" id="c2h"/>
+        <constraint firstItem="c2i" firstAttribute="leading" secondItem="c2" secondAttribute="leading" constant="1" id="c2il"/>
+        <constraint firstItem="c2i" firstAttribute="top" secondItem="c2" secondAttribute="top" constant="1" id="c2it"/>
+        <constraint firstAttribute="trailing" secondItem="c2i" secondAttribute="trailing" constant="1" id="c2ir"/>
+        <constraint firstAttribute="bottom" secondItem="c2i" secondAttribute="bottom" constant="1" id="c2ib"/></constraints><userDefinedRuntimeAttributes><userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius"><real key="value" value="8"/></userDefinedRuntimeAttribute></userDefinedRuntimeAttributes></view></subviews>
+                            </stackView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="RECENT PROJECTS" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="titleRecent">
+                                <rect key="frame" x="12" y="367" width="150" height="17" />
+                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="14" />
+                                <color key="textColor" name="Launch5"/>
+                                <nil key="highlightedColor" />
+                            </label>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentProject" clipsSubviews="YES">
+                                <rect key="frame" x="8" y="393.5" width="377" height="266" />
+                                <subviews>
+                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentProjectContent" clipsSubviews="YES">
+                                        <rect key="frame" x="0" y="0" width="375" height="264" />
+                                        <subviews>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentProjectHeader">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentProjectHeaderBar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="140.4" height="12" />
+                                                        <color key="backgroundColor" name="Launch3"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentProjectHeaderBar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch6"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentProjectHeader-height" />
+                                                    <constraint firstItem="recentProjectHeaderBar" firstAttribute="leading" secondItem="recentProjectHeader" secondAttribute="leading" constant="12" id="recentProjectHeaderBar-leading" />
+                                                    <constraint firstItem="recentProjectHeaderBar" firstAttribute="centerY" secondItem="recentProjectHeader" secondAttribute="centerY" constant="0" id="recentProjectHeaderBar-center" />
+                                                    <constraint firstItem="recentProjectHeaderBar" firstAttribute="width" secondItem="recentProjectHeader" secondAttribute="width" multiplier="0.4" constant="-9.6" id="recentProjectHeaderBar-width" />
+                                                </constraints>
+                                            </view>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession1">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession1Divider">
+                                                        <rect key="frame" x="0" y="0" width="375" height="1" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="recentSession1-divider-height" />
+                                                        </constraints>
+                                                    </view>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession1Bar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="184.2" height="12" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentSession1Bar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch7"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentSession1-height" />
+                                                    <constraint firstItem="recentSession1Divider" firstAttribute="leading" secondItem="recentSession1" secondAttribute="leading" id="recentSession1-divider-leading" />
+                                                    <constraint firstItem="recentSession1Divider" firstAttribute="top" secondItem="recentSession1" secondAttribute="top" id="recentSession1-divider-top" />
+                                                    <constraint firstAttribute="trailing" secondItem="recentSession1Divider" secondAttribute="trailing" id="recentSession1-divider-trailing" />
+                                                    <constraint firstItem="recentSession1Bar" firstAttribute="leading" secondItem="recentSession1" secondAttribute="leading" constant="12" id="recentSession1Bar-leading" />
+                                                    <constraint firstItem="recentSession1Bar" firstAttribute="centerY" secondItem="recentSession1" secondAttribute="centerY" constant="0.5" id="recentSession1Bar-center" />
+                                                    <constraint firstItem="recentSession1Bar" firstAttribute="width" secondItem="recentSession1" secondAttribute="width" multiplier="0.6" constant="-40.8" id="recentSession1Bar-width" />
+                                                </constraints>
+                                            </view>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession2">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession2Divider">
+                                                        <rect key="frame" x="0" y="0" width="375" height="1" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="recentSession2-divider-height" />
+                                                        </constraints>
+                                                    </view>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession2Bar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="122.80000000000001" height="12" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentSession2Bar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch7"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentSession2-height" />
+                                                    <constraint firstItem="recentSession2Divider" firstAttribute="leading" secondItem="recentSession2" secondAttribute="leading" id="recentSession2-divider-leading" />
+                                                    <constraint firstItem="recentSession2Divider" firstAttribute="top" secondItem="recentSession2" secondAttribute="top" id="recentSession2-divider-top" />
+                                                    <constraint firstAttribute="trailing" secondItem="recentSession2Divider" secondAttribute="trailing" id="recentSession2-divider-trailing" />
+                                                    <constraint firstItem="recentSession2Bar" firstAttribute="leading" secondItem="recentSession2" secondAttribute="leading" constant="12" id="recentSession2Bar-leading" />
+                                                    <constraint firstItem="recentSession2Bar" firstAttribute="centerY" secondItem="recentSession2" secondAttribute="centerY" constant="0.5" id="recentSession2Bar-center" />
+                                                    <constraint firstItem="recentSession2Bar" firstAttribute="width" secondItem="recentSession2" secondAttribute="width" multiplier="0.4" constant="-27.2" id="recentSession2Bar-width" />
+                                                </constraints>
+                                            </view>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession3">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession3Divider">
+                                                        <rect key="frame" x="0" y="0" width="375" height="1" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="recentSession3-divider-height" />
+                                                        </constraints>
+                                                    </view>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession3Bar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="245.60000000000002" height="12" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentSession3Bar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch7"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentSession3-height" />
+                                                    <constraint firstItem="recentSession3Divider" firstAttribute="leading" secondItem="recentSession3" secondAttribute="leading" id="recentSession3-divider-leading" />
+                                                    <constraint firstItem="recentSession3Divider" firstAttribute="top" secondItem="recentSession3" secondAttribute="top" id="recentSession3-divider-top" />
+                                                    <constraint firstAttribute="trailing" secondItem="recentSession3Divider" secondAttribute="trailing" id="recentSession3-divider-trailing" />
+                                                    <constraint firstItem="recentSession3Bar" firstAttribute="leading" secondItem="recentSession3" secondAttribute="leading" constant="12" id="recentSession3Bar-leading" />
+                                                    <constraint firstItem="recentSession3Bar" firstAttribute="centerY" secondItem="recentSession3" secondAttribute="centerY" constant="0.5" id="recentSession3Bar-center" />
+                                                    <constraint firstItem="recentSession3Bar" firstAttribute="width" secondItem="recentSession3" secondAttribute="width" multiplier="0.8" constant="-54.4" id="recentSession3Bar-width" />
+                                                </constraints>
+                                            </view>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession4">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession4Divider">
+                                                        <rect key="frame" x="0" y="0" width="375" height="1" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="recentSession4-divider-height" />
+                                                        </constraints>
+                                                    </view>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession4Bar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="184.2" height="12" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentSession4Bar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch7"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentSession4-height" />
+                                                    <constraint firstItem="recentSession4Divider" firstAttribute="leading" secondItem="recentSession4" secondAttribute="leading" id="recentSession4-divider-leading" />
+                                                    <constraint firstItem="recentSession4Divider" firstAttribute="top" secondItem="recentSession4" secondAttribute="top" id="recentSession4-divider-top" />
+                                                    <constraint firstAttribute="trailing" secondItem="recentSession4Divider" secondAttribute="trailing" id="recentSession4-divider-trailing" />
+                                                    <constraint firstItem="recentSession4Bar" firstAttribute="leading" secondItem="recentSession4" secondAttribute="leading" constant="12" id="recentSession4Bar-leading" />
+                                                    <constraint firstItem="recentSession4Bar" firstAttribute="centerY" secondItem="recentSession4" secondAttribute="centerY" constant="0.5" id="recentSession4Bar-center" />
+                                                    <constraint firstItem="recentSession4Bar" firstAttribute="width" secondItem="recentSession4" secondAttribute="width" multiplier="0.6" constant="-40.8" id="recentSession4Bar-width" />
+                                                </constraints>
+                                            </view>
+                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession5">
+                                                <rect key="frame" x="0" y="0" width="375" height="44" />
+                                                <subviews>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession5Divider">
+                                                        <rect key="frame" x="0" y="0" width="375" height="1" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="recentSession5-divider-height" />
+                                                        </constraints>
+                                                    </view>
+                                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="recentSession5Bar" clipsSubviews="YES">
+                                                        <rect key="frame" x="0" y="0" width="122.80000000000001" height="12" />
+                                                        <color key="backgroundColor" name="Launch6"/>
+                                                        <userDefinedRuntimeAttributes>
+                                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                                <real key="value" value="4" />
+                                                            </userDefinedRuntimeAttribute>
+                                                        </userDefinedRuntimeAttributes>
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="12" id="recentSession5Bar-height" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="Launch7"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="recentSession5-height" />
+                                                    <constraint firstItem="recentSession5Divider" firstAttribute="leading" secondItem="recentSession5" secondAttribute="leading" id="recentSession5-divider-leading" />
+                                                    <constraint firstItem="recentSession5Divider" firstAttribute="top" secondItem="recentSession5" secondAttribute="top" id="recentSession5-divider-top" />
+                                                    <constraint firstAttribute="trailing" secondItem="recentSession5Divider" secondAttribute="trailing" id="recentSession5-divider-trailing" />
+                                                    <constraint firstItem="recentSession5Bar" firstAttribute="leading" secondItem="recentSession5" secondAttribute="leading" constant="12" id="recentSession5Bar-leading" />
+                                                    <constraint firstItem="recentSession5Bar" firstAttribute="centerY" secondItem="recentSession5" secondAttribute="centerY" constant="0.5" id="recentSession5Bar-center" />
+                                                    <constraint firstItem="recentSession5Bar" firstAttribute="width" secondItem="recentSession5" secondAttribute="width" multiplier="0.4" constant="-27.2" id="recentSession5Bar-width" />
+                                                </constraints>
+                                            </view>
+                                        </subviews>
+                                        <color key="backgroundColor" name="Launch7"/>
+                                        <userDefinedRuntimeAttributes>
+                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                <real key="value" value="7" />
+                                            </userDefinedRuntimeAttribute>
+                                        </userDefinedRuntimeAttributes>
+                                        <constraints>
+                                            <constraint firstItem="recentProjectHeader" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentProjectHeader-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentProjectHeader" secondAttribute="trailing" id="recentProjectHeader-trailing" />
+                                            <constraint firstItem="recentProjectHeader" firstAttribute="top" secondItem="recentProjectContent" secondAttribute="top" id="recentProjectHeader-top" />
+                                            <constraint firstItem="recentSession1" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentSession1-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentSession1" secondAttribute="trailing" id="recentSession1-trailing" />
+                                            <constraint firstItem="recentSession1" firstAttribute="top" secondItem="recentProjectHeader" secondAttribute="bottom" id="recentSession1-top" />
+                                            <constraint firstItem="recentSession2" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentSession2-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentSession2" secondAttribute="trailing" id="recentSession2-trailing" />
+                                            <constraint firstItem="recentSession2" firstAttribute="top" secondItem="recentSession1" secondAttribute="bottom" id="recentSession2-top" />
+                                            <constraint firstItem="recentSession3" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentSession3-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentSession3" secondAttribute="trailing" id="recentSession3-trailing" />
+                                            <constraint firstItem="recentSession3" firstAttribute="top" secondItem="recentSession2" secondAttribute="bottom" id="recentSession3-top" />
+                                            <constraint firstItem="recentSession4" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentSession4-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentSession4" secondAttribute="trailing" id="recentSession4-trailing" />
+                                            <constraint firstItem="recentSession4" firstAttribute="top" secondItem="recentSession3" secondAttribute="bottom" id="recentSession4-top" />
+                                            <constraint firstItem="recentSession5" firstAttribute="leading" secondItem="recentProjectContent" secondAttribute="leading" id="recentSession5-leading" />
+                                            <constraint firstAttribute="trailing" secondItem="recentSession5" secondAttribute="trailing" id="recentSession5-trailing" />
+                                            <constraint firstItem="recentSession5" firstAttribute="top" secondItem="recentSession4" secondAttribute="bottom" id="recentSession5-top" />
+                                        </constraints>
+                                    </view>
+                                </subviews>
+                                <color key="backgroundColor" name="Launch3"/>
+                                <userDefinedRuntimeAttributes>
+                                    <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                        <real key="value" value="8" />
+                                    </userDefinedRuntimeAttribute>
+                                </userDefinedRuntimeAttributes>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="266" id="rp-height" />
+                                    <constraint firstItem="recentProjectContent" firstAttribute="leading" secondItem="recentProject" secondAttribute="leading" constant="1" id="recentProjectContent-leading" />
+                                    <constraint firstItem="recentProjectContent" firstAttribute="top" secondItem="recentProject" secondAttribute="top" constant="1" id="recentProjectContent-top" />
+                                    <constraint firstAttribute="trailing" secondItem="recentProjectContent" secondAttribute="trailing" constant="1" id="recentProjectContent-trailing" />
+                                    <constraint firstAttribute="bottom" secondItem="recentProjectContent" secondAttribute="bottom" constant="1" id="recentProjectContent-bottom" />
+                                </constraints>
+                            </view>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="vDu-zF-Fre"/>
+                        <color key="backgroundColor" name="Launch8"/>
+                        <constraints>
+                            <constraint firstItem="topbar" firstAttribute="leading" secondItem="5EZ-qb-Rvc" secondAttribute="leading" id="tb-l"/>
+                            <constraint firstAttribute="trailing" secondItem="topbar" secondAttribute="trailing" id="tb-tr"/>
+                            <constraint firstItem="topbar" firstAttribute="top" secondItem="5EZ-qb-Rvc" secondAttribute="top" id="tb-top"/>
+                            <constraint firstItem="topbar" firstAttribute="bottom" secondItem="vDu-zF-Fre" secondAttribute="top" constant="44" id="tb-b"/>
+                            <constraint firstItem="titleActive" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="12" id="ta-l"/>
+                            <constraint firstItem="titleActive" firstAttribute="top" secondItem="topbar" secondAttribute="bottom" constant="17" id="ta-t"/>
+                            <constraint firstItem="cardsStack" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="8" id="cs-l"/>
+                            <constraint firstAttribute="trailing" secondItem="cardsStack" secondAttribute="trailing" constant="8" id="cs-tr"/>
+                            <constraint firstItem="cardsStack" firstAttribute="top" secondItem="titleActive" secondAttribute="bottom" constant="12" id="cs-t"/>
+                            <constraint firstItem="titleRecent" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="12" id="tr-leading"/>
+                            <constraint firstItem="titleRecent" firstAttribute="top" secondItem="cardsStack" secondAttribute="bottom" constant="17" id="tr-top"/>
+                            <constraint firstItem="recentProject" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="8" id="rp-leading"/>
+                            <constraint firstAttribute="trailing" secondItem="recentProject" secondAttribute="trailing" constant="8" id="rp-trailing"/>
+                            <constraint firstItem="recentProject" firstAttribute="top" secondItem="cardsStack" secondAttribute="bottom" constant="46" id="rp-top"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="Ief-a0-LHa" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="BatonLogo" width="20" height="20"/>
+        <namedColor name="Launch1">
+            <color red="0.121568627" green="0.137254902" blue="0.156862745" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch2">
+            <color red="0.917647059" green="0.933333333" blue="0.949019608" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch3">
+            <color red="0.815686275" green="0.843137255" blue="0.870588235" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch4">
+            <color red="0.964705882" green="0.972549020" blue="0.980392157" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch5">
+            <color red="0.035294118" green="0.411764706" blue="0.854901961" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch6">
+            <color red="0.901960784" green="0.917647059" blue="0.937254902" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch7">
+            <color red="1.000000000" green="1.000000000" blue="1.000000000" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="Launch8">
+            <color red="1.000000000" green="1.000000000" blue="1.000000000" alpha="1.000" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>

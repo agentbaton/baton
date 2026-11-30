@@ -1,0 +1,97 @@
+name: iPhone Duo lab
+on:
+  push:
+    branches: ['debug/iphone-duo', 'debug/duo-geometry', 'debug/duo-combined']
+permissions: { contents: read, actions: read }
+jobs:
+  headers:
+    if: ${{ contains(github.event.head_commit.message, '[headers]') }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: debug-lab/duo/headers.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: headers, path: '${{ runner.temp }}/out' }
+  sym:
+    if: ${{ contains(github.event.head_commit.message, '[sym]') }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: debug-lab/duo/sym.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: sym, path: '${{ runner.temp }}/out' }
+  build26:
+    if: ${{ !contains(github.event.head_commit.message, '[headers]') && !contains(github.event.head_commit.message, '[reuse:') && !contains(github.event.head_commit.message, '[only27:') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: debug-lab/duo/build.sh "$RUNNER_TEMP/out" 26.6
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: app26, path: '${{ runner.temp }}/out' }
+  build27:
+    if: ${{ !contains(github.event.head_commit.message, '[headers]') && !contains(github.event.head_commit.message, '[reuse:') }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: debug-lab/duo/build.sh "$RUNNER_TEMP/out" 27.1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: app27, path: '${{ runner.temp }}/out' }
+  shoot:
+    needs: [build26, build27]
+    if: ${{ always() && !contains(github.event.head_commit.message, '[headers]') }}
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: fetch apps
+        env: { MSG: '${{ github.event.head_commit.message }}' }
+        run: |
+          mkdir -p "$RUNNER_TEMP/apps"
+          R=$(echo "$MSG" | sed -n 's/.*\[reuse:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R" ] && R="${{ github.run_id }}"
+          R26=$(echo "$MSG" | sed -n 's/.*\[only27:\([0-9]*\)\].*/\1/p' | head -1); [ -z "$R26" ] && R26="$R"
+          for a in app26 app27; do RR=$R; [ $a = app26 ] && RR=$R26; gh run download "$RR" -R "$GITHUB_REPOSITORY" -n $a -D "$RUNNER_TEMP/apps/$a" && tar -xzf "$RUNNER_TEMP/apps/$a/app.tgz" -C "$RUNNER_TEMP/apps/$a" || echo "no $a"; done
+          ls -la "$RUNNER_TEMP/apps"/*
+      - if: ${{ contains(github.event.head_commit.message, '[disco]') }}
+        timeout-minutes: 12
+        run: debug-lab/duo/disco.sh "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[disco]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: disco, path: '${{ runner.temp }}/out/disco' }
+      - if: ${{ always() && contains(github.event.head_commit.message, '[rot]') }}
+        timeout-minutes: 25
+        run: debug-lab/duo/rot.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[rot]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: rot, path: '${{ runner.temp }}/out/rot' }
+      - if: ${{ always() && contains(github.event.head_commit.message, '[poses]') }}
+        timeout-minutes: 35
+        run: debug-lab/duo/poses.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[poses]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: poses, path: '${{ runner.temp }}/out/poses' }
+      - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
+        timeout-minutes: 35
+        run: debug-lab/duo/clips.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: clips, path: '${{ runner.temp }}/out/clips' }
+      - if: ${{ !contains(github.event.head_commit.message, '[disco]') && !contains(github.event.head_commit.message, '[rot]') && !contains(github.event.head_commit.message, '[poses]') && !contains(github.event.head_commit.message, '[clips]') }}
+        timeout-minutes: 22
+        env: { MSG: '${{ github.event.head_commit.message }}' }
+        run: if [[ "$MSG" == *"[geometry]"* ]]; then debug-lab/duo/geometry.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; else debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: duo-shots, path: '${{ runner.temp }}/out' }

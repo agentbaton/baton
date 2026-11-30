@@ -1,8 +1,9 @@
 import { state } from './state.js';
 import '../css/side-panel.css';
 
-// Wide pointer screens dock the full-screen tool pages to the right of a device's
-// pages instead of covering them. Narrow/touch layouts are unchanged.
+// Large windows dock the full-screen tool pages to the right of a device's pages
+// instead of covering them: wide pointer screens, and touch windows that are not
+// phone-sized (iPhone landscape and the Duo outer display stay full screen).
 const PANELS = {
   projectTerminalPage: () => window.closeProjectTerminal?.(),
   gitStatusPage: () => window.deactivateGitStatus?.(),
@@ -17,9 +18,13 @@ const ENTRY_PANELS = [
   ['.project-files-entry[aria-label="Home files"]', 'projectFilesPage'],
 ];
 const RATIO_KEY = 'baton-side-panel-ratio';
-const MIN_PANEL = 320;
-const MIN_CHAT = 380;
-const wide = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
+const LAST_TOOL_KEY = 'baton-side-panel-tool:';
+const OPENERS = { projectFilesPage: 'openProjectFiles', projectTerminalPage: 'openProjectTerminalPage', gitStatusPage: 'openGitStatusPage' };
+let auto = null;
+let autoHeld = false;
+const wide = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine), (pointer: coarse) and (min-width: 620px) and (min-height: 500px)');
+// Below 800px: smaller minimums and an even split (Duo inner portrait, small iPad windows).
+const limits = width => width < 800 ? { panel: 300, chat: 320 } : { panel: 320, chat: 380 };
 const MAX_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
 const RESTORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
 
@@ -40,11 +45,23 @@ function isVisible(el) {
   return el.id === 'fileOverlay' ? el.style.display === 'flex' : true;
 }
 
+// Book pose (vertical fold, from main.mm): [x, width] in CSS px.
+function foldX() {
+  const root = document.documentElement;
+  if (root.dataset.fold !== 'book') return null;
+  const style = getComputedStyle(root);
+  return [parseFloat(style.getPropertyValue('--fold-x')) || 0, parseFloat(style.getPropertyValue('--fold-w')) || 0];
+}
+
 function panelWidth() {
   const width = window.innerWidth;
+  const fold = foldX();
+  if (fold) return Math.round(width - fold[0] - fold[1]);
+  const { panel, chat } = limits(width);
   const ratio = Number(localStorage.getItem(RATIO_KEY));
-  const preferred = ratio > 0 && ratio < 1 ? ratio * width : Math.min(720, Math.max(400, width * 0.4));
-  return Math.round(Math.max(MIN_PANEL, Math.min(preferred, width - MIN_CHAT)));
+  const preferred = ratio > 0 && ratio < 1 ? ratio * width
+    : width < 800 ? width / 2 : Math.min(720, Math.max(400, width * 0.4));
+  return Math.round(Math.max(panel, Math.min(preferred, width - chat)));
 }
 
 function canDock() {
@@ -75,8 +92,31 @@ function ensureToggle(el) {
   }
 }
 
+// Book pose fills the half right of the fold with the device's last-used tool. `auto` is
+// a tool opened that way: it closes again if the window stops docking, unless used.
+function bookPose(now) {
+  const device = state.appState.device;
+  for (const el of now) {
+    if (OPENERS[el.id] && !visible.has(el) && el.id !== auto) localStorage.setItem(LAST_TOOL_KEY + device, el.id);
+  }
+  const autoEl = auto && document.getElementById(auto);
+  if (auto && !now.has(autoEl)) {
+    if (visible.has(autoEl) && state.appState.session) autoHeld = true;
+    auto = null;
+  }
+  if (!foldX()) {
+    autoHeld = false;
+    if (auto && !wide.matches) { now.delete(autoEl); PANELS[auto](autoEl); auto = null; }
+    return;
+  }
+  if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session) return;
+  auto = localStorage.getItem(LAST_TOOL_KEY + device) || 'projectFilesPage';
+  window[OPENERS[auto]]?.();
+}
+
 function sync() {
   const now = new Set(Object.keys(PANELS).map(id => document.getElementById(id)).filter(isVisible));
+  bookPose(now);
   const dock = canDock() && now.size > 0;
   if (dock) {
     const browser = document.getElementById('internalBrowserPage');
@@ -107,6 +147,7 @@ function sync() {
   }
   document.body.classList.toggle('side-dock', dock);
   document.body.classList.toggle('side-dock-max', dock && maximized);
+  document.body.classList.toggle('side-dock-fold', dock && !!foldX());
   if (dock) document.documentElement.style.setProperty('--side-w', panelWidth() + 'px');
   // CSS marks the matching header button; #top-right is re-rendered too often to hold a class.
   const tool = dock && [...now].find(el => el.id !== 'fileOverlay');
@@ -125,7 +166,8 @@ handle.addEventListener('pointerdown', event => {
   handle.setPointerCapture(event.pointerId);
   document.body.classList.add('side-dock-resizing');
   const move = e => {
-    const width = Math.max(MIN_PANEL, Math.min(window.innerWidth - e.clientX, window.innerWidth - MIN_CHAT));
+    const { panel, chat } = limits(window.innerWidth);
+    const width = Math.max(panel, Math.min(window.innerWidth - e.clientX, window.innerWidth - chat));
     document.documentElement.style.setProperty('--side-w', Math.round(width) + 'px');
   };
   const end = e => {
@@ -167,6 +209,7 @@ function watchPanels() {
   sync();
 }
 new MutationObserver(watchPanels).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
+new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
 wide.addEventListener('change', sync);
 window.addEventListener('resize', () => { if (active) sync(); });
 watchPanels();
@@ -176,6 +219,7 @@ watchPanels();
 // panel last clicked (not the element, which may have been replaced).
 document.addEventListener('pointerdown', event => {
   lastPanel = [...visible].find(el => el.contains(event.target)) || null;
+  if (lastPanel && lastPanel.id === auto) auto = null;
 }, true);
 function keyInPanel(event) {
   if (event.target === document.body) return visible.has(lastPanel);
