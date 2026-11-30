@@ -157,11 +157,19 @@ if (window.visualViewport && _isMobile) {
   window.__batonKeyboard = function (overlap, duration) {
     if (!_split) return;
     var bar = document.getElementById('input-bar');
-    if (bar) bar.classList.toggle('kb-up', overlap > 0);
-    document.body.style.transition = 'height ' + duration + 'ms ease-out';
+    // The composer's safe-area padding shrinks in the same animation, or it dips before rising.
+    var ease = duration + 'ms ease-out';
+    if (bar) {
+      bar.style.transition = 'padding-bottom ' + ease;
+      bar.classList.toggle('kb-up', overlap > 0);
+    }
+    document.body.style.transition = 'height ' + ease;
     document.body.style.top = '0px';
     document.body.style.height = layoutPixels(_vpBaseHeight - overlap) + 'px';
-    setTimeout(function () { document.body.style.transition = ''; }, duration + 50);
+    setTimeout(function () {
+      document.body.style.transition = '';
+      if (bar) bar.style.transition = '';
+    }, duration + 50);
   };
   var syncMobileViewport = function () {
     var vv = window.visualViewport;
