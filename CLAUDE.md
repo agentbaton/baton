@@ -777,8 +777,9 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
 - `frontendDist: "../web"` — directly serves static HTML/CSS/JS
 - `withGlobalTauri: true` — JS accesses native API via `window.__TAURI__`
 - iOS 27 SDK (iPhone Duo): one-scene life cycle — `UIApplicationSupportsMultipleScenes` false, so iPad and
-  Duo never offer a second window; `BatonSceneDelegate` (main.mm) adopts the window Tao creates before the
-  scene exists and forwards resign/foreground/background to Tao. A window-sized `BatonLayoutSentinel` and
+  Duo never offer a second window; `BatonSceneDelegate` (main.mm) runs Tao's deferred didFinishLaunching once
+  the scene connects (a window created before its scene never follows its rotation or size), hands the
+  launching notification tap to the push plugin and forwards resign/foreground/background to Tao. A window-sized `BatonLayoutSentinel` and
   every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` (edge where system bars go vertical,
   Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
   ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
