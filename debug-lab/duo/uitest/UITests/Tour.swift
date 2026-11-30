@@ -56,6 +56,12 @@ final class Tour: XCTestCase {
         let sample = { (what: String) in
             for i in 0..<12 { usleep(100_000); self.log("\(what) t+\(i * 100)ms kb=\(kb.exists ? kb.frame : .zero) el=\(el.exists ? el.frame : .zero)") }
         }
+        // The shell starts the screen recording once it sees "ready", then creates the GO file.
+        mark("ready")
+        if let go = env["GO"] {
+            for _ in 0..<200 where !FileManager.default.fileExists(atPath: go) { usleep(100_000) }
+        }
+        sleep(1)
         mark("tap")
         if el.exists && el.isHittable { el.tap() }
         else if let x = Double(env["TAPX"] ?? ""), let y = Double(env["TAPY"] ?? "") {

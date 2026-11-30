@@ -1,5 +1,6 @@
 #!/bin/bash
 # kb.sh <apps dir> <out> <ipad11|ipad13|duo|iphone>: keyboard open -> type -> close clips with docked tools.
+# The store-shots mock has no terminal backend ("Remote terminal timed out"), so terminal typing is not covered.
 # Apps: <apps>/appN (combined native + web PR build), <apps>/app26 (A). rotprobe.dylib logs keyboard notes + 10 Hz layout
 # traces; the XCUITest testType taps the target, types, closes and logs MARK epochs (clips are trimmed on Linux).
 set -uo pipefail
@@ -64,16 +65,21 @@ clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run t
   local name=$1 v=$2 target=$3; shift 3
   cmd "trace:45"
   local tap=""; [ "$target" = terminal ] && tap=$(term_center $v)
-  t 120 xcrun simctl io "$U" recordVideo --codec=h264 $DISP --force "$OUT/video/$name.mp4" 2> "$D/rec-$name.txt" &
-  REC=$!
-  for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$name.txt" && break; sleep 0.1; done
-  note "rec-start $name"
-  local envs=(TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$name" TEST_RUNNER_TARGET="$target")
+  local go="$W/go-$name"; rm -f "$go"
+  local envs=(TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$name" TEST_RUNNER_TARGET="$target" TEST_RUNNER_GO="$go")
   [ -n "$tap" ] && envs+=(TEST_RUNNER_TAPX="${tap% *}" TEST_RUNNER_TAPY="${tap#* }")
   for kv in "$@"; do envs+=("TEST_RUNNER_$kv"); done
   env "${envs[@]}" perl -e 'alarm shift; exec @ARGV' 240 xcodebuild test-without-building -xctestrun "$XCTR" -destination "id=$U" \
-    -only-testing:LabUITests/Tour/testType > "$D/xctest-$name.txt" 2>&1; note "clip $name rc=$? tap=[$tap]"
-  sleep 1; kill -INT $REC; wait $REC 2> /dev/null; note "rec-stop $name"
+    -only-testing:LabUITests/Tour/testType > "$D/xctest-$name.txt" 2>&1 &
+  local XP=$!
+  # Record only the interaction (the runner's own start-up is not in the clip); never kill the recorder by alarm.
+  for _ in $(seq 600); do grep -q "MARK ready" "$OUT/shots/$name-ui.txt" 2> /dev/null && break; kill -0 $XP 2> /dev/null || break; sleep 0.1; done
+  xcrun simctl io "$U" recordVideo --codec=h264 $DISP --force "$OUT/video/$name.mp4" 2> "$D/rec-$name.txt" &
+  REC=$!
+  for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$name.txt" && break; sleep 0.1; done
+  note "rec-start $name"; touch "$go"
+  wait $XP; note "clip $name rc=$? tap=[$tap]"
+  sleep 1; kill -INT $REC; for _ in $(seq 100); do kill -0 $REC 2> /dev/null || break; sleep 0.2; done; note "rec-stop $name"
   shot "$name-end"
 }
 DH="$XC/Contents/Applications/DeviceHub.app"; DHP=""
@@ -89,7 +95,6 @@ case $PROFILE in
     install A; session A; clip kb-1-ipad11-A-portrait-composer A composer; stop
     install N; session N
     files; clip kb-1-ipad11-portrait-files-composer N composer
-    terminal; clip kb-1-ipad11-portrait-terminal N terminal
     tools_off; clip kb-2-ipad11-floating-composer N composer FLOAT=1
     hub; press "Capture Keyboard"; clip kb-2-ipad11-hwkb-composer N composer; press "Capture Keyboard"
     ;;
@@ -97,7 +102,6 @@ case $PROFILE in
     install A; session A; clip kb-1-ipad13-A-landscape-composer A composer ORIENT=3; stop
     install N; session N
     files; clip kb-1-ipad13-landscape-files-composer N composer ORIENT=3
-    terminal; clip kb-1-ipad13-landscape-terminal N terminal ORIENT=3
     ;;
   iphone)
     for v in A N; do
@@ -112,10 +116,8 @@ case $PROFILE in
     DISP="--display=1"; clip kb-5-duo-outer-composer N composer
     press Open; DISP="--display=3"; cmd "dump-open"
     files; clip kb-3-duo-inner-landscape-files-composer N composer
-    terminal; clip kb-3-duo-inner-landscape-terminal N terminal
     press "Rotate Right"; cmd "dump-rotright"
     files; clip kb-3-duo-inner-portrait-files-composer N composer
-    terminal; clip kb-3-duo-inner-portrait-terminal N terminal
     tools_off; press "Partially Open"; cmd "dump-tabletop"
     clip kb-4-duo-tabletop-composer N composer
     press "Rotate Right"; sleep 3; cmd "dump-book"
