@@ -786,6 +786,12 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
   every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` (edge where system bars go vertical,
   Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
   ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
+  `Assets.xcode26.car` replaces the asset catalog Xcode 27 compiles (it renders `AppIcon.icon` 2.8 MB
+  larger) in a build phase; CI checks the archive ships it byte for byte. After changing `AppIcon.icon` or
+  `Assets.xcassets`, recompile it with Xcode 26.6: `xcrun actool --compile <dir> --platform iphoneos
+  --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon AppIcon
+  --include-all-app-icons NO --standalone-icon-behavior default --output-partial-info-plist <dir>/p.plist
+  Assets.xcassets AppIcon.icon` (in `src-tauri/gen/apple`).
   `[patch.crates-io]` pins swift-rs to `agentbaton/swift-rs` (1.0.7 + `--build-system native`) for SwiftPM's
   Swift Build backend; drop it once swift-rs/Tauri fix it.
 - Bundle identifier: `com.batonai.app`
