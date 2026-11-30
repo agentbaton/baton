@@ -245,6 +245,9 @@ Done:
   private unregistered `opencode serve` (resumes nothing) lists it once per directory and exits, cached by file signature for 5 min.
 
 ### Kiro (H5, kiro-cli 3.x v3 engine): `bridge/kiro.mjs`, `bridge/kiro-runtime.mjs`
+- `acp-session.mjs` is the ACP turn both Kiro and Antigravity run (connect + initialize, prompt with image
+  blocks, stream blocks, permission/ask replies, drain of stored rows into the turn, `session/close` → EOF, watch
+  re-arm); each runtime passes its own updates, requests, row hooks and result.
 - `kiro.mjs` (also loaded by the workers; top-level files because the Bridge package and its updater carry only
   root `*.mjs` and `project/`): catalog of `$KIRO_HOME/sessions/<hash16>/<id>/messages.jsonl`
   (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read), titles as the
@@ -268,7 +271,7 @@ Done:
   while Baton's turn or another client holds the Session; returns the title the catalog then shows (re-read at once:
   Node's recursive watch misses a file replaced twice).
 
-### Antigravity (agy ≥ 1.5): `bridge/agy.mjs`, `bridge/agy-runtime.mjs`
+### Antigravity (agy ≥ 1.5): `bridge/agy.mjs`, `bridge/agy-runtime.mjs` (on `acp-session.mjs`)
 - Registered when `~/.gemini/antigravity-cli` (CLI) or `~/.gemini/antigravity` (desktop app) exists; the IDE's
   `antigravity-ide` is read too. Storage id `agy:<conversation id>`. Catalog (`kind:'file'`): one record per
   `<dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl` (the compact `transcript.jsonl` truncates outputs

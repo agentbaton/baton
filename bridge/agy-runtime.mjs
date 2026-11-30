@@ -1,33 +1,24 @@
-// Antigravity interaction, watcher and adapter. A Baton turn runs `agy acp` on the conversation's app data dir and
-// ends it once the conversation is Done (session/close, then EOF). Text streams from ACP; every row comes from the
-// transcript, so a live turn and its history match.
+// Antigravity interaction, watcher and adapter. A Baton turn runs `agy acp` on the conversation's app data dir
+// (acp-session.mjs); every row comes from the transcript, so a live turn and its history match.
 import fs from 'node:fs';
 import path from 'node:path';
 import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
-import { RpcStdio } from './rpc-stdio.mjs';
-import { finishProcess, sessionProcess } from './turn-process.mjs';
-import { StreamFramer } from './stream-framer.mjs';
+import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
-import { BRIDGE_VERSION } from './version.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { defineRuntimeWatcher } from './watcher-adapter.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { storageSessionId } from './session-identity.mjs';
 import { lastKnownStatus, reportSessions } from './sync.mjs';
-import { publishMessages } from './ws.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
 
-const conns = new Map(); // conversation id → { key, app, cwd, id, rpc, ready, loaded, turn }
-const drains = new Map(); // transcript → { reader, from, busy, again }
-const commands = new Map(); // cwd → ACP available commands
 const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for
 const promptIds = recentKeys(); // prompt row → the App's turn id of a prompt Baton sent (the live drain sets it, history pages read it)
 let bin = null;
 let config = null;
-let spawned = 0;
 const watches = {};
 
 const sid = (id) => storageSessionId('agy', id);
@@ -36,21 +27,6 @@ const held = () => { const h = holders(); for (const c of conns.values()) if (c.
 // The copy the lists show: the newest transcript of that id.
 const recOf = (id) => APPS.map((app) => sessionIndex.records.get(transcript(app, id))).filter((r) => r?.state).sort((a, b) => b.ms - a.ms)[0];
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
-
-function connect(app, cwd) {
-  const c = { key: `agy:${++spawned}`, app, cwd };
-  c.ready = (async () => {
-    const child = await sessionProcess(c.key, await agyBin(), ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { cwd });
-    c.rpc = new RpcStdio(child, { onNotify: (method, params) => notified(c, method, params), onRequest: (method, params) => requested(c, method, params) });
-    child.once('exit', () => {
-      if (conns.get(c.id) === c) conns.delete(c.id);
-      if (c.turn) endTurn(c, c.turn, 'error', 'Antigravity exited');
-    });
-    await c.rpc.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false,
-      elicitation: { form: {} } }, clientInfo: { name: 'baton-bridge', version: BRIDGE_VERSION } }, { timeoutMs: 60_000 });
-  })();
-  return c;
-}
 
 // A dir that is not signed in answers -32000 (each app dir has its own login); GEMINI_API_KEY signs this process in.
 async function call(c, method, params, timeoutMs = 60_000) {
@@ -65,66 +41,43 @@ async function call(c, method, params, timeoutMs = 60_000) {
   }
 }
 
-function close(c) {
-  if (conns.get(c.id) === c) conns.delete(c.id);
-  return finishProcess(c.key, c.id && c.rpc && (() => c.rpc.request('session/close', { sessionId: c.id }, { timeoutMs: 5000 })));
-}
-
-function newTurn(c, sessionId, callbacks) {
-  const turn = { sessionId, callbacks, at: Date.now(), tags: [], prompts: 0, block: null, blocks: 0, asks: new Map() };
-  turn.ended = new Promise((resolve) => { turn.end = resolve; });
-  const on = { start: callbacks.onBlockStart, delta: callbacks.onDelta, input: callbacks.onInputDelta, stop: callbacks.onBlockStop };
-  turn.framer = new StreamFramer((f) => on[f.t]?.(sessionId, ...(f.t === 'start' ? [f.blockId, f.kind, f.name] : f.chunk === undefined ? [f.blockId] : [f.chunk, f.blockId])));
-  return (c.turn = turn);
-}
-
-const stopBlock = (turn) => {
-  if (turn.block) turn.framer.stop(turn.block);
-  turn.block = null;
-};
+const acp = acpSessions('agy', {
+  name: 'Antigravity', bin: agyBin, Reader: AgyReader, parse,
+  file: (c) => transcript(c.app, c.id),
+  update(turn, u) {
+    if (u.sessionUpdate === 'agent_message_chunk' && u.content.type === 'text') {
+      if (!turn.block) turn.framer.start(turn.block = `t${++turn.blocks}`, 'text');
+      turn.framer.delta(turn.block, u.content.text);
+    }
+  },
+  request: requested,
+  // Rows as Baton knows them (settle); the App's bubble of each prompt Baton sent is that prompt's row.
+  rows(id, rows, end, d) {
+    settle(id, rows, end);
+    d.last = rows.findLast((row) => !row.uuid.includes('#'))?.uuid || d.last;
+  },
+  row(turn, row) {
+    if (row.type === 'user' && !row.uuid.includes('#') && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
+    if (row.type === 'assistant') acp.stopBlock(turn);
+  },
+  result(stop, c) {
+    const d = acp.drains.get(transcript(c.app, c.id));
+    if (stop === 'cancelled' && d?.last && !d.reader.tail()) cancels.set(d.last, true);
+    return { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' };
+  },
+  report: (id) => reportStatus(recOf(id)),
+});
+const { conns, drains, commands, close } = acp;
+const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
+const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
 
 // One prompt (attached images as ACP image blocks). A prompt sent during the turn steers it: agy answers the
 // earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last returns.
 function prompt(c, turn, text, streamId) {
   turn.prompts++;
   turn.tags.push(streamId);
-  const images = [];
-  const rest = text.replace(/!\[[^\]]*\]\(([^)]+\.(png|jpe?g|gif|webp))\)/gi, (match, file, ext) => {
-    try { images.push({ type: 'image', mimeType: `image/${ext.toLowerCase().replace('jpg', 'jpeg')}`, data: fs.readFileSync(file, 'base64') }); return ''; } catch { return match; }
-  });
-  call(c, 'session/prompt', { sessionId: c.id, prompt: [{ type: 'text', text: rest.trim() || text }, ...images] }, 0)
-    .then((result) => --turn.prompts || endTurn(c, turn, result.stopReason), (error) => endTurn(c, turn, 'error', error.message));
-}
-
-async function endTurn(c, turn, stop, error) {
-  if (c.turn !== turn || turn.ending) return;
-  turn.ending = true;
-  stopBlock(turn);
-  turn.framer.finish();
-  await drain(transcript(c.app, c.id));
-  const d = drains.get(transcript(c.app, c.id));
-  if (stop === 'cancelled' && d?.last && !d.reader.tail()) cancels.set(d.last, true);
-  if (error) console.error(`[agy] turn failed: ${error}`);
-  c.turn = null;
-  turn.callbacks.onResult(turn.sessionId, { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' });
-  const closing = close(c);
-  turn.end();
-  await closing;
-  void reportStatus(recOf(c.id));
-}
-
-function notified(c, method, p) {
-  if (method !== 'session/update') return;
-  const u = p.update;
-  const turn = c.turn;
-  if (u.sessionUpdate === 'available_commands_update') commands.set(c.cwd, u.availableCommands);
-  if (!turn) return;
-  if (u.sessionUpdate === 'tool_call') stopBlock(turn);
-  else if (u.sessionUpdate === 'agent_message_chunk' && u.content.type === 'text') {
-    if (!turn.block) turn.framer.start(turn.block = `t${++turn.blocks}`, 'text');
-    turn.framer.delta(turn.block, u.content.text);
-  }
-  void drain(transcript(c.app, c.id));
+  call(c, 'session/prompt', { sessionId: c.id, prompt: acpPrompt(text) }, 0)
+    .then((result) => --turn.prompts || acp.endTurn(c, turn, result.stopReason), (error) => acp.endTurn(c, turn, 'error', error.message));
 }
 
 // ask_question arrives as a form: per question `qN` (oneOf options, or an array of them) and a free-text `qN_other`.
@@ -148,60 +101,16 @@ function askReply(questions, { decision, answers }) {
 }
 
 async function requested(c, method, p) {
-  const turn = c.turn;
   if (method === 'elicitation/create') {
-    if (!turn) return { action: 'cancel' };
-    const questions = askRequest(p.requestedSchema);
-    return new Promise((resolve) => {
-      turn.asks.set(p.toolCallId, { resolve, answer: (reply) => askReply(questions, reply), cancelled: { action: 'cancel' } });
-      turn.callbacks.onControlRequest({ request_id: p.toolCallId, request: { tool_name: 'AskUserQuestion', requires_user_interaction: true,
-        input: { questions: questions.map(({ id, question, multiSelect, options }) => ({ id, question, multiSelect, options: options.map(({ label }) => ({ label })) })) } } });
-    });
+    const questions = c.turn ? askRequest(p.requestedSchema) : [];
+    return acp.ask(c, p.toolCallId, { tool_name: 'AskUserQuestion', requires_user_interaction: true,
+      input: { questions: questions.map(({ id, question, multiSelect, options }) => ({ id, question, multiSelect, options: options.map(({ label }) => ({ label })) })) } },
+    { answer: (reply) => askReply(questions, reply), cancelled: { action: 'cancel' } });
   }
   if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
-  if (!turn) return { outcome: { outcome: 'cancelled' } };
-  const pick = (kind) => ({ outcome: { outcome: 'selected', optionId: p.options.find((o) => o.kind === kind)?.optionId } });
+  if (!c.turn) return { outcome: { outcome: 'cancelled' } };
   const [name, input] = mapTool(p.toolCall.name, p.toolCall.rawInput);
-  return new Promise((resolve) => {
-    turn.asks.set(p.toolCall.toolCallId, { resolve, pick });
-    turn.callbacks.onControlRequest({ request_id: p.toolCall.toolCallId, request: { tool_name: name, input } });
-  });
-}
-
-// New rows of a transcript: into the Baton turn that owns the conversation, else to its subscribers.
-function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
-  let d = drains.get(file);
-  if (!d) {
-    drains.set(file, d = { reader: new AgyReader(file), from });
-    if (drains.size > 64) drains.delete(drains.keys().next().value);
-  }
-  if (d.busy) { d.again = true; return d.busy; }
-  d.busy = (async () => {
-    do {
-      d.again = false;
-      try { d.reader.update(); } catch { return; }
-      const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
-      const { id } = parse(file);
-      const rows = settle(id, await d.reader.rows(d.from, end), end);
-      d.from = Math.max(d.from, end);
-      d.last = rows.findLast((row) => !row.uuid.includes('#'))?.uuid || d.last;
-      const turn = conns.get(id)?.turn;
-      for (const row of turn ? rows : []) {
-        // The App's bubble of each prompt Baton sent is that prompt's row.
-        if (row.type === 'user' && !row.uuid.includes('#') && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
-        if (row.type === 'assistant') stopBlock(turn);
-        // The App draws a live tool card from a stream block; the stored row then fills it in.
-        for (const block of row.content.filter?.((b) => b.type === 'tool_use') || []) {
-          turn.framer.start(block.id, 'tool_use', block.name);
-          turn.framer.input(block.id, JSON.stringify(block.input));
-          turn.framer.stop(block.id);
-        }
-        turn.callbacks.onMessage(turn.sessionId, row, { normalized: true });
-      }
-      if (!turn) publishMessages(sid(id), rows);
-    } while (d.again);
-  })().catch((error) => console.error(`[agy] ${error.message}`)).finally(() => { d.busy = null; });
-  return d.busy;
+  return acp.ask(c, p.toolCall.toolCallId, { tool_name: name, input }, { pick: picker(p.options) });
 }
 
 // Rows as Baton knows them: a running conversation's interrupted rows after the last of `lines` or for a background
@@ -243,7 +152,7 @@ function changed(file) {
   sessionIndex.touch(file);
   const rec = sessionIndex.records.get(file);
   if (!rec?.state) return; // not warmed yet: warm-up reads it
-  void drain(file, before);
+  void acp.drain(file, before);
   void reportStatus(rec);
 }
 
@@ -264,9 +173,7 @@ function summariesChanged(app) {
 }
 
 const agyInteraction = defineInteractionAdapter({
-  runtime: 'agy',
-  owns: (id) => conns.has(id),
-  isBusy: (id) => !!conns.get(id)?.turn,
+  ...acp.interaction,
 
   async sendExisting({ sessionId, nativeSessionId: id, streamId, text, callbacks }) {
     const rec = recOf(id);
@@ -286,15 +193,7 @@ const agyInteraction = defineInteractionAdapter({
       c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] });
     }
     const turn = newTurn(c, sessionId, callbacks);
-    if (!drains.has(rec.file)) {
-      sessionIndex.touch(rec.file);
-      drain(rec.file);
-    }
-    await (turn.sent = c.loaded.then(() => { prompt(c, turn, text, streamId); callbacks.onAccepted(); }, (error) => {
-      c.turn = null;
-      close(c);
-      throw error;
-    }));
+    await acp.begin(c, turn, rec.file, () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
   },
 
   async create({ cwd, text, streamId, onCreated }) {
@@ -317,20 +216,10 @@ const agyInteraction = defineInteractionAdapter({
     const c = conns.get(id);
     const turn = c?.turn;
     if (!turn) return;
-    for (const ask of turn.asks.values()) ask.resolve(ask.cancelled || { outcome: { outcome: 'cancelled' } });
-    turn.asks.clear();
+    acp.cancelAsks(turn);
     // Still starting: cancel once the prompt is written (its call writes one microtask after turn.sent).
     if (await turn.sent.then(() => c.ready, () => true)) return;
     if (c.turn === turn) c.rpc.notify('session/cancel', { sessionId: id });
-  },
-
-  replyControl(id, requestId, reply) {
-    const turn = conns.get(id)?.turn;
-    const ask = turn?.asks.get(requestId);
-    if (!ask) return false;
-    turn.asks.delete(requestId);
-    ask.resolve(ask.answer ? ask.answer(reply) : ask.pick(reply.decision === 'allow' ? 'allow_once' : 'reject_once'));
-    return true;
   },
 
   // A terminal holding the conversation may be stopped; the desktop app or IDE is left open (Send anyway).
@@ -362,12 +251,7 @@ export default defineRuntimeAdapter({
     // Each app dir (its summaries database) and its brain/ (recursive); ~/.gemini until an app dir exists.
     start(next) {
       config = next;
-      const watch = (key, ...args) => fs.watch(...args).on('error', (error) => {
-        console.error(`[agy] watch ${key}: ${error.message}`);
-        watches[key]?.close();
-        watches[key] = null;
-        setTimeout(arm, 1000).unref();
-      });
+      const watch = acp.watcher(watches, () => arm());
       const arm = () => {
         for (const app of APPS) {
           const dir = path.join(HOME, app);
