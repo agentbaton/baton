@@ -169,7 +169,7 @@ test('short iOS browse lists reserve horizontal drags for edge-back navigation',
   );
 });
 
-test('native landscape hides navigation chrome and applies live content safe areas', () => {
+test('short landscape hides navigation chrome; live side safe areas apply in every orientation', () => {
   const css = readFileSync(new URL('../../web/css/style.css', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../../web/js/app.js', import.meta.url), 'utf8');
   const main = readFileSync(
@@ -179,15 +179,15 @@ test('native landscape hides navigation chrome and applies live content safe are
 
   assert.match(
     css,
-    /@media \(orientation: landscape\)\s*\{[\s\S]*html\.native-mobile-app \.top-bar,\s*html\.native-mobile-app \.breadcrumb\s*\{\s*display:\s*none !important;/s,
+    /html\.native-mobile-app\.short-landscape \.top-bar,\s*html\.native-mobile-app\.short-landscape \.breadcrumb\s*\{\s*display:\s*none !important;/s,
   );
   assert.match(
     css,
-    /html\.native-mobile-app #content,\s*html\.native-mobile-app \.edge-back-content\s*\{[^}]*--sat[^}]*--sal[^}]*--sar/s,
+    /html\.native-mobile-app #content,\s*html\.native-mobile-app \.edge-back-content\s*\{[^}]*--sal[^}]*--sar/s,
   );
   assert.match(
     css,
-    /html\.native-mobile-app \.file-modal-body\s*\{[^}]*--sat[^}]*--sal[^}]*--sar[^}]*--sab/s,
+    /html\.native-mobile-app \.file-modal-body\s*\{[^}]*--sal[^}]*--sar/s,
   );
   assert.match(
     css,

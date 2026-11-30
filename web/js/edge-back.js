@@ -416,7 +416,12 @@ export function attachEdgeBackGesture(navigateUp, preparePrevious, options) {
   }
 
   document.addEventListener('pointerdown', function (e) {
+    // A docked tool sits right of the chat: the left edge goes back in the chat, the tool uses its own back button.
     gestureLayer = activeEdgeBackLayer();
+    if (!document.body.classList.contains('side-dock-max')
+      && gestureLayer?.foregroundSelectors.some(function (selector) { return window.sideDockPanel?.(selector); })) {
+      gestureLayer = null;
+    }
     if (settling || e.pointerType === 'mouse' || e.clientX > 24) return;
     if (!gestureLayer && hasOpenOverlay()) return;
     if (e.target !== edgeGuard) return;

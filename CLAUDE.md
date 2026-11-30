@@ -627,7 +627,7 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 - **No duplicate/stuck bubbles.** Each optimistic bubble carries a monotonic send `seq`. `reconcileEchoedPending()` (end of `updateLastTurn`) retires a pending when (1) its echo is present (covers echoes that arrived inside a history load, which `tryDedup` skips), or (2) `seq < lastDeliveredSeq` — a later send was already confirmed, so this earlier one was swallowed by a busy-CC send and never reached jsonl (echo never comes). `lastDeliveredSeq` is a persistent watermark bumped in `tryDedup`/`resolvePending(ok)`/echo-match, so orphan detection survives the confirmed pending being removed; reset with `pendingSentMessages` on every session switch. `isImage` bubbles are never auto-orphaned (attachments, no matchable text). Without this an orphan has no `data-ts` and sticks to the bottom forever. New-session banner: `body.new-session #content` is flex-centered, so `.ws-banner` is pinned `position:absolute; top:0` instead of being pulled to the middle.
 
 ### Scroll-to-bottom on session open (no flash / no "stopping short of the bottom")
-- **Order matters: clamp BEFORE scroll.** `clampOverflow` collapses long messages (adds `.clamped` → max-height 4.5em), shrinking total height. Initial render clamps before scrolling. `state.stickBottom` is follow intent, not a near-bottom measurement: a real drag/wheel sequence clears it when the sequence starts. After the bottom button has been visible, its first visible→hidden transition immediately restores follow and scrolls to the physical bottom; later movement in that same gesture keeps following unless it leaves the hidden-button range again. Detect the transition inside the shared button updater because touch `pointermove` may observe the new `scrollTop` before `scroll`. A `ResizeObserver` on the current `.messages` container keeps real OUT/markdown/diff/image height changes pinned only while follow intent remains active, so deliberate upward scrolling is not overridden. Streaming never uses smooth scrolling because continuously arriving frames would compete with the animation.
+- **Order matters: clamp BEFORE scroll.** `clampOverflow` collapses long messages (adds `.clamped` → max-height 4.5em), shrinking total height. Initial render clamps before scrolling. `state.stickBottom` is follow intent, not a near-bottom measurement: a real drag/wheel sequence clears it when the sequence starts. After the bottom button has been visible, its first visible→hidden transition immediately restores follow and scrolls to the physical bottom; later movement in that same gesture keeps following unless it leaves the hidden-button range again. Detect the transition inside the shared button updater because touch `pointermove` may observe the new `scrollTop` before `scroll`. A `ResizeObserver` on the current `.messages` container keeps real OUT/markdown/diff/image height changes pinned only while follow intent remains active, so deliberate upward scrolling is not overridden; one on `#content` itself does the same for window, safe-area and fold changes (rotation, unfolding) — WebKit has no scroll anchoring, so a resize otherwise leaves the chat short of the bottom. Streaming never uses smooth scrolling because continuously arriving frames would compete with the animation.
 - **diff2html is committed atomically.** `tool.js` renders and highlights each diff inside a detached staging element, then replaces the visible `.diff-container` children in one synchronous commit. The loading placeholder remains stable while the viewer module loads; users never see the zero-height/partially drawn diff, and no estimated height or resize observer is needed. After the commit and clamp, the view scrolls once only when `state.stickBottom` still records follow intent, so a user who scrolled upward during loading is not pulled back.
 
 ### Permission Detection + User Interaction (headless, bridge-driven)
@@ -713,13 +713,20 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 
 ## Desktop Side Panel
 
-- On `(min-width: 768px) and (hover: hover) and (pointer: fine)` inside a device (project list, Session list,
+- On `(min-width: 768px) and (hover: hover) and (pointer: fine)`, or a touch window ≥ 620 × 500 (iPad, iPhone Duo
+  inner display; phones and the Duo outer display stay full screen), inside a device (project list, Session list,
   Session; not New Session), Terminal / Files / Git / internal browser / file viewer dock to the right instead of
   covering the page; a docked Terminal / Files stays open across every page of the same device until closed by hand
   and keeps the folder it opened in (also across a refresh), while Git closes when the project changes because it
   shows the page's project (`web/js/side-panel.js`, CSS only
-  re-positions the existing full-screen pages; narrow and touch layouts are unchanged). Default width 40% clamped
-  400–720px (panel ≥ 320, chat ≥ 380), drag handle persists a ratio, header toggle maximizes to full screen.
+  re-positions the existing full-screen pages). Default width 40% clamped 400–720px (panel ≥ 320, chat ≥ 380);
+  below 800px wide 50/50 (panel ≥ 300, chat ≥ 320). The drag handle (24pt with a grip on touch) persists a ratio,
+  the header toggle maximizes to full screen. While docked, a left-edge swipe goes back in the chat, not the tool.
+- Folds (`html[data-fold]` + `--fold-x/y/w/h` from main.mm): book pose splits the dock on the fold and, on a Session
+  without a tool, opens the device's last-used tool (default Files; it closes as soon as the fold ends unless
+  the user touched it, after which it is an ordinary tool); lists show one card column per half. Tabletop keeps the composer below
+  the band. Vertical system bars (`html[data-vbar]`, Duo outer display) turn the top bar into a rail in the inset
+  column below `--vbar-top`; tool page headers stay in the content area.
 - Files can leave the project: Bridge `list` resolves relative paths against the project folder and absolute paths
   as-is and returns `root`; inside the root the browser keeps relative paths, outside it absolute ones. The
   breadcrumb shows the full path from `/`, scrolled so the project item starts the row.

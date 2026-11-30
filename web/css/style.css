@@ -214,6 +214,13 @@ body.browse-view #content { overflow-y: scroll; scrollbar-gutter: stable; }
 }
 .runtime-menu::before { top: -7px; border-bottom: 7px solid var(--border); }
 .runtime-menu::after { top: -6px; border-bottom: 7px solid var(--surface-elevated); }
+.runtime-menu[data-side="right"] { transform-origin: 100% var(--arrow-top); }
+.runtime-menu[data-side="left"] { transform-origin: 0 var(--arrow-top); }
+.runtime-menu[data-side]::before, .runtime-menu[data-side]::after { top: var(--arrow-top); border: 6px solid transparent; }
+.runtime-menu[data-side="right"]::before { right: -7px; border-right: 0; border-left: 7px solid var(--border); }
+.runtime-menu[data-side="right"]::after { right: -6px; border-right: 0; border-left: 7px solid var(--surface-elevated); }
+.runtime-menu[data-side="left"]::before { right: auto; left: -7px; border-left: 0; border-right: 7px solid var(--border); }
+.runtime-menu[data-side="left"]::after { right: auto; left: -6px; border-left: 0; border-right: 7px solid var(--surface-elevated); }
 @keyframes runtime-menu-in { from { opacity: 0; transform: scale(.92); } }
 .runtime-picker-row {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0;
@@ -973,8 +980,8 @@ html[data-theme="light"] .gallery-nav button:not(:disabled):active { background:
 .img-overlay .img-overlay-peek { position: absolute; top: 50%; left: calc(150% + 16px); transform: translate(-50%, -50%); pointer-events: none; }
 .img-overlay .img-overlay-peek[data-side="-1"] { left: calc(-50% - 16px); }
 .img-overlay-spinner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
-.img-overlay-close, .img-overlay .img-overlay-download { position: absolute; top: max(16px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px)); right: 16px; z-index: 1; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(var(--border-rgb), 0.75); color: var(--on-accent); cursor: pointer; }
-.img-overlay .img-overlay-download { right: 60px; }
+.img-overlay-close, .img-overlay .img-overlay-download { position: absolute; top: max(16px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px)); right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px); z-index: 1; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(var(--border-rgb), 0.75); color: var(--on-accent); cursor: pointer; }
+.img-overlay .img-overlay-download { right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 60px); }
 .img-overlay .img-overlay-download[hidden] { display: none; }
 .gallery-nav { position: absolute; left: 50%; bottom: calc(24px + var(--sab, env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); display: flex; align-items: center; gap: 16px; }
 /* The fixed navigation keeps its own band clear below a tall image. */
@@ -1315,7 +1322,7 @@ html:not(.native-mobile) .file-modal-header > .file-download-action { min-width:
 .limit-banner { position: fixed; top: calc(8px + var(--sat, env(safe-area-inset-top, 0px))); left: 50%; z-index: 3000; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: 8px; background: rgba(var(--surface-rgb), 0.96); color: var(--text-primary); font-size: 13px; transform: translateX(-50%); }
 .limit-banner button { flex: none; padding: 4px 10px; border: 0; border-radius: 6px; background: var(--accent-solid); color: #fff; font: inherit; cursor: pointer; }
 /* In-app notification (components/inapp-notification.js): phones top centre, wide windows top right. */
-.inapp-stack { position: fixed; left: 0; right: 0; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 4px); z-index: 2900; max-height: calc(100% - 40px); overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 8px 28px; pointer-events: none; }
+.inapp-stack { position: fixed; left: 0; right: 0; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 4px); z-index: 2900; max-height: calc(100% - 40px); overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px calc(var(--sar, env(safe-area-inset-right, 0px)) + 8px) 28px 8px; pointer-events: none; }
 /* The bottom padding leaves room for the last card's shadow inside the scrolling stack. */
 .inapp-stack:empty { display: none; }
 /* iOS scrolls only a hit-testable box; the expanded list takes touches so it can scroll. */
@@ -1748,41 +1755,81 @@ html.native-mobile #top-right.select-actions .text-btn {
   border-radius: 7px; font-size: 14px;
 }
 
-/* Native landscape: use the live iOS left/right safe-area values injected by
-   main.mm. Portrait and all browser layouts retain their existing geometry. */
-@media (orientation: landscape) {
-  html.native-mobile-app .top-bar,
-  html.native-mobile-app .breadcrumb {
-    display: none !important;
-  }
-  html.native-mobile-app #content,
-  html.native-mobile-app .edge-back-content {
-    padding-top: var(--sat, env(safe-area-inset-top, 0px));
-    padding-left: var(--sal, env(safe-area-inset-left, 0px));
-    padding-right: var(--sar, env(safe-area-inset-right, 0px));
-  }
-  html.native-mobile-app body:not(.new-session) > #input-bar {
-    padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 12px);
-    padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 12px);
-  }
-  html.native-mobile-app .agent-threads-box {
-    padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 14px);
-    padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
-  }
-  html.native-mobile-app .file-modal-header {
-    min-height: 44px;
-    padding: 0 calc(var(--sar, env(safe-area-inset-right, 0px)) + 8px)
-      0 var(--sal, env(safe-area-inset-left, 0px));
-  }
-  html.native-mobile-app .file-modal-body {
-    padding-top: var(--sat, env(safe-area-inset-top, 0px));
-    padding-left: var(--sal, env(safe-area-inset-left, 0px));
-    padding-right: var(--sar, env(safe-area-inset-right, 0px));
-    padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
-  }
-  html.native-mobile-app .scroll-bottom-btn {
-    right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
-  }
+/* Native app: live left/right safe areas (main.mm) in every orientation. */
+html.native-mobile-app .top-bar {
+  padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 12px);
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 8px);
+}
+html.native-mobile-app .breadcrumb {
+  padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 8px);
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 12px);
+}
+html.native-mobile-app #content,
+html.native-mobile-app .edge-back-content {
+  padding-left: var(--sal, env(safe-area-inset-left, 0px));
+  padding-right: var(--sar, env(safe-area-inset-right, 0px));
+}
+html.native-mobile-app body:not(.new-session) > #input-bar {
+  padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 12px);
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 12px);
+}
+html.native-mobile-app .agent-threads-box {
+  padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 14px);
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
+}
+html.native-mobile-app .file-modal-header {
+  padding-left: var(--sal, env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 8px);
+}
+html.native-mobile-app .file-modal-body {
+  padding-left: var(--sal, env(safe-area-inset-left, 0px));
+  padding-right: var(--sar, env(safe-area-inset-right, 0px));
+}
+html.native-mobile-app .scroll-bottom-btn {
+  right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
+}
+/* Tabletop (horizontal fold from main.mm): messages above the fold, the composer at the
+   bottom of the lower half; the band itself stays empty. */
+html[data-fold="tabletop"] body:not(.new-session) > #input-bar {
+  min-height: calc(100% - var(--fold-y, 0px));
+  padding-top: calc(var(--fold-h, 0px) + 8px);
+  justify-content: flex-end;
+}
+/* Book pose on lists (Home, projects, sessions): one column of cards per half, the gap on the fold. */
+html[data-fold="book"] body.browse-view:not(.side-dock) #content { scrollbar-gutter: auto; }
+html[data-fold="book"] body.browse-view:not(.side-dock) :is(.active-grid, .recent-project-list, .home-device-list, .list) {
+  display: grid; align-items: start; padding-inline: 8px;
+  grid-template-columns: calc(var(--fold-x) - 16px) 1fr; column-gap: calc(var(--fold-w) + 16px);
+}
+html[data-fold="book"] body.browse-view:not(.side-dock) :is(.recent-project-list, .home-device-list, .list) > :not(.recent-project, .item) { grid-column: 1 / -1; }
+/* Vertical system bars (iOS 27.1, e.g. iPhone Duo outer display): like Safari, the top bar's
+   controls become a rail in the inset column below the status area (--vbar-top, main.mm). */
+html.native-mobile-app[data-vbar="right"] body { --rail-w: var(--sar, env(safe-area-inset-right, 0px)); }
+html.native-mobile-app[data-vbar="left"] body { --rail-w: var(--sal, env(safe-area-inset-left, 0px)); }
+html.native-mobile-app[data-vbar] .top-bar {
+  position: fixed; z-index: 300; right: 0; bottom: var(--sab, env(safe-area-inset-bottom, 0px));
+  top: max(var(--vbar-top, 0px), 8px); width: var(--rail-w);
+  min-height: 0; padding: 0; flex-direction: column; justify-content: flex-start; gap: 8px;
+  background: none; box-shadow: none;
+}
+html.native-mobile-app[data-vbar="left"] .top-bar {
+  right: auto; left: 0;
+}
+html.native-mobile-app[data-vbar] .top-bar > * {
+  flex-direction: column; flex: 0 0 auto; margin: 0; padding: 0; min-height: 0;
+  border-radius: 22px; background: var(--surface-elevated);
+}
+html.native-mobile-app[data-vbar] .top-left { justify-content: center; width: 44px; height: 44px; }
+html.native-mobile-app[data-vbar] .top-title { display: none; }
+/* Short landscape windows (phone landscape) give the page all the height; html.short-landscape
+   (native-mobile.js) measures the height without the keyboard. */
+html.native-mobile-app.short-landscape .top-bar,
+html.native-mobile-app.short-landscape .breadcrumb {
+  display: none !important;
+}
+html.native-mobile-app.short-landscape #content,
+html.native-mobile-app.short-landscape .edge-back-content {
+  padding-top: var(--sat, env(safe-area-inset-top, 0px));
 }
 
 @media (max-width: 400px) {
@@ -1961,7 +2008,7 @@ html.native-mobile .skeleton-messages .skeleton-user .skeleton-copy-line { min-h
 .mermaid-fs-stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .mermaid-fs-stage:active { cursor: grabbing; }
 .mermaid-fs-stage > svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; overflow: hidden; shape-rendering: geometricPrecision; text-rendering: geometricPrecision; }
-.mermaid-fs-close, .mermaid-fs-download { position: absolute; top: max(16px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px)); right: 16px; z-index: 2001; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: none; background: rgba(var(--border-rgb), 0.75); color: var(--text-normal); cursor: pointer; }
-.mermaid-fs-download { right: 60px; }
+.mermaid-fs-close, .mermaid-fs-download { position: absolute; top: max(16px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px)); right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px); z-index: 2001; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: none; background: rgba(var(--border-rgb), 0.75); color: var(--text-normal); cursor: pointer; }
+.mermaid-fs-download { right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 60px); }
 @media (hover: hover) and (pointer: fine) { .mermaid-fs-close:hover, .mermaid-fs-download:hover { background: rgba(var(--border-rgb), 0.95); color: var(--on-selected); } }
 

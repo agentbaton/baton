@@ -88,7 +88,7 @@ test('the mobile terminal keeps its right edge flush and a compact bottom inset'
   const dom = new JSDOM('<html class="native-mobile"><style>' + terminalCss + '</style>'
     + '<section class="project-terminal-page"><main class="project-terminal-screen"></main></section></html>');
   try {
-    assert.equal(dom.window.getComputedStyle(dom.window.document.querySelector('main')).marginRight, '0px');
+    assert.equal(dom.window.getComputedStyle(dom.window.document.querySelector('main')).marginRight, 'var(--sar, env(safe-area-inset-right, 0px))');
     assert.match(terminalCss, /@media \(pointer: coarse\)\s*\{\s*\.project-terminal-screen\s*\{\s*margin-right: 0;/);
     const page = dom.window.document.querySelector('section');
     for (const keyboardOpen of [false, true, false]) {
