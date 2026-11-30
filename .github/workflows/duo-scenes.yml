@@ -5,6 +5,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   land:
+    if: ${{ !contains(github.event.head_commit.message, '[duo]') }}
     strategy: { fail-fast: false, matrix: { dev: ['iPhone 17 Pro Max', 'iPhone SE (3rd generation)'] } }
     runs-on: xcode-27
     timeout-minutes: 55
@@ -20,3 +21,19 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: 'land-${{ strategy.job-index }}', path: '${{ runner.temp }}/out' }
+  duo:
+    if: ${{ contains(github.event.head_commit.message, '[duo]') }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          A="$RUNNER_TEMP/apps"
+          gh run download 46347117081 -R "$GITHUB_REPOSITORY" -n appN -D "$A/appN"
+          gh run download 46233826191 -R "$GITHUB_REPOSITORY" -n app26 -D "$A/app26"
+          for d in appN app26; do tar -xzf "$A/$d/app.tgz" -C "$A/$d"; done
+      - run: debug-lab/scenes/run3.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: duo-poses, path: '${{ runner.temp }}/out' }
