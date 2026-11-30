@@ -185,7 +185,8 @@ const agyInteraction = defineInteractionAdapter({
     if (!row) throw new Error('Antigravity conversation not found on this device.');
     const cwd = cwdOf(row) || path.join(HOME, rec.app, 'brain', id, 'scratch');
     let c = conns.get(id);
-    while (c?.turn?.ending) c = await c.turn.ended.then(() => conns.get(id));
+    // Read after the wait: the first waiter opens the next connection, the others steer into it.
+    while (c?.turn?.ending) c = (await c.turn.ended) ?? conns.get(id);
     if (c?.turn) {
       await c.turn.sent;
       return prompt(c, c.turn, text, streamId);

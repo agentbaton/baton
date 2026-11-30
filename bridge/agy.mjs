@@ -86,11 +86,16 @@ function view(rec, index) {
 
 // The agy TUI and the desktop app flock presence/<id>.lock while a conversation is open; `agy acp` takes none.
 export const presenceFiles = () => APPS.flatMap((app) => ls(path.join(HOME, app, 'presence')).filter((n) => n.endsWith('.lock')).map((n) => path.join(HOME, app, 'presence', n)));
+let starts = new Map(); // pid → its start, fixed while it lives (on macOS a `ps` each)
 export function holders() {
-  const locks = lockHolders(presenceFiles), held = new Map(); // `<app>/<id>` → { pid, since: its start }
+  const locks = lockHolders(presenceFiles), held = new Map(), was = starts; // `<app>/<id>` → { pid, since: its start }
+  starts = new Map();
   for (const file of presenceFiles()) {
     const holder = lockHolder(file, locks);
-    if (holder) held.set(`${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file, '.lock')}`, { ...holder, since: startedMs(holder.pid) });
+    if (!holder) continue;
+    const since = starts.get(holder.pid) ?? was.get(holder.pid) ?? startedMs(holder.pid);
+    starts.set(holder.pid, since);
+    held.set(`${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file, '.lock')}`, { ...holder, since });
   }
   return held;
 }
