@@ -15,7 +15,7 @@ import { recentKeys } from './transfer-store.mjs';
 export const HOME = path.join(os.homedir(), '.gemini');
 export const APPS = ['antigravity-cli', 'antigravity', 'antigravity-ide'];
 const LOG = path.join('.system_generated', 'logs', 'transcript_full.jsonl');
-const HEAD = /^\{"step_index":(\d+),"source":"\w+","type":"(\w+)"/;
+const HEAD = /^\{"step_index":(\d+),"source":"(\w+)","type":"(\w+)"(?:,"status":"\w*")?(?:,"created_at":"[^"]*")?(?:,"model":"([^"]+)")?/;
 const BUF = Buffer.allocUnsafe(1 << 16);
 const dbs = Object.fromEntries(await Promise.all(APPS.map(async (app) => [app, await open(path.join(HOME, app, 'conversation_summaries.db'))])));
 const meta = new Map(); // app → { version, rows: Map(id → summary row) }
@@ -48,19 +48,23 @@ export function summaries(app) {
 const APP_PROJECT = 'agy:app';
 export const cwdOf = (row) => { try { return fileURLToPath(JSON.parse(row.uris)[0]); } catch { return ''; } };
 
-// Only complete lines are counted (the watcher pushes what follows them); titles and status are the summary row's.
+// Only complete lines are counted (the watcher pushes what follows them); the model is the last planner step's (read
+// from the line head); titles and status are the summary row's.
 function advance(file, id, state) {
   const fd = fs.openSync(file, 'r');
   try {
     for (let pos = state.offset, n; (n = fs.readSync(fd, BUF, 0, BUF.length, pos)) > 0; pos += n) {
-      for (let i = BUF.indexOf(10); i !== -1 && i < n; i = BUF.indexOf(10, i + 1)) Object.assign(state, { lines: state.lines + 1, offset: pos + i + 1 });
+      for (let s = 0, i = BUF.indexOf(10); i !== -1 && i < n; s = i + 1, i = BUF.indexOf(10, s)) {
+        state.model = HEAD.exec(BUF.latin1Slice(s, Math.min(i, s + 200)))?.[4] || state.model;
+        Object.assign(state, { lines: state.lines + 1, offset: pos + i + 1 });
+      }
     }
   } finally {
     fs.closeSync(fd);
   }
   return state;
 }
-const newState = () => ({ offset: 0, lines: 0 });
+const newState = () => ({ offset: 0, lines: 0, model: '' });
 
 function view(rec, index) {
   const row = summaries(rec.app).get(rec.id);
@@ -83,10 +87,26 @@ export function holders(locks = lockHolders(presenceFiles)) {
   return held;
 }
 
-// agy keeps RUNNING after its process was killed, so a run counts only while a holder (of it or its parent) lives.
+// The last stored step is a reply without tool calls.
+function replied(rec) {
+  const end = rec.state?.offset || 0;
+  const n = Math.min(end, 1 << 20);
+  const buf = Buffer.allocUnsafe(n);
+  const fd = fs.openSync(rec.file, 'r');
+  try { fs.readSync(fd, buf, 0, n, end - n); } finally { fs.closeSync(fd); }
+  try {
+    const s = JSON.parse(buf.toString('utf8', buf.lastIndexOf(10, n - 2) + 1, n - 1));
+    return s.type === 'PLANNER_RESPONSE' && !s.tool_calls?.length;
+  } catch { return false; }
+}
+
+// A run counts only while a holder (of it or its parent) lives: agy keeps RUNNING after its process was killed. Any
+// `agy acp` session call rewrites its dir's RUNNING rows, so a holder whose last step (written in the last 10 min) is
+// no reply runs too.
 function status(rec, held) {
   const row = summaries(rec.app).get(rec.id);
-  return row?.status === 'CASCADE_RUN_STATUS_RUNNING' && (held?.has(`${rec.app}/${rec.id}`) || held?.has(`${rec.app}/${row.parent}`)) ? 'running' : 'completed';
+  if (!held?.has(`${rec.app}/${rec.id}`) && !held?.has(`${rec.app}/${row?.parent}`)) return 'completed';
+  return row?.status === 'CASCADE_RUN_STATUS_RUNNING' || (Date.now() - rec.ms < 600_000 && !replied(rec)) ? 'running' : 'completed';
 }
 
 // ---------- history: one step → at most one row, by line (steps may be written out of order) ----------
@@ -135,24 +155,51 @@ export function stepRow(s, id, calls, line) {
       const call = callOf(s.step_index, calls);
       const out = String(s.content ?? '').replace(RESULT_HEAD, '');
       return call && { ...base, type: 'user', content: [{ type: 'tool_result', tool_use_id: call,
-        content: s.media ? [...text(out), ...images(s)] : out, is_error: s.status === 'INVALID' || !!s.error }] };
+        content: s.media ? [...text(out), ...images(s)] : out, is_error: s.status === 'INVALID' || !!s.error || /^Command exited with code -?[1-9]/.test(out) }] };
     }
     case 'ERROR_MESSAGE': return { ...base, type: 'system_event', content: s.error || 'Error' };
     default: return null;
   }
 }
 
+// agy stores nothing for a cancelled, denied or killed step. A turn whose last planner step has a call without a
+// result, ended by the next prompt (or the end of a turn no longer running), gets error results for its open calls
+// and an interrupted row, after the line before that prompt (or the last line).
+const cutRows = (id, line, ids, timestamp) => [...ids.map((tool_use_id) => ({ type: 'user', content: [{ type: 'tool_result', tool_use_id,
+  content: 'The tool use was rejected or interrupted.', is_error: true }] })), { type: 'user', content: text('[Request interrupted by user for tool use]') }]
+  .map((row, k) => ({ ...row, uuid: `${id}:L${line}#cut${k}`, timestamp }));
+
 export class AgyReader {
   constructor(file) {
     this.id = parse(file).id;
-    this.calls = new Map(); // planner step → tool call count
+    this.calls = new Map(); // planner step → [line, tool call count]
+    this.cuts = new Map(); // line → open tool ids of the turn a prompt after it ended
+    const turn = () => ({ open: new Set(), last: -1 });
+    this.turn = turn();
     this.index = new LineIndex(file, {
       onLine: (buf, s, e, line) => {
-        if (HEAD.exec(buf.latin1Slice(s, Math.min(e, s + 120)))?.[2] !== 'PLANNER_RESPONSE') return;
-        try { stepRow(JSON.parse(buf.utf8Slice(s, e)), this.id, this.calls, line); } catch {}
+        const [, step, source, type] = HEAD.exec(buf.latin1Slice(s, Math.min(e, s + 200))) || [];
+        if (type === 'PLANNER_RESPONSE') {
+          try { stepRow(JSON.parse(buf.utf8Slice(s, e)), this.id, this.calls, line); } catch {}
+          const [at, n] = this.calls.get(+step) || [];
+          this.turn.last = at === line ? line : -1;
+          for (let i = 0; at === line && i < n; i++) this.turn.open.add(`${line}#${i}`);
+        } else if (type === 'GENERIC') {
+          const call = callOf(+step, this.calls);
+          this.turn.open.delete(call);
+          for (const [at, ids] of this.cuts) if (ids.includes(call)) ids.length > 1 ? ids.splice(ids.indexOf(call), 1) : this.cuts.delete(at);
+        } else if (source === 'USER_EXPLICIT') {
+          if (this.tail()) this.cuts.set(line - 1, this.tail());
+          this.turn = turn();
+        }
       },
-      onReset: () => this.calls.clear(),
+      onReset: () => { this.calls.clear(); this.cuts.clear(); this.turn = turn(); },
     });
+  }
+
+  tail() {
+    const ids = [...this.turn.open];
+    return ids.some((id) => id.startsWith(`${this.turn.last}#`)) ? ids : null;
   }
 
   update() { return this.index.update(); }
@@ -166,12 +213,14 @@ export class AgyReader {
     const { starts, ends } = this.index;
     const buf = this.index.read(lo, hi);
     const out = [];
+    const last = this.index.count - (this.index.provisional ? 2 : 1);
     for (let line = lo; line < hi; line++) {
-      let row;
-      try { row = stepRow(JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch { continue; }
-      if (!row) continue;
-      const msg = await extractForApp({ ...row, message: { content: row.content } });
-      out.push({ ...msg, orderKey: nativeOrderKey(line) });
+      let s, row;
+      try { row = stepRow(s = JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch {}
+      const cut = this.cuts.get(line) || (line === last && this.tail());
+      for (const [k, r] of [row, ...(cut ? cutRows(this.id, line, cut, s?.created_at) : [])].entries()) {
+        if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content } })), orderKey: nativeOrderKey(line, k) });
+      }
     }
     return out;
   }

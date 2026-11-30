@@ -3,7 +3,7 @@
 // transcript, so a live turn and its history match.
 import fs from 'node:fs';
 import path from 'node:path';
-import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, promptIds, summaries, transcript } from './agy.mjs';
+import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, promptIds, summaries, transcript, withImages } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { RpcStdio } from './rpc-stdio.mjs';
 import { finishProcess, sessionProcess } from './turn-process.mjs';
@@ -18,10 +18,12 @@ import { storageSessionId } from './session-identity.mjs';
 import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { publishMessages } from './ws.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
+import { recentKeys } from './transfer-store.mjs';
 
 const conns = new Map(); // conversation id → { key, app, cwd, id, rpc, ready, loaded, turn }
 const drains = new Map(); // transcript → { reader, from, busy, again }
 const commands = new Map(); // cwd → ACP available commands
+const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for (main thread only, like promptIds)
 let bin = null;
 let config = null;
 let spawned = 0;
@@ -47,14 +49,14 @@ function connect(app, cwd) {
   return c;
 }
 
-// A CLI that is not signed in answers -32000; GEMINI_API_KEY in the Bridge's environment signs this process in.
+// A dir that is not signed in answers -32000 (each app dir has its own login); GEMINI_API_KEY signs this process in.
 async function call(c, method, params, timeoutMs = 60_000) {
   await c.ready;
   try {
     return await c.rpc.request(method, params, { timeoutMs });
   } catch (error) {
     if (error.rpc?.code !== -32000 || !/Authentication required/.test(error.message)) throw error;
-    if (!process.env.GEMINI_API_KEY) throw new Error('Antigravity is not signed in: run `agy` on the computer to sign in.');
+    if (!process.env.GEMINI_API_KEY) throw new Error(`Antigravity is not signed in: run \`agy acp${c.app === APPS[0] ? '' : ` --app-data-dir ${c.app}`} --login\` on the computer.`);
     await c.rpc.request('authenticate', { methodId: 'gemini-api-key' }, { timeoutMs: 60_000 });
     return c.rpc.request(method, params, { timeoutMs });
   }
@@ -97,6 +99,8 @@ async function endTurn(c, turn, stop, error) {
   stopBlock(turn);
   turn.framer.finish();
   await drain(transcript(c.app, c.id));
+  const d = drains.get(transcript(c.app, c.id));
+  if (stop === 'cancelled' && d?.last && !d.reader.tail()) cancels.set(d.last, true);
   if (error) console.error(`[agy] turn failed: ${error}`);
   c.turn = null;
   turn.callbacks.onResult?.(turn.sessionId, { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' });
@@ -175,9 +179,10 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
       d.again = false;
       try { d.reader.update(); } catch { return; }
       const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
-      const rows = await d.reader.rows(d.from, end);
-      d.from = Math.max(d.from, end);
       const { id } = parse(file);
+      const rows = settle(id, await d.reader.rows(d.from, end));
+      d.from = Math.max(d.from, end);
+      d.last = rows.findLast((row) => !row.uuid.includes('#'))?.uuid || d.last;
       const turn = conns.get(id)?.turn;
       for (const row of turn ? rows : []) {
         // The App's bubble of each prompt Baton sent is that prompt's row.
@@ -195,6 +200,21 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
     } while (d.again);
   })().catch((error) => console.error(`[agy] ${error.message}`)).finally(() => { d.busy = null; });
   return d.busy;
+}
+
+// Rows as Baton knows them: a running turn's interrupted rows are dropped; a Baton cancel gets its row.
+function settle(id, rows) {
+  const rec = id && recOf(id);
+  const tail = rec && `${id}:L${rec.state.lines - 1}#cut`;
+  const live = rec && (conns.get(id)?.turn || agy.catalog.status(rec, holders()) === 'running');
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (live && rows[i].uuid.startsWith(tail)) rows.splice(i, 1);
+    else if (cancels.get(rows[i].uuid)) {
+      rows.splice(i + 1, 0, { uuid: `${rows[i].uuid}#cut0`, type: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }],
+        timestamp: rows[i].timestamp, orderKey: rows[i].orderKey.replace(/\d+$/, '0001') });
+    }
+  }
+  return rows;
 }
 
 function sessionRow(rec, status) {
@@ -363,6 +383,7 @@ export default defineRuntimeAdapter({
   }),
   discover: () => ({ sessions: [] }),
   findSessionFile: (id) => recOf(id)?.file || null,
+  withImages: async (rows) => settle(rows[0]?.uuid.split(':')[0], await withImages(rows)),
   baselineToEnd() {},
   createStatusContext: () => ({ held: holders() }),
   inspectActiveSession(active, { held }) {

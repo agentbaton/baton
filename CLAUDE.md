@@ -275,27 +275,38 @@ Done:
   and JSON-encodes arguments); an id in several dirs is shown from its newest copy, and Baton writes to that dir
   (`agy acp --app-data-dir <dir>`). Title, cwd (`workspace_uris`), parent (subagents are children) and status come
   from the dir's `conversation_summaries.db` (read-only, re-read when `data_version` moves); a desktop conversation
-  without a folder is in the virtual project `agy:app` ("Antigravity") and runs in its `brain/<id>/scratch`.
-- History: one row per step, by line (steps may be written out of order). `<USER_REQUEST>` is unwrapped; tool calls get
-  ids `<step>#<i>`, and GENERIC step k answers call k-P-1 of the nearest planner step P (results carry no call ids;
-  INVALID/ERROR = error); `thinking` → thinking block, `media` (uploads, screenshots) → image files. ERROR_MESSAGE
+  without a folder is in the virtual project `agy:app` ("Antigravity") and runs in its `brain/<id>/scratch`. Model =
+  the last PLANNER_RESPONSE `model`, read from the line heads while counting lines.
+- History: one row per step, by line (steps may be written out of order, and two writers repeat step numbers): rows
+  `<id>:L<line>`. `<USER_REQUEST>` is unwrapped; tool calls get ids `<line>#<i>`, and GENERIC step k answers call
+  k-P-1 of the nearest planner step P (results carry no call ids; INVALID/ERROR and `Command exited with code N≠0` =
+  error); `thinking` → thinking block, `media` (uploads, screenshots) → image files. ERROR_MESSAGE
   (API retries) → `system_event`, SYSTEM_MESSAGE (the restart notice each new process adds, task/subagent messages)
   hidden. run_command → Bash, read_file → Read, write_file → Write, edit_file → Edit, search_web → WebSearch,
   invoke_subagent → Agent, ask_question → AskUserQuestion, update_steps → TodoWrite, others `mcp__agy__<name>`.
-  Quota errors (429, streamed as text), denied or cancelled steps and partial replies never reach the transcript.
-- Status: the summary row stays RUNNING after its process was killed, so RUNNING counts only while the conversation (or
+  Quota errors (429, streamed as text), denied or cancelled steps and partial replies never reach the transcript, so a
+  turn whose last planner step has a call without a result, ended by the next prompt (or idle), gets error results for
+  its open calls and `[Request interrupted by user for tool use]` (`<id>:L<line>#cut<k>`, after the line before that
+  prompt or the last line; the Bridge drops the tail ones while the conversation runs) — 10 such turns in the 31 test
+  conversations, all cancels/denies/kills. A turn that stored no reply and no open call (429 or a cancel mid-text look
+  alike) is left as is; only a Baton cancel adds `[Request interrupted by user]` after its last row (in memory).
+- Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
   its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`, now one snapshot
-  per lock set); `agy acp` takes none. The row has no waiting state: needs_input only from Baton's own open requests.
-  An `agy acp` on the desktop dir reconciles that dir's rows at start (status `''`, older `last_modified_time`).
+  per lock set); `agy acp` takes none. Any `agy acp` session call (resume/new/list) rewrites every RUNNING row of its
+  dir (IDLE, then `''`), so a holder also runs while its transcript's last step is not a reply without tool calls,
+  if written in the last 10 min (a held conversation whose turn stored no reply stays running that long). The row has
+  no waiting state: needs_input only from Baton's own open requests.
 - Interaction: one `agy acp` per Baton turn, `session/resume` (no replay) or `session/new` (CLI dir), then
   `session/prompt` (attached images as ACP image blocks); a send during the turn is another `session/prompt`: agy
   answers the earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last
   returns, then `session/close` → EOF (exit ≈ 0.12 s). -32000 "Authentication required" → `authenticate gemini-api-key`
-  when the Bridge has `GEMINI_API_KEY`, else "Antigravity is not signed in" to the App. Text streams from ACP; rows
+  when the Bridge has `GEMINI_API_KEY`, else "run `agy acp [--app-data-dir <dir>] --login`" (the OAuth login is per
+  app dir; it prints a Google URL) to the App. Text streams from ACP; rows
   (tool cards too) come from the transcript drain; the prompt rows of a Baton turn get `live:user:<turnId>` in order
   (`promptIds`, also applied to history pages). Approvals are allow_once / reject_once (no "for this session": a
   request names no stable resource; deny ends the turn). `elicitation/create` (ask_question's form: `qN` oneOf or
-  array, `qN_other` free text) → AskUserQuestion with structured answers. Interrupt = `session/cancel`.
+  array, `qN_other` free text) → AskUserQuestion with structured answers. Interrupt = `session/cancel`. Slash commands:
+  the last `available_commands_update` a Baton turn received in that folder.
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
