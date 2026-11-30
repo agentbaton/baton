@@ -10,7 +10,7 @@ jobs:
       matrix:
         include:
           - { name: main-26.6, ref: main, runner: macos-26, xcode: '26.6' }
-          - { name: pr-27.1, ref: duo-combined-size, runner: xcode-27, xcode: '27.1' }
+          - { name: pr-27.1, ref: debug/duo-combined-size, runner: xcode-27, xcode: '27.1' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
