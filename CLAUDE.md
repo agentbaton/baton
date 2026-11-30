@@ -293,7 +293,7 @@ Done:
   prompt or the last line; the Bridge drops the tail ones while the conversation runs) — 10 such turns in the 31 test
   conversations, all cancels/denies/kills. A command agy moved to a background task (result `RUNNING`) stays open, even
   past a later reply or prompt, until a `[Message] … Task id "<sid>/task-<step>" …` row reports it (`was canceled`
-  does not count); its rows are `#cutb<k>` and wait while the conversation runs (a steer before the task ends is not
+  does not count); its rows are `#cutb<k>` and wait while the conversation runs or a process holds it (a TUI turn's row is IDLE while its task runs) (a steer before the task ends is not
   cut). A turn that stored no reply and no open call (429 or a cancel mid-text look
   alike) is left as is; only a Baton cancel adds `[Request interrupted by user]` after its last row (in memory).
 - Status: the summary row stays RUNNING after its process was killed, so it counts only while the conversation (or
