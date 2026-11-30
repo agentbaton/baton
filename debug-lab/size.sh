@@ -17,4 +17,7 @@ W="$RUNNER_TEMP/ipa"; rm -rf "$W"; mkdir -p "$W/Payload"; cp -R "$APP" "$W/Paylo
   lipo -info "$BIN"; echo "minos: $(otool -l "$BIN" | grep -A3 LC_BUILD_VERSION | tr -s ' ' | tr '\n' ' ')"; } | tee -a "$OUT/result.txt"
 (cd "$APP" && find . -type f -exec stat -f '%z %N' {} + | sort -rn | head -40) > "$OUT/largest-files.txt"
 (cd "$APP" && for d in * ; do echo "$(du -sk "$d" | cut -f1)KB $d"; done | sort -rn) > "$OUT/top-level.txt"
+xcrun assetutil --info "$APP/Assets.car" > "$OUT/assets-info.json" 2>&1
+stat -f '%z Assets.car' "$APP/Assets.car" >> "$OUT/result.txt"
+plutil -p "$APP/Info.plist" | grep -A12 -i "icon" > "$OUT/icon-plist.txt"
 true
