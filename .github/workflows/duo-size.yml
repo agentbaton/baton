@@ -5,6 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   car26:
+    if: false
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -16,12 +17,10 @@ jobs:
         if: always()
         with: { name: car26, path: '${{ runner.temp }}/out' }
   size:
-    if: false
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: main-26.6, ref: main, runner: macos-26, xcode: '26.6' }
           - { name: pr-27.1, ref: debug/duo-combined-size, runner: xcode-27, xcode: '27.1' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
