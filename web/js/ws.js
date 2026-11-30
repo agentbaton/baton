@@ -153,6 +153,8 @@ if (window.visualViewport && _isMobile) {
     new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
   }
   syncSplit(true);
+  // A page restored from the back-forward cache counts as a load for main.mm, which resets its state.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) syncSplit(true); });
   // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
   window.__batonKeyboard = function (overlap, duration) {
     if (!_split) return;
