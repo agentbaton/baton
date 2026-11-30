@@ -17,7 +17,7 @@ import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { mapTool } from './dsh-extract.mjs';
 import { catalog, DSH_HOME, LOG, promptIds, readdir, SESSIONS } from './dsh-catalog.mjs';
-import { lockHolder, refreshLocks } from './dsh-locks.mjs';
+import { lockHolder, lockHolders, refreshLocks } from './dsh-locks.mjs';
 
 const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 const grants = new SessionGrants(path.join(BRIDGE_HOME, 'dsh-grants.json'));
@@ -92,7 +92,7 @@ class DshInteraction {
   async heldElsewhere(sid, file = findLog(sid)) {
     if (!file) return null;
     await refreshLocks(SESSIONS);
-    const holder = lockHolder(path.join(path.dirname(file), 'session.lock'));
+    const holder = lockHolder(path.join(path.dirname(file), 'session.lock'), lockHolders(SESSIONS));
     if (!holder || [...this.sessions.values()].some((s) => s.child?.pid === holder.pid)) return null;
     let cmd = '';
     try { cmd = fs.readFileSync(`/proc/${holder.pid}/cmdline`, 'utf8'); } catch {}

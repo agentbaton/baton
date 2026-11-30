@@ -16,6 +16,8 @@ const LIST = [
     resume: id => 'hermes --resume ' + id, features: plain },
   { id: 'kiro', label: 'Kiro', short: 'Kiro', icon: icon('kiro'), mono: false,
     resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && kiro-cli --resume-id ' + id, features: plain },
+  { id: 'agy', label: 'Antigravity', short: 'Antigravity', icon: icon('agy'), mono: false,
+    resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && agy --conversation ' + id, features: plain },
   { id: 'pi', label: 'Pi', short: 'Pi', icon: icon('pi'), mono: false,
     resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && pi --session ' + id, features: plain },
 ];

@@ -268,6 +268,40 @@ Done:
   while Baton's turn or another client holds the Session; returns the title the catalog then shows (re-read at once:
   Node's recursive watch misses a file replaced twice).
 
+### Antigravity (agy ≥ 1.5): `bridge/agy.mjs`, `bridge/agy-runtime.mjs`
+- Registered when `~/.gemini/antigravity-cli` (CLI) or `~/.gemini/antigravity` (desktop app) exists; the IDE's
+  `antigravity-ide` is read too. Storage id `agy:<conversation id>`. Catalog (`kind:'file'`): one record per
+  `<dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl` (the compact `transcript.jsonl` truncates outputs
+  and JSON-encodes arguments); an id in several dirs is shown from its newest copy, and Baton writes to that dir
+  (`agy acp --app-data-dir <dir>`). Title, cwd (`workspace_uris`), parent (subagents are children) and status come
+  from the dir's `conversation_summaries.db` (read-only, re-read when `data_version` moves); a desktop conversation
+  without a folder is in the virtual project `agy:app` ("Antigravity") and runs in its `brain/<id>/scratch`.
+- History: one row per step, by line (steps may be written out of order). `<USER_REQUEST>` is unwrapped; tool calls get
+  ids `<step>#<i>`, and GENERIC step k answers call k-P-1 of the nearest planner step P (results carry no call ids;
+  INVALID/ERROR = error); `thinking` → thinking block, `media` (uploads, screenshots) → image files. ERROR_MESSAGE
+  (API retries) → `system_event`, SYSTEM_MESSAGE (the restart notice each new process adds, task/subagent messages)
+  hidden. run_command → Bash, read_file → Read, write_file → Write, edit_file → Edit, search_web → WebSearch,
+  invoke_subagent → Agent, ask_question → AskUserQuestion, update_steps → TodoWrite, others `mcp__agy__<name>`.
+  Quota errors (429, streamed as text), denied or cancelled steps and partial replies never reach the transcript.
+- Status: the summary row stays RUNNING after its process was killed, so RUNNING counts only while the conversation (or
+  its parent) has a holder: the TUI and the desktop app flock `presence/<id>.lock` (`dsh-locks.mjs`, now one snapshot
+  per lock set); `agy acp` takes none. The row has no waiting state: needs_input only from Baton's own open requests.
+  An `agy acp` on the desktop dir reconciles that dir's rows at start (status `''`, older `last_modified_time`).
+- Interaction: one `agy acp` per Baton turn, `session/resume` (no replay) or `session/new` (CLI dir), then
+  `session/prompt` (attached images as ACP image blocks); a send during the turn is another `session/prompt`: agy
+  answers the earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last
+  returns, then `session/close` → EOF (exit ≈ 0.12 s). -32000 "Authentication required" → `authenticate gemini-api-key`
+  when the Bridge has `GEMINI_API_KEY`, else "Antigravity is not signed in" to the App. Text streams from ACP; rows
+  (tool cards too) come from the transcript drain; the prompt rows of a Baton turn get `live:user:<turnId>` in order
+  (`promptIds`, also applied to history pages). Approvals are allow_once / reject_once (no "for this session": a
+  request names no stable resource; deny ends the turn). `elicitation/create` (ask_question's form: `qN` oneOf or
+  array, `qN_other` free text) → AskUserQuestion with structured answers. Interrupt = `session/cancel`.
+- Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
+  IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
+  shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
+  CLI-dir conversations only (`resumable: false`). Rename/delete are not offered: ACP has neither; rename is TUI/app
+  only, delete also `agy conversations clean <id>` (not wired yet).
+
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.
 - Graph (below Changes, collapsed by default) draws real parent topology with an incremental lane layout

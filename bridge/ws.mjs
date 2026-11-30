@@ -1979,6 +1979,7 @@ export async function writerConflict(sessionId, takeover, expectedWriterPid, {
   if (!writer) return null;
   const held = (current) => ({ errorCode: `${runtime}_active_writer`, error: `The ${label} session is open elsewhere`, writer: current });
   if (!takeover) return held(writer);
+  if (writer.sendAnyway) return null; // the holder (an app) keeps running; nothing is stopped
   if (writer.pid !== Number(expectedWriterPid)) {
     return { errorCode: `${runtime}_writer_changed`, error: `The ${label} writer changed before takeover`, writer };
   }
