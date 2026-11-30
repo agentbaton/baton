@@ -4,17 +4,19 @@ on:
     branches: ['debug/duo-scenes']
 permissions: { contents: read, actions: read }
 jobs:
-  scenes:
-    strategy: { fail-fast: false, matrix: { kind: [duo] } }
+  land:
+    strategy: { fail-fast: false, matrix: { dev: ['iPhone 17 Pro Max', 'iPhone SE (3rd generation)'] } }
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 55
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v5
       - run: |
-          gh run download 46270225534 -R "$GITHUB_REPOSITORY" -n app27 -D "$RUNNER_TEMP/app27"
-          tar -xzf "$RUNNER_TEMP/app27/app.tgz" -C "$RUNNER_TEMP/app27"; ls "$RUNNER_TEMP/app27"
-      - run: debug-lab/scenes/run.sh ${{ matrix.kind }} "$RUNNER_TEMP/app27" "$RUNNER_TEMP/out"
+          A="$RUNNER_TEMP/apps"
+          gh run download 46347117081 -R "$GITHUB_REPOSITORY" -n appN -D "$A/appN"
+          gh run download 46233826191 -R "$GITHUB_REPOSITORY" -n app26 -D "$A/app26"
+          for d in appN app26; do tar -xzf "$A/$d/app.tgz" -C "$A/$d"; ls "$A/$d"; done
+      - run: debug-lab/scenes/run2.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" '${{ matrix.dev }}'
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: 'scenes-${{ matrix.kind }}', path: '${{ runner.temp }}/out' }
+        with: { name: 'land-${{ strategy.job-index }}', path: '${{ runner.temp }}/out' }
