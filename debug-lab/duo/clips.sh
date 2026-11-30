@@ -20,10 +20,10 @@ http.server.HTTPServer(('127.0.0.1', 8765), H).serve_forever()
 EOF
 CID=0; : > "$W/cmd"; python3 "$W/srv.py" "$W/cmd" & SP=$!
 cmd() { CID=$((CID+1)); printf '%s\n%s' "$CID" "$1" > "$W/cmd.tmp"; mv "$W/cmd.tmp" "$W/cmd"; note "cmd $CID $1"; sleep 1; }
-SESSION="location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11'"
+SESSION="(document.querySelector('[data-sid=\"6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11\"]')||document.querySelector('[data-sid]')).click()"
 FILES="document.querySelector('.project-files-entry[aria-label=\"Project files\"]').click()"
 NOFILES="window.deactivateProjectFiles&&window.deactivateProjectFiles()"
-HOME_="location.hash=''"
+HOME_="window.navigateUp&&window.navigateUp()"
 TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if 'Duo' in t['name']][-1])")
 RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any('Duo' in t['name'] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])")
 U=$(xcrun simctl create duo "$TYPE" "$RT"); t 60 xcrun simctl boot "$U"; t 300 xcrun simctl bootstatus "$U" -b > /dev/null; sleep 10
