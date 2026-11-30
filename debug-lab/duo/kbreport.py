@@ -50,6 +50,12 @@ for name in sorted(starts):
     def at(t):
         best = min(tr, key=lambda x: abs(x[0] - t)); return best[1]
     before, up, typed, after = at(marks['tap'] - 0.5), at(marks.get('up', marks['tap'] + 2)), at(marks.get('typed', marks['tap'] + 3)), at(marks.get('closed', marks['tap'] + 6))
+    shows = [k for t, k in kbn if 'WillShow' in k]
+    kbtop = None
+    if shows:
+        m = re.search(r'win=\{\{[-\d.]+, ([-\d.]+)\}', shows[-1]); kbtop = float(m.group(1)) if m else None
+    tb_up = bottom(up.get(target))
+    print(f'   keyboard top (window)={kbtop}  {target} bottom at up={tb_up}  flush={None if kbtop is None or tb_up is None else round(kbtop - tb_up, 1)} (0 = on the keyboard, >0 gap, <0 covered)')
     for label, r in (('before', before), ('up', up), ('typed', typed), ('closed', after)):
         vvb = r['vv'][1] + r['vv'][2]
         tb = bottom(r.get(target)); kbar = r.get('kbar')

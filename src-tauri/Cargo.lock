@@ -3795,6 +3795,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 [[package]]
 name = "swift-rs"
 version = "1.0.7"
+source = "git+https://github.com/agentbaton/swift-rs?rev=7a186a87f8e993430bb77ef601576f0cff8cd74e#7a186a87f8e993430bb77ef601576f0cff8cd74e"
 dependencies = [
  "base64 0.21.7",
  "serde",

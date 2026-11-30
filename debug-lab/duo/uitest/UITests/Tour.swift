@@ -68,11 +68,13 @@ final class Tour: XCTestCase {
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); log("tapped at \(x),\(y)")
         } else { log("target not found"); return }
         sample("open")
+        if !kb.exists { log("no keyboard after tap; waiting for a scripted focus"); sleep(3); sample("open2") }
         if env["FLOAT"] == "1", kb.exists {
             kb.pinch(withScale: 0.4, velocity: -2); sleep(2); log("after pinch kb=\(kb.exists ? kb.frame : .zero)")
         }
         mark("up"); save("up")
-        if terminal || !el.exists { app.typeText("hello lab") } else { el.typeText("hello lab") }
+        if !kb.exists { log("no keyboard: not typing") }
+        else if terminal || !el.exists { app.typeText("hello lab") } else { el.typeText("hello lab") }
         sleep(1); mark("typed"); save("typed")
         let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'commit this to'")).firstMatch
         mark("close")

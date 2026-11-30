@@ -63,7 +63,6 @@ except Exception: print('')"
 REC=""
 clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run testType
   local name=$1 v=$2 target=$3; shift 3
-  cmd "trace:45"
   local tap=""; [ "$target" = terminal ] && tap=$(term_center $v)
   local go="$W/go-$name"; rm -f "$go"
   local envs=(TEST_RUNNER_OUTDIR="$OUT/shots" TEST_RUNNER_TAG="$name" TEST_RUNNER_TARGET="$target" TEST_RUNNER_GO="$go")
@@ -77,7 +76,10 @@ clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run t
   xcrun simctl io "$U" recordVideo --codec=h264 $DISP --force "$OUT/video/$name.mp4" 2> "$D/rec-$name.txt" &
   REC=$!
   for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$name.txt" && break; sleep 0.1; done
-  note "rec-start $name"; touch "$go"
+  # The trace starts with the interaction (the test taps ~1 s after the go file).
+  echo "trace:22" > "$W/rot.cmd"; note "rec-start $name"; touch "$go"
+  # xterm without a backend may not take focus from a tap: focus its textarea from script as well.
+  [ "$target" = terminal ] && (sleep 3; echo "js:document.querySelector('#projectTerminalPage .xterm-helper-textarea')?.focus()" > "$W/rot.cmd") &
   wait $XP; note "clip $name rc=$? tap=[$tap]"
   sleep 1; kill -INT $REC; for _ in $(seq 100); do kill -0 $REC 2> /dev/null || break; sleep 0.2; done; note "rec-stop $name"
   shot "$name-end"
@@ -92,22 +94,25 @@ terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dum
 
 case $PROFILE in
   ipad11)
-    install A; session A; clip kb-1-ipad11-A-portrait-composer A composer; stop
+    install A; session A; clip kb-1-ipad11-A-portrait-fullscreen-composer A composer ORIENT=1; stop
     install N; session N
-    files; clip kb-1-ipad11-portrait-files-composer N composer
-    tools_off; clip kb-2-ipad11-floating-composer N composer FLOAT=1
-    hub; press "Capture Keyboard"; clip kb-2-ipad11-hwkb-composer N composer; press "Capture Keyboard"
+    clip kb-1-ipad11-N-portrait-fullscreen-composer N composer ORIENT=1
+    files; clip kb-1-ipad11-portrait-files-composer N composer ORIENT=1
+    terminal; clip kb-1-ipad11-portrait-terminal N terminal ORIENT=1
     ;;
   ipad13)
-    install A; session A; clip kb-1-ipad13-A-landscape-composer A composer ORIENT=3; stop
+    install A; session A; clip kb-1-ipad13-A-landscape-fullscreen-composer A composer ORIENT=3; stop
     install N; session N
+    clip kb-1-ipad13-N-landscape-fullscreen-composer N composer ORIENT=3
     files; clip kb-1-ipad13-landscape-files-composer N composer ORIENT=3
+    terminal; clip kb-1-ipad13-landscape-terminal N terminal ORIENT=3
     ;;
   iphone)
     for v in A N; do
       install $v; session $v
-      clip kb-6-iphone17pm-$v-portrait-composer $v composer
+      clip kb-6-iphone17pm-$v-portrait-composer $v composer ORIENT=1
       clip kb-6-iphone17pm-$v-landscape-composer $v composer ORIENT=3
+      clip kb-6-iphone17pm-$v-portrait2-composer $v composer ORIENT=1
       stop
     done
     ;;
@@ -116,8 +121,10 @@ case $PROFILE in
     DISP="--display=1"; clip kb-5-duo-outer-composer N composer
     press Open; DISP="--display=3"; cmd "dump-open"
     files; clip kb-3-duo-inner-landscape-files-composer N composer
+    terminal; clip kb-3-duo-inner-landscape-terminal N terminal
     press "Rotate Right"; cmd "dump-rotright"
     files; clip kb-3-duo-inner-portrait-files-composer N composer
+    terminal; clip kb-3-duo-inner-portrait-terminal N terminal
     tools_off; press "Partially Open"; cmd "dump-tabletop"
     clip kb-4-duo-tabletop-composer N composer
     press "Rotate Right"; sleep 3; cmd "dump-book"
