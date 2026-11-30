@@ -1804,14 +1804,16 @@ html[data-fold="book"] body.browse-view:not(.side-dock) :is(.active-grid, .recen
 html[data-fold="book"] body.browse-view:not(.side-dock) :is(.recent-project-list, .home-device-list, .list) > :not(.recent-project, .item) { grid-column: 1 / -1; }
 /* Vertical system bars (iOS 27.1, e.g. iPhone Duo outer display): like Safari, the top bar's
    controls become a rail in the inset column below the status area (--vbar-top, main.mm). */
+html.native-mobile-app[data-vbar="right"] body { --rail-w: var(--sar, env(safe-area-inset-right, 0px)); }
+html.native-mobile-app[data-vbar="left"] body { --rail-w: var(--sal, env(safe-area-inset-left, 0px)); }
 html.native-mobile-app[data-vbar] .top-bar {
   position: fixed; z-index: 300; right: 0; bottom: var(--sab, env(safe-area-inset-bottom, 0px));
-  top: max(var(--vbar-top, 0px), 8px); width: var(--sar, env(safe-area-inset-right, 0px));
+  top: max(var(--vbar-top, 0px), 8px); width: var(--rail-w);
   min-height: 0; padding: 0; flex-direction: column; justify-content: flex-start; gap: 8px;
   background: none; box-shadow: none;
 }
 html.native-mobile-app[data-vbar="left"] .top-bar {
-  right: auto; left: 0; width: var(--sal, env(safe-area-inset-left, 0px));
+  right: auto; left: 0;
 }
 html.native-mobile-app[data-vbar] .top-bar > * {
   flex-direction: column; flex: 0 0 auto; margin: 0; padding: 0; min-height: 0;

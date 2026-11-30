@@ -34,7 +34,10 @@ t 120 xcrun simctl install "$U" "$IN/app27/Baton.app"
 xcrun simctl spawn "$U" log stream --style compact --predicate 'eventMessage CONTAINS "BATONPROBE" OR eventMessage CONTAINS "Terminating app"' > "$D/probe.log" 2>&1 &
 LP=$!
 open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20
-t 30 xcrun simctl launch "$U" com.batonai.app > /dev/null; sleep 15
+t 30 xcrun simctl launch "$U" com.batonai.app > "$D/launch.txt" 2>&1; note "launch: $(cat "$D/launch.txt")"; sleep 15
+if pgrep -f "Baton.app/Baton" > /dev/null; then note "alive after launch"; else note "NOT-RUNNING after launch"
+  t 40 xcrun simctl launch --console-pty "$U" com.batonai.app > "$D/console.txt" 2>&1; note "console relaunch rc=$?"
+  t 30 xcrun simctl launch "$U" com.batonai.app >> "$D/launch.txt" 2>&1; sleep 12; fi
 DHP=$(pgrep -x DeviceHub | head -1); note "DeviceHub pid=$DHP"
 press() { t 30 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1; note "press $1: $(tail -1 "$D/clicks.txt")"; }
 N=0
@@ -51,7 +54,7 @@ shot 00-home-closed
 CLIP=c1-outer-home-session-files; rec 1; sleep 1.5; cmd "$SESSION"; sleep 2.5; cmd "$FILES"; sleep 2.5; cmd "$NOFILES"; sleep 1.5; stop
 shot 01-outer-session; cmd "$FILES"; sleep 2; shot 02-outer-files
 # 2. unfold with Files open
-CLIP=c2-unfold-files; rec 1 3; sleep 1.5; press Open; sleep 7; stop
+CLIP=c2-unfold-files; rec 3; sleep 1.5; press Open; sleep 7; stop
 shot 03-open-files-docked
 # 3. Open -> Rotate Right (inner portrait) with Files docked
 CLIP=c3-rotate-inner-files; rec 3; sleep 1.5; press "Rotate Right"; sleep 6; stop
@@ -68,11 +71,12 @@ press "Partially Open"; sleep 4; shot 09-tabletop-session; press Open; sleep 3
 rot4; shot 10-open-landscape-back2
 # 6. fold back with a docked tool
 cmd "$FILES"; sleep 3; shot 11-open-files-docked-again
-CLIP=c6-fold-back; rec 1 3; sleep 1.5; press Closed; sleep 6; stop
+CLIP=c6-fold-back; rec 1; sleep 1.5; press Closed; sleep 6; stop
 shot 12-closed-after-fold
 cmd "$HOME_"; sleep 3; shot 13-closed-home
 pgrep -f "Baton.app/Baton" > /dev/null && note alive || note NOT-RUNNING
 kill $LP $SP 2>/dev/null; pkill -f "log stream"
-find ~/Library/Logs/DiagnosticReports -name "Baton*" -exec cp {} "$D/" \; 2>/dev/null
+t 90 xcrun simctl spawn "$U" log show --last 20m --style compact --predicate 'process == "Baton" OR eventMessage CONTAINS "com.batonai"' > "$D/log-baton.txt" 2>&1
+find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/Logs/CrashReporter" -name "Baton*" -exec cp {} "$D/" \; 2>/dev/null
 t 60 xcrun simctl shutdown all
 exit 0

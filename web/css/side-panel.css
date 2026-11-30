@@ -34,6 +34,12 @@ body.side-dock-fold .side-dock-handle { display: none; }
 /* The panel owns the right edge; the chat keeps only the left inset. */
 body.side-dock:not(.side-dock-max) > :is(.top-bar, #breadcrumb, #content, #input-bar) { --sar: 0px; }
 body.side-dock:not(.side-dock-max) > :is(#projectTerminalPage, #gitStatusPage, #projectFilesPage, #internalBrowserPage, #fileOverlay) { --sal: 0px; }
+/* Tabletop: the grip sits in the upper half, not on the fold. */
+html[data-fold="tabletop"] .side-dock-handle::before { top: calc(var(--fold-y) / 2); }
+/* A right rail (html[data-vbar]) keeps its column: the panel ends at it. */
+html[data-vbar="right"] body.side-dock:not(.side-dock-max) > :is(#projectTerminalPage, #gitStatusPage, #projectFilesPage, #internalBrowserPage, #fileOverlay) {
+  right: var(--rail-w); width: calc(var(--side-w) - var(--rail-w)); --sar: 0px;
+}
 /* Touch has no hover: a 24px hit area with a visible grip. */
 @media (pointer: coarse) {
   .side-dock-handle { width: 24px; }
