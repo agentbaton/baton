@@ -1,0 +1,97 @@
+// Lab-only dylib (DYLD_INSERT_LIBRARIES): verification probe. Logs "ROTLAB" lines: native window/webview geometry,
+// skeleton overlay, scene state, and the page's #content scroll state, data-* hints, --sa* values, __skelReady,
+// plus the scroll/resize/touch events since the last dump. Dumps every 0.5 s for the first 15 s, on every orientation
+// change (+0.1/0.6/1.5/3 s) and on "<tag>" in $ROTLAB_CMD ("request" asks for a second scene instead).
+#import <UIKit/UIKit.h>
+#import <WebKit/WebKit.h>
+#import <objc/runtime.h>
+
+#define LOG(fmt, ...) NSLog(@"ROTLAB " fmt, ##__VA_ARGS__)
+
+static WKWebView *find_wv(UIView *v) {
+    if ([v isKindOfClass:WKWebView.class]) return (WKWebView *)v;
+    for (UIView *s in v.subviews) { WKWebView *w = find_wv(s); if (w) return w; }
+    return nil;
+}
+
+static NSString *const JS = @"(function(){var c=document.getElementById('content');var b=document.getElementById('scroll-bottom-btn');var vv=visualViewport;"
+    "if(!window.__rot){window.__rot=[];var rec=function(e){var c=document.getElementById('content');var t=e.target;"
+    "window.__rot.push([Math.round(performance.now()),e.type,t===c?'content':(t&&(t.id||t.nodeName))||'win',c?Math.round(c.scrollTop):-1,c?c.scrollHeight:-1,c?c.clientHeight:-1,innerWidth,innerHeight,Math.round(vv.height)]);"
+    "if(window.__rot.length>300)window.__rot.shift();};"
+    "document.addEventListener('scroll',rec,true);window.addEventListener('resize',rec);vv.addEventListener('resize',rec);window.addEventListener('orientationchange',rec);"
+    "['touchstart','touchmove','pointerdown','wheel'].forEach(function(n){document.addEventListener(n,rec,true);});}"
+    "var de=document.documentElement,tb=document.querySelector('.top-bar');"
+    "return JSON.stringify({t:Math.round(performance.now()),ready:!!window.__skelReady,path:location.pathname+location.hash.slice(0,10),"
+    "ds:Object.assign({},de.dataset),sa:['--sat','--sab','--sal','--sar'].map(function(k){return de.style.getPropertyValue(k)||'-';}),"
+    "tbTop:tb?Math.round(tb.getBoundingClientRect().top):null,tbPad:tb?getComputedStyle(tb).paddingTop:null,iw:innerWidth,ih:innerHeight,vv:[vv.width,vv.height,vv.offsetTop],"
+    "st:c&&Math.round(c.scrollTop),sh:c&&c.scrollHeight,ch:c&&c.clientHeight,gap:c&&Math.round(c.scrollHeight-c.clientHeight-c.scrollTop),"
+    "btn:b&&b.className,ev:window.__rot.splice(0)});})()";
+
+static void dump(NSString *tag) {
+    UIApplication *app = UIApplication.sharedApplication;
+    for (UIScene *sc in app.connectedScenes) {
+        if (![sc isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *w in ((UIWindowScene *)sc).windows) {
+            WKWebView *wv = find_wv(w);
+            if (!wv) continue;
+            UIScrollView *sv = wv.scrollView;
+            BOOL edge = NO;
+            if (@available(iOS 26.0, *)) edge = !sv.topEdgeEffect.hidden;
+            LOG(@"%@ native skel=%d multi=%d scenes=%lu state=%ld orient=%ld win=%@ safe=%@ addl=%@ wv=%@ wvsafe=%@ cs=%@ off=%@ topEdge=%d",
+                tag, [w viewWithTag:0x5EE1] != nil, app.supportsMultipleScenes, (unsigned long)app.connectedScenes.count,
+                (long)sc.activationState, (long)((UIWindowScene *)sc).effectiveGeometry.interfaceOrientation, NSStringFromCGRect(w.bounds),
+                NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
+                NSStringFromCGRect(wv.frame), NSStringFromUIEdgeInsets(wv.safeAreaInsets), NSStringFromCGSize(sv.contentSize),
+                NSStringFromCGPoint(sv.contentOffset), edge);
+            [wv evaluateJavaScript:JS completionHandler:^(id r, NSError *e) {
+                NSString *s = [r isKindOfClass:NSString.class] ? r : [NSString stringWithFormat:@"err %@", e.localizedDescription];
+                for (NSUInteger i = 0; i < s.length; i += 700)
+                    LOG(@"%@ js[%lu] %@", tag, (unsigned long)(i / 700), [s substringWithRange:NSMakeRange(i, MIN(700, s.length - i))]);
+            }];
+        }
+    }
+}
+
+static void request_second(void) {
+    UIApplication *app = UIApplication.sharedApplication;
+    LOG(@"request second scene multi=%d scenes=%lu open=%lu", app.supportsMultipleScenes, (unsigned long)app.connectedScenes.count,
+        (unsigned long)app.openSessions.count);
+    [app activateSceneSessionForRequest:[UISceneSessionActivationRequest request]
+                           errorHandler:^(NSError *e) { LOG(@"request error %@", e); }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        LOG(@"after request scenes=%lu open=%lu", (unsigned long)app.connectedScenes.count, (unsigned long)app.openSessions.count);
+    });
+}
+
+__attribute__((constructor)) static void rot_init(void) {
+    __block int n = 0;
+    dispatch_async(dispatch_get_main_queue(), ^{ [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications]; });
+    [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        int k = ++n;
+        LOG(@"orientation-change #%d device=%ld", k, (long)UIDevice.currentDevice.orientation);
+        for (NSNumber *d in @[@0.1, @0.6, @1.5, @3.0])
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                dump([NSString stringWithFormat:@"rot%d+%.1f", k, d.doubleValue]);
+            });
+    }];
+    for (NSString *name in @[UISceneWillConnectNotification, UISceneDidDisconnectNotification, UISceneDidEnterBackgroundNotification,
+                             UISceneWillEnterForegroundNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+            usingBlock:^(NSNotification *note) { LOG(@"scene %@ scenes=%lu", name, (unsigned long)UIApplication.sharedApplication.connectedScenes.count); }];
+    NSString *cmd = NSProcessInfo.processInfo.environment[@"ROTLAB_CMD"];
+    dispatch_source_t t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), 100 * NSEC_PER_MSEC, 20 * NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(t, ^{
+        static int ticks = 0;
+        if (++ticks % 5 == 0 && ticks <= 150) dump([NSString stringWithFormat:@"boot%02d", ticks / 5]);
+        NSString *c = cmd ? [NSString stringWithContentsOfFile:cmd encoding:NSUTF8StringEncoding error:nil] : nil;
+        if (!c.length) return;
+        [NSFileManager.defaultManager removeItemAtPath:cmd error:nil];
+        c = [c stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([c isEqualToString:@"request"]) request_second(); else dump(c);
+    });
+    dispatch_resume(t);
+    objc_setAssociatedObject(NSProcessInfo.processInfo, "rot", t, OBJC_ASSOCIATION_RETAIN);
+    LOG(@"loaded");
+}

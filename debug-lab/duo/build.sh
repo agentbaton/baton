@@ -16,6 +16,7 @@ node "$L/build.mjs" en
 npm run build
 mkdir -p src-tauri/gen/apple/assets
 WRAP=""; case "$XC" in 27*) WRAP="$PWD/debug-lab/duo:";; esac
+[ -n "${NOWRAP:-}" ] && WRAP="" && echo "no swift wrapper (swift-rs patch)"
 PBX=src-tauri/gen/apple/baton.xcodeproj/project.pbxproj
 OPT="$PWD/src-tauri/gen/apple/ci_scripts/tauri-options.mjs"
 NODEDIR="$(dirname "$(which node)")"

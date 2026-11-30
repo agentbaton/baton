@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <libkern/OSByteOrder.h>
 
 static int _baton_swizzle_attempts = 0;
@@ -10,6 +11,8 @@ static char _baton_skeleton_installed_key;
 static char _baton_skeleton_controller_key;
 static char _baton_safe_area_script_installed_key;
 static char _baton_appearance_installed_key;
+static char _baton_page_load_observer_key;
+static void baton_observe_page_loads(WKWebView *wv);
 
 static NSDictionary *baton_saved_appearance(void) {
     return [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"baton-appearance"] ?: @{};
@@ -416,6 +419,37 @@ static void baton_install_kb_swizzle(void) {
 // real inset values as CSS custom properties (--sat/--sab/--sal/--sar) since
 // env() becomes 0.
 // Only applies when WKContentView height < window height (bug is present).
+// iOS 27.1 layout hints for the page: the edge where system bars go vertical (iPhone Duo outer
+// display) and an active fold. A division counts as a fold only when it spans the web view;
+// the outer display's camera and status column are reserved regions too.
+static NSString *baton_layout_hints_js(WKWebView *wv) {
+    NSString *vbar = @"", *fold = @"";
+    CGRect f = CGRectZero;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        BOOL rtl = wv.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+        UIVerticalBarEdge edge = wv.traitCollection.verticalBarEdge;
+        if (edge == UIVerticalBarEdgeTrailing) vbar = rtl ? @"left" : @"right";
+        else if (edge == UIVerticalBarEdgeLeading) vbar = rtl ? @"right" : @"left";
+        CGSize size = wv.bounds.size;
+        for (UIViewReservedRegion *region in [wv reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind]) {
+            if (!region.isActive) continue;
+            CGRect r = region.frame;
+            if (CGRectGetHeight(r) >= size.height - 1) fold = @"book";
+            else if (CGRectGetWidth(r) >= size.width - 1) fold = @"tabletop";
+            else continue;
+            f = r;
+            break;
+        }
+    }
+#endif
+    return [NSString stringWithFormat:
+        @"'%@'?d.setAttribute('data-vbar','%@'):d.removeAttribute('data-vbar');"
+         "[%.1f,%.1f,%.1f,%.1f].forEach(function(v,i){s.setProperty('--fold-'+'xywh'[i],v+'px');});"
+         "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');",
+        vbar, vbar, f.origin.x, f.origin.y, f.size.width, f.size.height, fold, fold];
+}
+
 static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
     if (!wv) return;
     baton_install_appearance_bridge(wv);
@@ -450,13 +484,14 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
          "var v='%.0f,%.0f,%.0f,%.0f';"
          "try{localStorage.setItem('__baton_safe_area',v);}catch(e){}"
          "var a=v.split(',');"
-         "var s=document.documentElement.style;"
+         "var d=document.documentElement,s=d.style;"
          "s.setProperty('--sat',a[0]+'px');"
          "s.setProperty('--sab',a[1]+'px');"
          "s.setProperty('--sal',a[2]+'px');"
          "s.setProperty('--sar',a[3]+'px');"
+         "%@"
          "})()",
-        sa.top, sa.bottom, sa.left, sa.right];
+        sa.top, sa.bottom, sa.left, sa.right, baton_layout_hints_js(wv)];
     [wv evaluateJavaScript:js completionHandler:nil];
 }
 
@@ -499,6 +534,9 @@ static void baton_fix_viewport(void) {
     checkWv.scrollView.scrollEnabled = NO;
     checkWv.scrollView.bounces = NO;
     checkWv.scrollView.alwaysBounceVertical = NO;
+    // The iOS 27 SDK blurs content under the status bar; the page draws its own top bar.
+    if (@available(iOS 26.0, *)) checkWv.scrollView.topEdgeEffect.hidden = YES;
+    baton_observe_page_loads(checkWv);
 
     CGFloat contentH = checkWv.scrollView.contentSize.height;
     CGFloat windowH = kw.bounds.size.height;
@@ -533,22 +571,76 @@ static void baton_schedule_viewport_refresh(void) {
         dispatch_get_main_queue(), ^{ baton_fix_viewport(); });
 }
 
+// Folding, rotation, Split View and Stage Manager all resize the window or change its insets
+// without necessarily changing the device orientation, so a window-sized view reports them.
+static BOOL _baton_refresh_pending = NO;
+static void baton_request_viewport_refresh(void) {
+    if (_baton_refresh_pending) return;
+    _baton_refresh_pending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        _baton_refresh_pending = NO;
+        baton_schedule_viewport_refresh();
+    });
+}
+
+@interface BatonLayoutSentinel : UIView
+@end
+@implementation BatonLayoutSentinel {
+    CGSize _size;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (CGSizeEqualToSize(_size, self.bounds.size)) return;
+    _size = self.bounds.size;
+    baton_request_viewport_refresh();
+}
+- (void)safeAreaInsetsDidChange {
+    [super safeAreaInsetsDidChange];
+    baton_request_viewport_refresh();
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    baton_request_viewport_refresh();
+}
+@end
+
+static char _baton_sentinel_key;
+static void baton_install_layout_sentinel(UIWindow *window) {
+    if (!window || objc_getAssociatedObject(window, &_baton_sentinel_key)) return;
+    BatonLayoutSentinel *sentinel = [[BatonLayoutSentinel alloc] initWithFrame:window.bounds];
+    sentinel.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    sentinel.userInteractionEnabled = NO;
+    [window insertSubview:sentinel atIndex:0];
+    objc_setAssociatedObject(window, &_baton_sentinel_key, sentinel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+// A value evaluated before the page finished loading is lost with that document, so every load
+// gets the current values again (the first launch has nothing in localStorage yet).
+@interface BatonPageLoadObserver : NSObject
+@end
+@implementation BatonPageLoadObserver
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+                        change:(NSDictionary *)change context:(void *)context {
+    if (![(WKWebView *)object isLoading]) baton_request_viewport_refresh();
+}
+@end
+
+static void baton_observe_page_loads(WKWebView *wv) {
+    if (objc_getAssociatedObject(wv, &_baton_page_load_observer_key)) return;
+    BatonPageLoadObserver *observer = [BatonPageLoadObserver new];
+    [wv addObserver:observer forKeyPath:@"loading" options:0 context:NULL];
+    objc_setAssociatedObject(wv, &_baton_page_load_observer_key, observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void baton_install_viewport_refresh_observers(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
-        NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
-        void (^refresh)(__unused NSNotification *) = ^(__unused NSNotification *note) {
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
+                                                          object:nil
+                                                           queue:[NSOperationQueue mainQueue]
+                                                      usingBlock:^(__unused NSNotification *note) {
             baton_schedule_viewport_refresh();
-        };
-        [center addObserverForName:UIDeviceOrientationDidChangeNotification
-                           object:nil
-                            queue:[NSOperationQueue mainQueue]
-                       usingBlock:refresh];
-        [center addObserverForName:UIApplicationDidBecomeActiveNotification
-                           object:nil
-                            queue:[NSOperationQueue mainQueue]
-                       usingBlock:refresh];
+        }];
     });
 }
 
@@ -706,6 +798,48 @@ static BOOL baton_is_main_window(UIWindow *window) {
     return window && window.windowLevel == UIWindowLevelNormal;
 }
 
+// iOS 27 SDK apps must use the scene life cycle. With one scene (no second window on iPad or
+// iPhone Duo) Tao keeps its single-window path and creates the window at didFinishLaunching,
+// before the scene exists; the scene adopts it here.
+static NSHashTable<UIWindow *> *_baton_sceneless_windows;
+
+static void baton_adopt_window(UIWindow *window) {
+    if (window.windowScene) return;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            window.windowScene = (UIWindowScene *)scene;
+            return;
+        }
+    }
+    if (!_baton_sceneless_windows) _baton_sceneless_windows = [NSHashTable weakObjectsHashTable];
+    [_baton_sceneless_windows addObject:window];
+}
+
+@interface BatonSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+
+@implementation BatonSceneDelegate
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
+      options:(UISceneConnectionOptions *)options {
+    for (UIWindow *window in _baton_sceneless_windows.allObjects) {
+        window.windowScene = (UIWindowScene *)scene;
+        [window makeKeyAndVisible];
+    }
+    [_baton_sceneless_windows removeAllObjects];
+}
+
+// Tao's suspend/resume events come from these app-delegate callbacks, which scenes replace.
+- (void)baton_forward:(SEL)selector {
+    UIApplication *app = UIApplication.sharedApplication;
+    if ([app.delegate respondsToSelector:selector]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(app.delegate, selector, app);
+    }
+}
+- (void)sceneWillResignActive:(UIScene *)scene { [self baton_forward:@selector(applicationWillResignActive:)]; }
+- (void)sceneWillEnterForeground:(UIScene *)scene { [self baton_forward:@selector(applicationWillEnterForeground:)]; }
+- (void)sceneDidEnterBackground:(UIScene *)scene { [self baton_forward:@selector(applicationDidEnterBackground:)]; }
+@end
+
 // Install the app-owned skeleton through every UIWindow visibility path used by
 // Tao. Tao resets rootViewController during startup, so each reset must also
 // bring an existing overlay back above the new root view.
@@ -748,6 +882,8 @@ static void baton_install_window_skeleton_swizzle(void) {
                 ((void (*)(id, SEL, UIViewController *))rootOriginal)(
                     window, rootSel, controller);
                 if (baton_is_main_window(window)) {
+                    baton_adopt_window(window);
+                    baton_install_layout_sentinel(window);
                     baton_attach_skeleton_overlay(window);
                 }
             });
@@ -798,36 +934,6 @@ static void baton_install_skeleton_overlay(void) {
     baton_attach_skeleton_overlay(kw);
 }
 
-// LAB PROBE (debug branch only): window geometry, safe area, reserved regions, vertical bar edge.
-static void baton_probe(void) {
-    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
-        if (![sc isKindOfClass:[UIWindowScene class]]) continue;
-        UIWindowScene *ws = (UIWindowScene *)sc;
-        for (UIWindow *w in ws.windows) {
-            UIView *v = w.rootViewController.view ?: w;
-            NSMutableString *r = [NSMutableString string];
-            if (@available(iOS 27.1, *)) {
-                for (UIViewReservedRegionKind *k in @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind]) {
-                    for (UIViewReservedRegion *g in [v reservedRegionsOfKind:k options:UIViewReservedRegionQueryOptionsIncludeInactive]) {
-                        [r appendFormat:@"%@ %@ m=%@ active=%d; ", k == UIViewReservedRegionKind.occlusionRegionKind ? @"occ" : @"div",
-                            NSStringFromCGRect(g.frame), NSStringFromUIEdgeInsets(g.margins), g.isActive];
-                    }
-                }
-                [r appendFormat:@"vbar=%ld", (long)w.traitCollection.verticalBarEdge];
-            }
-            WKWebView *wv = baton_find_webview_in_view(v);
-            NSLog(@"BATONPROBE scene=%@ state=%ld win=%@ key=%d safe=%@ addl=%@ vsafe=%@ sb=%@ screen=%@ size=%ld/%ld orient=%ld wv=%@ wvsafe=%@ %@",
-                [ws.session.persistentIdentifier substringToIndex:6], (long)ws.activationState, NSStringFromCGRect(w.bounds), w.isKeyWindow,
-                NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
-                NSStringFromUIEdgeInsets(v.safeAreaInsets), NSStringFromCGRect(ws.statusBarManager.statusBarFrame),
-                NSStringFromCGRect(ws.screen.bounds), (long)w.traitCollection.horizontalSizeClass, (long)w.traitCollection.verticalSizeClass,
-                (long)ws.effectiveGeometry.interfaceOrientation, wv ? NSStringFromCGRect(wv.frame) : @"-",
-                wv ? NSStringFromUIEdgeInsets(wv.safeAreaInsets) : @"-", r);
-        }
-    }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
-}
-
 int main(int argc, char * argv[]) {
 	[WKWebView class]; // force-load WebKit framework
 	baton_install_window_skeleton_swizzle();
@@ -839,7 +945,6 @@ int main(int argc, char * argv[]) {
 	dispatch_async(dispatch_get_main_queue(), ^{ baton_fix_viewport(); });
 	// The system writes or refreshes the launch snapshots during the first seconds after launch.
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_sync_launch_snapshots(); });
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ baton_probe(); });
 	ffi::start_app();
 	return 0;
 }
