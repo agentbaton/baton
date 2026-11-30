@@ -22,7 +22,7 @@ static NSString *const JS = @"(function(){var c=document.getElementById('content
     "['touchstart','touchmove','pointerdown','wheel'].forEach(function(n){document.addEventListener(n,rec,true);});}"
     "var de=document.documentElement,tb=document.querySelector('.top-bar');"
     "return JSON.stringify({t:Math.round(performance.now()),ready:!!window.__skelReady,path:location.pathname+location.hash.slice(0,10),"
-    "ds:Object.assign({},de.dataset),sa:['--sat','--sab','--sal','--sar'].map(function(k){return de.style.getPropertyValue(k)||'-';}),"
+    "ds:Object.assign({},de.dataset),sa:['--sat','--sab','--sal','--sar','--vbar-top'].map(function(k){return de.style.getPropertyValue(k)||'-';}),"
     "tbTop:tb?Math.round(tb.getBoundingClientRect().top):null,tbPad:tb?getComputedStyle(tb).paddingTop:null,iw:innerWidth,ih:innerHeight,vv:[vv.width,vv.height,vv.offsetTop],"
     "st:c&&Math.round(c.scrollTop),sh:c&&c.scrollHeight,ch:c&&c.clientHeight,gap:c&&Math.round(c.scrollHeight-c.clientHeight-c.scrollTop),"
     "btn:b&&b.className,ev:window.__rot.splice(0)});})()";

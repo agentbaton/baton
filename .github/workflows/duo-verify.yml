@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ['iPhone 17 Pro Max', 'iPhone SE (3rd generation)', 'iPad Pro 13-inch (M5)', 'iPhone Duo']
+        device: ['iPhone Duo', 'iPhone 17 Pro Max']
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5

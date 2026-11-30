@@ -413,61 +413,65 @@ static void baton_install_kb_swizzle(void) {
     }
 }
 
+// iOS 27.1 layout hints for the page: the edge where system bars go vertical (iPhone Duo outer
+// display), where that edge's status/camera area ends, and an active fold. A division counts as
+// a fold only when it spans the web view; the outer display's camera and status column are
+// reserved regions too.
+typedef struct { NSString *vbar; CGFloat vbarTop; NSString *fold; CGRect foldFrame; } BatonLayoutHints;
+
+static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
+    BatonLayoutHints h = {@"", 0, @"", CGRectZero};
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        BOOL rtl = wv.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+        UIVerticalBarEdge edge = wv.traitCollection.verticalBarEdge;
+        if (edge == UIVerticalBarEdgeTrailing) h.vbar = rtl ? @"left" : @"right";
+        else if (edge == UIVerticalBarEdgeLeading) h.vbar = rtl ? @"right" : @"left";
+        CGSize size = wv.bounds.size;
+        for (UIViewReservedRegionKind *kind in @[UIViewReservedRegionKind.occlusionRegionKind,
+                                                 UIViewReservedRegionKind.divisionRegionKind]) {
+            for (UIViewReservedRegion *region in [wv reservedRegionsOfKind:kind]) {
+                if (!region.isActive) continue;
+                CGRect r = region.frame;
+                BOOL onBarEdge = [h.vbar isEqual:@"right"] ? CGRectGetMaxX(r) >= size.width - 1
+                    : [h.vbar isEqual:@"left"] && CGRectGetMinX(r) <= 1;
+                if (onBarEdge && CGRectGetHeight(r) < size.height - 1) h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
+                if (h.fold.length || ![kind isEqual:UIViewReservedRegionKind.divisionRegionKind]) continue;
+                if (CGRectGetHeight(r) >= size.height - 1) h.fold = @"book";
+                else if (CGRectGetWidth(r) >= size.width - 1) h.fold = @"tabletop";
+                if (h.fold.length) h.foldFrame = r;
+            }
+        }
+    }
+#endif
+    return h;
+}
+
 // WebKit bug (Bug 306465, 254868): viewport-fit=cover doesn't extend CSS viewport
 // past safe area on some iOS versions. Workaround: negate safeAreaInsets via
 // additionalSafeAreaInsets so WebKit calculates viewport = full screen. Then inject
 // real inset values as CSS custom properties (--sat/--sab/--sal/--sar) since
 // env() becomes 0.
 // Only applies when WKContentView height < window height (bug is present).
-// iOS 27.1 layout hints for the page: the edge where system bars go vertical (iPhone Duo outer
-// display) and an active fold. A division counts as a fold only when it spans the web view;
-// the outer display's camera and status column are reserved regions too.
-static NSString *baton_layout_hints_js(WKWebView *wv) {
-    NSString *vbar = @"", *fold = @"";
-    CGRect f = CGRectZero;
-#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
-    if (@available(iOS 27.1, *)) {
-        BOOL rtl = wv.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-        UIVerticalBarEdge edge = wv.traitCollection.verticalBarEdge;
-        if (edge == UIVerticalBarEdgeTrailing) vbar = rtl ? @"left" : @"right";
-        else if (edge == UIVerticalBarEdgeLeading) vbar = rtl ? @"right" : @"left";
-        CGSize size = wv.bounds.size;
-        for (UIViewReservedRegion *region in [wv reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind]) {
-            if (!region.isActive) continue;
-            CGRect r = region.frame;
-            if (CGRectGetHeight(r) >= size.height - 1) fold = @"book";
-            else if (CGRectGetWidth(r) >= size.width - 1) fold = @"tabletop";
-            else continue;
-            f = r;
-            break;
-        }
-    }
-#endif
-    return [NSString stringWithFormat:
-        @"'%@'?d.setAttribute('data-vbar','%@'):d.removeAttribute('data-vbar');"
-         "[%.1f,%.1f,%.1f,%.1f].forEach(function(v,i){s.setProperty('--fold-'+'xywh'[i],v+'px');});"
-         "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');",
-        vbar, vbar, f.origin.x, f.origin.y, f.size.width, f.size.height, fold, fold];
-}
-
 static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
     if (!wv) return;
     baton_install_appearance_bridge(wv);
 
     // Install one reload-safe bootstrap. The immediate update below stores the
-    // latest orientation's values, and future page loads restore them before
-    // first paint without accumulating one WKUserScript per rotation.
+    // latest values, and future page loads restore them before first paint
+    // without accumulating one WKUserScript per change.
     if (!objc_getAssociatedObject(wv, &_baton_safe_area_script_installed_key)) {
         NSString *bootstrap =
             @"(function(){try{"
              "var v=localStorage.getItem('__baton_safe_area');"
              "if(!v)return;"
              "var a=v.split(',');"
-             "var s=document.documentElement.style;"
+             "var d=document.documentElement,s=d.style;"
              "s.setProperty('--sat',a[0]+'px');"
              "s.setProperty('--sab',a[1]+'px');"
              "s.setProperty('--sal',a[2]+'px');"
              "s.setProperty('--sar',a[3]+'px');"
+             "if(a[4]){s.setProperty('--vbar-top',a[5]+'px');d.setAttribute('data-vbar',a[4]);}"
              "}catch(e){}})()";
         WKUserScript *script = [[WKUserScript alloc]
             initWithSource:bootstrap
@@ -479,9 +483,11 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
+    BatonLayoutHints h = baton_layout_hints(wv);
+    CGRect f = h.foldFrame;
     NSString *js = [NSString stringWithFormat:
         @"(function(){"
-         "var v='%.0f,%.0f,%.0f,%.0f';"
+         "var v='%.0f,%.0f,%.0f,%.0f,%@,%.0f';"
          "try{localStorage.setItem('__baton_safe_area',v);}catch(e){}"
          "var a=v.split(',');"
          "var d=document.documentElement,s=d.style;"
@@ -489,9 +495,13 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
          "s.setProperty('--sab',a[1]+'px');"
          "s.setProperty('--sal',a[2]+'px');"
          "s.setProperty('--sar',a[3]+'px');"
-         "%@"
+         "s.setProperty('--vbar-top',a[5]+'px');"
+         "a[4]?d.setAttribute('data-vbar',a[4]):d.removeAttribute('data-vbar');"
+         "[%.1f,%.1f,%.1f,%.1f].forEach(function(n,i){s.setProperty('--fold-'+'xywh'[i],n+'px');});"
+         "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');"
          "})()",
-        sa.top, sa.bottom, sa.left, sa.right, baton_layout_hints_js(wv)];
+        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop,
+        f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
     [wv evaluateJavaScript:js completionHandler:nil];
 }
 
