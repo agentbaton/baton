@@ -41,6 +41,8 @@ final class Tour: XCTestCase {
 
     func testHome() { rotate() }
 
+    func testLand() { save("portrait"); turn(.landscapeLeft, "landL"); turn(.landscapeRight, "landR"); turn(.portrait, "portrait2") }
+
     func testRotate3() { rotate(); rotate("-r2"); rotate("-r3") }
 
     // Composer keyboard open, type, close (tap on the message list).

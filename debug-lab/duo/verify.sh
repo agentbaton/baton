@@ -69,7 +69,15 @@ for V in $VARIANTS; do
   uitest "$V-kb" testKeyboard; cmd "after-kb"
   # 5: second scene request.
   cmd "request"; sleep 5; cmd "after-request"; shot "$V-request"
-  stop; sleep 2; kill $LP 2> /dev/null
+  stop
+  # Lab fallbacks for the landscape safe area (iPhone, PR build only): applied after launch, then rotated.
+  if [ $V = N ] && [ $DUO = 0 ] && [ $IPAD = 0 ]; then
+    for f in reroot attempt; do
+      scene 1; launch "$V-fb-$f"; sleep 12; cmd "$f"; cmd "fb-$f-portrait"
+      uitest "$V-fb-$f" testLand; cmd "fb-$f-after"; stop
+    done
+  fi
+  sleep 2; kill $LP 2> /dev/null
 done
 find ~/Library/Logs/DiagnosticReports -name "Baton*" -exec cp {} "$D/" \; 2> /dev/null
 ls "$OUT/shots" | wc -l

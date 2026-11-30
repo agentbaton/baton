@@ -43,7 +43,8 @@ static void dump(NSString *tag) {
                 NSStringFromUIEdgeInsets(w.safeAreaInsets), NSStringFromUIEdgeInsets(w.rootViewController.additionalSafeAreaInsets),
                 NSStringFromCGRect(wv.frame), NSStringFromUIEdgeInsets(wv.safeAreaInsets), NSStringFromCGSize(sv.contentSize),
                 NSStringFromCGPoint(sv.contentOffset), edge);
-            if (@available(iOS 27.1, *)) { // reserved regions as each view reports them (does the web view get them?)
+            // Reserved regions per view, only with ROTLAB_REGIONS=1 (querying them may change what the app sees).
+            if (NSProcessInfo.processInfo.environment[@"ROTLAB_REGIONS"].boolValue) if (@available(iOS 27.1, *)) {
                 for (UIView *v in @[wv, w.rootViewController.view ?: w, w]) {
                     NSMutableString *r = [NSMutableString string];
                     for (UIViewReservedRegionKind *k in @[UIViewReservedRegionKind.occlusionRegionKind, UIViewReservedRegionKind.divisionRegionKind])
@@ -74,6 +75,26 @@ static void request_second(void) {
     });
 }
 
+// Lab fallbacks for a window that keeps portrait safe areas in landscape: re-set its root view controller,
+// or ask UIKit to re-evaluate the supported orientations.
+static void fallback(NSString *how) {
+    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
+        if (![sc isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *w in ((UIWindowScene *)sc).windows) {
+            if (!find_wv(w)) continue;
+            if ([how isEqualToString:@"reroot"]) {
+                UIViewController *c = w.rootViewController;
+                w.rootViewController = nil;
+                w.rootViewController = c;
+            } else {
+                [UIViewController attemptRotationToDeviceOrientation];
+                if (@available(iOS 16.0, *)) [w.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+            }
+            LOG(@"fallback %@ done safe=%@", how, NSStringFromUIEdgeInsets(w.safeAreaInsets));
+        }
+    }
+}
+
 __attribute__((constructor)) static void rot_init(void) {
     __block int n = 0;
     dispatch_async(dispatch_get_main_queue(), ^{ [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications]; });
@@ -100,7 +121,9 @@ __attribute__((constructor)) static void rot_init(void) {
         if (!c.length) return;
         [NSFileManager.defaultManager removeItemAtPath:cmd error:nil];
         c = [c stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if ([c isEqualToString:@"request"]) request_second(); else dump(c);
+        if ([c isEqualToString:@"request"]) request_second();
+        else if ([c isEqualToString:@"reroot"] || [c isEqualToString:@"attempt"]) fallback(c);
+        else dump(c);
     });
     dispatch_resume(t);
     objc_setAssociatedObject(NSProcessInfo.processInfo, "rot", t, OBJC_ASSOCIATION_RETAIN);

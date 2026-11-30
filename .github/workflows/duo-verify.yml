@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ['iPhone Duo']
+        device: ['iPhone 17 Pro Max', 'iPhone SE (3rd generation)', 'iPad Pro 13-inch (M5)', 'iPhone Duo']
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5
@@ -36,6 +36,7 @@ jobs:
           ls "$RUNNER_TEMP/apps"/*
       - run: |
           V="A N"; echo "$MSG" | grep -q '\[onlyN\]' && V=N
+          case "${{ matrix.device }}" in iPad*|*Duo*) V=N;; esac
           debug-lab/duo/verify.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out" "${{ matrix.device }}" "$V"
       - uses: actions/upload-artifact@v6
         if: always()
