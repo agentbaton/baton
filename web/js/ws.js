@@ -128,6 +128,10 @@ function followBottomAfterLayout() {
     _bottomFollowFrame = requestAnimationFrame(flushBottomFollow);
   }
 }
+// A window, safe-area or fold change resizes the chat without new content: keep following the bottom.
+if (typeof ResizeObserver === 'function' && document.getElementById('content')) {
+  new ResizeObserver(followBottomAfterLayout).observe(document.getElementById('content'));
+}
 
 if (window.visualViewport && _isMobile) {
   var _webKitPans = false;
