@@ -37,39 +37,28 @@ EOF
 chmod +x "$W/ax.command"; open -a Terminal "$W/ax.command"; sleep 8
 t 30 sudo launchctl asuser "$(id -u)" "$W/click" > "$D/perm-asuser.txt" 2>&1
 shot closed-portrait
-# click <x> <y> with method $1: direct | terminal | asuser
-click() { local m=$1 x=$2 y=$3; open -a "$DH"; sleep 1
-  case $m in
-    direct) t 20 "$W/click" "$x" "$y" >> "$D/clicks.txt" 2>&1;;
-    terminal) printf '#!/bin/bash\nopen -a "%s"; sleep 2\n"%s" %s %s >> "%s" 2>&1\n' "$DH" "$W/click" "$x" "$y" "$D/clicks.txt" > "$W/c.command"; chmod +x "$W/c.command"
-      open -a Terminal "$W/c.command"; sleep 5;;
-    asuser) t 20 sudo launchctl asuser "$(id -u)" "$W/click" "$x" "$y" >> "$D/clicks.txt" 2>&1;;
-  esac; note "click $m $x,$y"; }
-METHOD=""
-for m in direct terminal asuser; do
-  b=$(curwin); click $m 743 682; sleep 7; a=$(curwin); note "method $m: before [$b] after [$a]"
-  t 20 screencapture -x "$S/try-$m-mac.png"
-  if [ "$a" != "$b" ]; then METHOD=$m; break; fi
-done
-note "METHOD=${METHOD:-none}"
-[ -z "$METHOD" ] && { kill $LP; exit 0; }
+# press <AX description>: Device Hub's bottom toolbar buttons (Closed / Partially Open / Open / Rotate Right) via AXPress.
+press() { t 30 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1; note "press $1: $(tail -1 "$D/clicks.txt")"; }
+b=$(curwin); press Open; sleep 7; a=$(curwin); note "Open: before [$b] after [$a]"; t 20 screencapture -x "$S/try-open-mac.png"
 turn() { [ -n "$XCTR" ] && TEST_RUNNER_OUTDIR="$D" TEST_RUNNER_TAG=turn TEST_RUNNER_ORIENT=$1 t 120 xcodebuild test-without-building -xctestrun "$XCTR" \
   -destination "id=$U" -only-testing:LabUITests/Tour/testTurn > "$D/xctest-turn-$1.txt" 2>&1; note "turn $1 rc=$?"; sleep 3; }
 apple() { for b in com.apple.Preferences com.apple.mobilesafari com.apple.DocumentsApp; do
   t 30 xcrun simctl launch "$U" $b > /dev/null 2>&1; sleep 5; shot "$1-${b##*.}"; done
   t 30 xcrun simctl launch "$U" com.batonai.app > /dev/null; sleep 4; }
-pose() { click $METHOD "$2" 682; sleep 7; shot "$1"; }
+pose() { press "$2"; sleep 7; shot "$1"; }
 sleep 2; shot open-portrait; apple open-portrait
 turn 3; shot open-landscapeL; apple open-landscapeL
 turn 4; shot open-landscapeR
 turn 1; shot open-portrait-back
-pose half-portrait 709; apple half-portrait
+pose half-portrait "Partially Open"; apple half-portrait
 turn 3; shot half-landscapeL; apple half-landscapeL
 turn 1; shot half-portrait-back
+press "Rotate Right"; sleep 6; shot half-rotright-ax
+press "Rotate Right"; press "Rotate Right"; press "Rotate Right"; sleep 4
 # live sequence in one session
-click $METHOD 675 682; sleep 1; shot seq-closed-1s; sleep 5; shot seq-closed-6s
-click $METHOD 743 682; sleep 1; shot seq-open-1s; sleep 5; shot seq-open-6s
-click $METHOD 675 682; sleep 1; shot seq-closed2-1s; sleep 5; shot seq-closed2-6s
+press Closed; sleep 1; shot seq-closed-1s; sleep 5; shot seq-closed-6s
+press Open; sleep 1; shot seq-open-1s; sleep 5; shot seq-open-6s
+press Closed; sleep 1; shot seq-closed2-1s; sleep 5; shot seq-closed2-6s
 turn 3; shot closed-landscapeL; turn 1
 pgrep -f "Baton.app/Baton" > /dev/null && note alive || note NOT-RUNNING
 kill $LP 2>/dev/null; pkill -f "log stream"

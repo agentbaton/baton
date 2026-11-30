@@ -14,6 +14,20 @@ if a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) {
         usleep(80_000)
     }
     say("clicked \(x),\(y)")
+} else if a.count >= 4, a[1] == "press", let pid = Int32(a[2]) {
+    func find(_ e: AXUIElement, _ d: Int) -> AXUIElement? {
+        var role: CFTypeRef?, desc: CFTypeRef?, kids: CFTypeRef?
+        AXUIElementCopyAttributeValue(e, kAXRoleAttribute as CFString, &role)
+        AXUIElementCopyAttributeValue(e, kAXDescriptionAttribute as CFString, &desc)
+        if (role as? String) == "AXButton", (desc as? String) == a[3] { return e }
+        guard d < 10, AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &kids) == .success,
+              let ks = kids as? [AXUIElement] else { return nil }
+        for k in ks { if let f = find(k, d + 1) { return f } }
+        return nil
+    }
+    if let b = find(AXUIElementCreateApplication(pid), 0) {
+        say("press \(a[3]): \(AXUIElementPerformAction(b, kAXPressAction as CFString).rawValue)")
+    } else { say("press \(a[3]): NOT FOUND") }
 } else if a.count >= 3, a[1] == "ax", let pid = Int32(a[2]) {
     let app = AXUIElementCreateApplication(pid)
     var v: CFTypeRef?
