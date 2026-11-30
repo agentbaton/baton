@@ -41,6 +41,13 @@ final class Tour: XCTestCase {
 
     func testHome() { rotate() }
 
+    func testTurn() {
+        let o = UIDeviceOrientation(rawValue: Int(env["ORIENT"] ?? "1") ?? 1) ?? .portrait
+        XCUIDevice.shared.orientation = o
+        sleep(3)
+        log("turn \(o.rawValue) -> \(XCUIDevice.shared.orientation.rawValue) win=\(app.windows.firstMatch.frame)")
+    }
+
     // Baton + Apple reference apps, portrait / landscapeLeft / landscapeRight / portrait, every screen.
     func testPoses() {
         for b in ["com.batonai.app", "com.apple.Preferences", "com.apple.mobilesafari", "com.apple.DocumentsApp", "com.batonai.app"] {

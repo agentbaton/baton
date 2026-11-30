@@ -14,6 +14,16 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: headers, path: '${{ runner.temp }}/out' }
+  sym:
+    if: ${{ contains(github.event.head_commit.message, '[sym]') }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: debug-lab/duo/sym.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: sym, path: '${{ runner.temp }}/out' }
   build26:
     if: ${{ !contains(github.event.head_commit.message, '[headers]') && !contains(github.event.head_commit.message, '[reuse:') && !contains(github.event.head_commit.message, '[only27:') }}
     runs-on: macos-26
@@ -66,7 +76,13 @@ jobs:
       - if: ${{ always() && contains(github.event.head_commit.message, '[rot]') }}
         uses: actions/upload-artifact@v6
         with: { name: rot, path: '${{ runner.temp }}/out/rot' }
-      - if: ${{ !contains(github.event.head_commit.message, '[disco]') && !contains(github.event.head_commit.message, '[rot]') }}
+      - if: ${{ always() && contains(github.event.head_commit.message, '[poses]') }}
+        timeout-minutes: 35
+        run: debug-lab/duo/poses.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
+      - if: ${{ always() && contains(github.event.head_commit.message, '[poses]') }}
+        uses: actions/upload-artifact@v6
+        with: { name: poses, path: '${{ runner.temp }}/out/poses' }
+      - if: ${{ !contains(github.event.head_commit.message, '[disco]') && !contains(github.event.head_commit.message, '[rot]') && !contains(github.event.head_commit.message, '[poses]') }}
         timeout-minutes: 22
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: if [[ "$MSG" == *"[geometry]"* ]]; then debug-lab/duo/geometry.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; else debug-lab/duo/probe.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"; fi
