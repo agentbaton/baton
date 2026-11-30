@@ -87,5 +87,13 @@ P adapter
 step S8 resume the session created in S5 after the fix
 [ -n "$SID" ] && P acp-resume "$SID"
 
+step S9 best practice candidate: spawn the Desktop launcher directly, fd 3 ask_user_question
+rm -f ~/.dsh/profiles/acp/cordis.patch.yml.lab*; [ -f /tmp/acp.bak ] && cp /tmp/acp.bak ~/.dsh/profiles/acp/cordis.patch.yml
+DSH_LAUNCHER="$LAUNCHER" P acp-new /tmp/sid-direct
+echo "-- through the /usr/local/bin/dsh symlink, with ask_user_question:"
+DSH_LAUNCHER=/usr/local/bin/dsh ASK=1 P acp-new /tmp/sid-ask
+echo "-- through the npm shim, with ask_user_question:"
+ASK=1 P acp-new /tmp/sid-ask2
+
 cp -R ~/.dsh "$OUT/dsh-home" 2>/dev/null; rm -f "$OUT/dsh-home/.credentials.yaml"
 echo; echo "################ done"

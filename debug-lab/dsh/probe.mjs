@@ -53,9 +53,21 @@ const overlayFile = path.join(os.homedir(), '.baton-bridge-lab', 'dsh-baton.patc
 fs.mkdirSync(path.dirname(overlayFile), { recursive: true });
 fs.writeFileSync(overlayFile, `- id: approval\n  config:\n    policy: ask\n- insert:\n    - id: tool-ask-user\n      name: '@deepseek-ai/dsh-tool-ask-user'\n    - id: baton-ask\n      name: ${JSON.stringify(B('dsh-ask.mjs'))}\n`);
 const { findDsh } = await import(B('dsh-interaction.mjs'));
-const dsh = findDsh();
+// DSH_LAUNCHER: spawn the Desktop launcher itself (no node, no shim), the way the dsh command runs.
+const dsh = process.env.DSH_LAUNCHER ? { node: process.env.DSH_LAUNCHER, bin: null } : findDsh();
 if (!dsh) { log('findDsh() = null, cannot spawn'); process.exit(0); }
-const child = spawn(dsh.node, [dsh.bin, '--profile', 'acp', '--patch', overlayFile], { cwd: os.homedir(), stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+log('spawn', dsh.node, dsh.bin || '(launcher direct)');
+const child = spawn(dsh.node, [...(dsh.bin ? [dsh.bin] : []), '--profile', 'acp', '--patch', overlayFile], { cwd: os.homedir(), stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+let qbuf = '';
+child.stdio[3].setEncoding('utf8');
+child.stdio[3].on('data', (t) => { // baton-ask over fd 3: answer with each question's first option
+  qbuf += t;
+  for (let i; (i = qbuf.indexOf('\n')) >= 0;) {
+    const m = JSON.parse(qbuf.slice(0, i)); qbuf = qbuf.slice(i + 1);
+    log('fd3 question', JSON.stringify(m).slice(0, 400));
+    if (m.questions) child.stdio[3].write(JSON.stringify({ id: m.id, answers: m.questions.map((q) => ({ id: q.id, selected: [q.options?.[0]?.label].filter(Boolean) })) }) + '\n');
+  }
+});
 child.stderr.on('data', (d) => process.stdout.write(`[dsh stderr] ${d}`));
 child.on('exit', (code, sig) => log('dsh exit', code, sig));
 let buf = '', id = 0;
@@ -102,6 +114,7 @@ if (mode === 'acp-new') {
   show('session/resume', r);
   log('session/resume model currentValue =', modelOf(r));
 }
-if (sid) show('session/prompt', await req('session/prompt', { sessionId: sid, prompt: [{ type: 'text', text: 'Reply with exactly: OK' }] }));
+const text = process.env.ASK ? 'Call the ask_user_question tool exactly once: ask me to choose between options "Red" and "Blue". Then reply with only the option I chose.' : 'Reply with exactly: OK';
+if (sid) show('session/prompt', await req('session/prompt', { sessionId: sid, prompt: [{ type: 'text', text }] }, 180_000));
 child.stdin.end();
 setTimeout(() => { child.kill('SIGTERM'); process.exit(0); }, 3000);
