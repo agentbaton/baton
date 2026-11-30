@@ -84,6 +84,7 @@ jobs:
         with: { name: poses, path: '${{ runner.temp }}/out/poses' }
       - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
         timeout-minutes: 35
+        env: { ONLY6: "${{ contains(github.event.head_commit.message, '[only6]') && '1' || '' }}" }
         run: debug-lab/duo/clips.sh "$RUNNER_TEMP/apps" "$RUNNER_TEMP/out"
       - if: ${{ always() && contains(github.event.head_commit.message, '[clips]') }}
         uses: actions/upload-artifact@v6

@@ -52,6 +52,15 @@ stop() { for p in "${RP[@]}"; do kill -INT "$p" 2>/dev/null; done
   for p in "${RP[@]}"; do kill -9 "$p" 2>/dev/null; done; RP=(); note "REC STOP $CLIP"; }
 rot4() { press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 2; press "Rotate Right"; sleep 3; } # completes a full turn after one Rotate Right
 shot 00-home-closed
+panel() { grep "dylib) BATONPROBE cls=TaoUIWindow" "$D/probe.log" | tail -1 | sed 's/.*panel=//'; }
+files_on() { for _ in 1 2 3; do [ "$(panel)" = projectFilesPage ] && break; cmd "$FILES"; sleep 4; done; note "panel=$(panel)"; }
+if [ -n "${ONLY6:-}" ]; then
+  cmd "$SESSION"; sleep 3; press Open; sleep 5
+  for k in 1 2; do files_on; shot 6-$k-open-files; CLIP=c6a-fold-back-files-$k; rec 1; sleep 1.5; press Closed; sleep 6; stop
+    sleep 2; shot 6-$k-closed-after; note "after fold: $(grep 'dylib) BATONPROBE cls=TaoUIWindow' "$D/probe.log" | tail -1 | sed 's/.*win=\({{[^}]*}, {[^}]*}}\).*/\1/') panel=$(panel)"
+    press Open; sleep 5; done
+  kill $LP $SP 2>/dev/null; pkill -f "log stream"; t 60 xcrun simctl shutdown all; exit 0
+fi
 # 1. outer display: Home -> Session -> Files (rail) -> back
 CLIP=c1-outer-home-session-files; rec 1; sleep 1.5; cmd "$SESSION"; sleep 2.5; cmd "$FILES"; sleep 2.5; cmd "$NOFILES"; sleep 1.5; stop
 shot 01-outer-session; cmd "$FILES"; sleep 2; shot 02-outer-files
