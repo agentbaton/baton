@@ -23,13 +23,17 @@ const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', w
 const grants = new SessionGrants(path.join(BRIDGE_HOME, 'dsh-grants.json'));
 
 // dsh is a Node ≥ 24.9 script: the newest installed package, run by such a node (not PATH's).
+// Else the macOS desktop app's own command, a shell script that execs its Electron as Node (fd 3 kept).
 export function findDsh() {
   const win = process.platform === 'win32';
   const node = pickNode('24.9.0');
   const found = [...(process.env.PATH || '').split(path.delimiter), ...commonDirs()].map((dir) => (win ? dir : path.dirname(dir))).map((prefix) => path.join(prefix, win ? '' : 'lib', 'node_modules/@deepseek-ai/dsh')).flatMap((dir) => {
     try { return [{ bin: path.join(dir, 'lib/bin.js'), version: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version }]; } catch { return []; }
   }).sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
-  return node && found[0] ? { ...found[0], node: node.bin } : null;
+  if (node && found[0]) return { ...found[0], node: node.bin };
+  const desktop = process.platform === 'darwin' && ['/Applications', path.join(os.homedir(), 'Applications')]
+    .map((dir) => path.join(dir, 'DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh')).find((file) => fs.existsSync(file));
+  return desktop ? { node: desktop, bin: null } : null;
 }
 
 // Approvals reach Baton (the user's profile is not edited), and ask_user_question gets an answerer.
@@ -104,9 +108,9 @@ class DshInteraction {
 
   async _start(cwd, s) {
     const dsh = findDsh();
-    if (!dsh) throw new Error('DeepSeek Harness needs dsh and Node.js 24.9 or newer on this computer.');
+    if (!dsh) throw new Error('DeepSeek Harness was not found on this computer: install the DeepSeek Harness app, or `npm i -g @deepseek-ai/dsh` with Node.js 24.9 or newer.');
     Object.assign(s, { key: `dsh:${randomUUID()}`, queue: [], tags: [], controls: new Map(), tools: new Map() });
-    s.child = await sessionProcess(s.key, dsh.node, [dsh.bin, '--profile', 'acp', '--patch', overlay()], { cwd, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    s.child = await sessionProcess(s.key, dsh.node, [...(dsh.bin ? [dsh.bin] : []), '--profile', 'acp', '--patch', overlay()], { cwd, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     s.rpc = new RpcStdio(s.child, {
       onNotify: (method, params) => { if (method === 'session/update' && params.sessionId === s.sid) this.update(s, params.update); },
       onRequest: (method, params) => this.approval(s, method, params),
