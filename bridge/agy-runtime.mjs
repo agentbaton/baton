@@ -31,6 +31,8 @@ let spawned = 0;
 const watches = {};
 
 const sid = (id) => storageSessionId('agy', id);
+// Holders plus Baton's own turns (agy acp takes no lock), so a Baton turn's subagents run too.
+const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid }); return h; };
 // The copy the lists show: the newest transcript of that id.
 const recOf = (id) => APPS.map((app) => sessionIndex.records.get(transcript(app, id))).filter((r) => r?.state).sort((a, b) => b.ms - a.ms)[0];
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
@@ -207,7 +209,7 @@ function drain(file, from = sessionIndex.records.get(file)?.state?.lines ?? 0) {
 function settle(id, rows, lines) {
   const rec = id && recOf(id);
   const tail = `${id}:L${(lines ?? rec?.state.lines) - 1}#cut`;
-  const live = conns.get(id)?.turn || (rec && agy.catalog.status(rec, holders()) === 'running');
+  const live = conns.get(id)?.turn || (rec && agy.catalog.status(rec, held()) === 'running');
   for (let i = rows.length - 1; i >= 0; i--) {
     if (live && rows[i].uuid.startsWith(tail)) rows.splice(i, 1);
     else if (cancels.get(rows[i].uuid)) {
@@ -227,7 +229,7 @@ function sessionRow(rec, status) {
 // Status from the summary row and a live holder; a Baton turn reports its own (running, if its row came only later).
 async function reportStatus(rec) {
   if (!rec || !config) return;
-  const status = conns.get(rec.id)?.turn ? lastKnownStatus.get(sid(rec.id)) || 'running' : agy.catalog.status(rec, holders());
+  const status = conns.get(rec.id)?.turn ? lastKnownStatus.get(sid(rec.id)) || 'running' : agy.catalog.status(rec, held());
   const old = lastKnownStatus.get(sid(rec.id));
   const row = old !== status && sessionRow(rec, status);
   if (!row) return;
@@ -351,6 +353,7 @@ const agyInteraction = defineInteractionAdapter({
 
 export default defineRuntimeAdapter({
   ...agy,
+  catalog: { ...agy.catalog, running: held },
   displayName: 'Antigravity',
   features: { create: true, send: true, interrupt: true, statusPolling: true },
   interaction: agyInteraction,
@@ -386,7 +389,7 @@ export default defineRuntimeAdapter({
   findSessionFile: (id) => recOf(id)?.file || null,
   withImages: (rows) => { for (const row of rows) row.nativeId ||= promptIds.get(row.uuid); return settle(rows[0]?.uuid.split(':')[0], rows); },
   baselineToEnd() {},
-  createStatusContext: () => ({ held: holders() }),
+  createStatusContext: () => ({ held: held() }),
   inspectActiveSession(active, { held }) {
     const rec = recOf(active.nativeSessionId);
     if (!rec || conns.get(rec.id)?.turn) return null;
