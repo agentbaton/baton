@@ -1,6 +1,5 @@
 // Antigravity interaction, watcher and adapter. A Baton turn runs `agy acp` on the conversation's app data dir
 // (acp-session.mjs); every row comes from the transcript, so a live turn and its history match.
-import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -251,7 +250,7 @@ const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 // The dirs holding a copy of the conversation: Baton renames and deletes every copy.
 const copies = (id) => (UUID.test(id) ? APPS.filter((app) => fs.existsSync(path.join(HOME, app, 'brain', id))) : []);
 function replaceFile(file, data) {
-  const tmp = `${file}.${crypto.randomUUID()}.tmp`;
+  const tmp = `${file}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(tmp, data, { mode: fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644 });
   fs.renameSync(tmp, file);
@@ -279,9 +278,8 @@ async function refuseHeld(app, ids) {
 }
 
 // Antigravity's title is annotations/<id>.pbtxt (Go text proto); the summary row and its search entry follow it.
-const quote = (t) => `"${t.replace(/[\\"\x00-\x1f\x7f]/g, (c) => ({ '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t' })[c] || `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)}"`;
 const TITLE = /(?<!\w)title:"(?:[^"\\]|\\.)*"/;
-export const retitle = (pbtxt, name) => (TITLE.test(pbtxt) ? pbtxt.replace(TITLE, () => `title:${quote(name)}`) : [`title:${quote(name)}`, pbtxt.trim()].filter(Boolean).join('  '));
+export const retitle = (pbtxt, name, t = `title:${JSON.stringify(name.toWellFormed())}`) => (TITLE.test(pbtxt) ? pbtxt.replace(TITLE, () => t) : [t, pbtxt.trim()].filter(Boolean).join('  '));
 async function rename(id, name, project) {
   const rec = recOf(id);
   if (!rec || sessionIndex.view(rec)?.project !== project) throw new Error('Antigravity conversation not found on this device.');
@@ -300,7 +298,7 @@ async function rename(id, name, project) {
 function stripCache(file, ids) {
   const b = fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0), kept = [];
   let p = 0;
-  const varint = () => { let n = 0; for (let s = 0; ; s += 7) { const c = b[p++]; n += (c & 0x7f) * 2 ** s; if (c < 0x80) return n; } };
+  const varint = () => { let n = 0; for (let s = 0; ; s += 7) { const c = b[p++]; if (c === undefined) throw new Error(`Unexpected Antigravity cache format: ${file}`); n += (c & 0x7f) * 2 ** s; if (c < 0x80) return n; } };
   for (let start = 0, end; p < b.length; p = start = end) {
     if ((varint() & 7) !== 2 || (end = varint() + p) > b.length) throw new Error(`Unexpected Antigravity cache format: ${file}`);
     if (!(b[p] === 10 && ids.has(b.toString('utf8', p + 2, p + 2 + b[p + 1])))) kept.push(b.subarray(start, end));
