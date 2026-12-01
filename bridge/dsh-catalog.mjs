@@ -36,7 +36,7 @@ export function modelName(id, home = DSH_HOME) {
   if (sig !== names.sig) {
     const map = new Map();
     for (const f of files) {
-      try { for (const m of fs.readFileSync(f, 'utf8').matchAll(/-\s*id:\s*(\S+)\s*\n\s*name:\s*['"]?([^'"\n]+)/g)) map.set(m[1], m[2].trim()); } catch {}
+      try { for (const m of fs.readFileSync(f, 'utf8').matchAll(/-[ \t]*id:[ \t]*(['"]?)(\S+?)\1[ \t]*\n[ \t]*name:[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|([^#\n]*[^#\s]))/g)) map.set(m[2], m[3] ?? m[4] ?? m[5]); } catch {}
     }
     names = { sig, map };
   }
