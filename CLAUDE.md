@@ -283,7 +283,8 @@ Done:
 - History: one row per step, by line (steps may be written out of order, and two writers repeat step numbers): rows
   `<id>:L<line>`. `<USER_REQUEST>` is unwrapped; tool calls get ids `<line>#<i>`, and GENERIC step k answers call
   k-P-1 of the nearest planner step P (results carry no call ids; INVALID/ERROR and `Command exited with code N≠0` =
-  error); `thinking` → thinking block, `media` (uploads, screenshots) → image files. ERROR_MESSAGE
+  error); planner rows carry `stopReason` (`tool_use` with calls, else `end_turn`, so a page open during an
+  external turn ends its spinner); `thinking` → thinking block, `media` (uploads, screenshots) → image files. ERROR_MESSAGE
   (API retries) → `system_event`, SYSTEM_MESSAGE (the restart notice each new process adds, task/subagent messages)
   hidden. run_command → Bash, read_file → Read, write_file → Write, edit_file → Edit, search_web → WebSearch,
   invoke_subagent → Agent, ask_question → AskUserQuestion, update_steps → TodoWrite, others `mcp__agy__<name>`.
@@ -318,10 +319,18 @@ Done:
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
-  CLI-dir conversations only (`resumable: false`). Rename is not offered and delete is refused ("Antigravity
-  conversations are not deleted from Baton"): ACP has neither; rename is TUI/app only, delete also
-  `agy conversations clean <id>` (not wired yet). A project without agy conversations deletes as usual; one with
-  them deletes the other runtimes' files, reports that error and stays listed.
+  CLI-dir conversations only (`resumable: false`).
+- Rename / delete act on agy's own files, as the app and TUI do (ACP has neither), in every dir holding a copy;
+  refused while a presence lock or a Baton turn holds the conversation. Rename: `title:"…"` in
+  `annotations/<id>.pbtxt` (Go text proto, other fields kept; temp + rename), then the summary row's title and
+  preview and the FTS row (chunk -1) title in one transaction (`busy_timeout` 5 s); `last_modified_time` stays.
+  Delete (the conversation plus its subagents: `brain/<id>/.system_generated/subagents/*.json` and child rows): drop
+  the id from both summary caches (`agyhub_` (app) and `jetbox_summaries_proto.pb` (CLI); either restores a row the
+  database lacks, and the app's own delete leaves jetbox), then the summary/FTS/parents rows, then annotation,
+  chapter title, `conversations/<id>.db*`, `brain/<id>`, voice chat and presence lock. In the app's or IDE's dir it is
+  refused while a `language_server … --app_data_dir <dir>` runs (it writes back what it knows; always on Windows):
+  "Close Antigravity first, or delete the conversation in Antigravity." `agy conversations clean` is not used (it
+  leaves brain/, the annotation, FTS and jetbox). A project delete refuses all its agy conversations if one is refused.
 
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.

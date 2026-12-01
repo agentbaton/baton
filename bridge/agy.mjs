@@ -20,7 +20,7 @@ const BUF = Buffer.allocUnsafe(1 << 16);
 const dbs = Object.fromEntries(await Promise.all(APPS.map(async (app) => [app, await open(path.join(HOME, app, 'conversation_summaries.db'))])));
 const meta = new Map(); // app → { version, rows: Map(id → summary row) }
 
-const ls = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
+export const ls = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
 export const transcript = (app, id) => path.join(HOME, app, 'brain', id, LOG);
 
 export function parse(file) {
@@ -162,7 +162,7 @@ function stepRow(s, id, calls, line) {
         const [name, input] = mapTool(c.name, c.args);
         return { type: 'tool_use', id: `${line}#${i}`, name, input };
       })];
-      return { ...base, type: 'assistant', content };
+      return { ...base, type: 'assistant', content, stopReason: s.tool_calls?.length ? 'tool_use' : 'end_turn' };
     }
     case 'GENERIC': {
       const call = callOf(s.step_index, calls);
@@ -238,7 +238,7 @@ export class AgyReader {
       try { row = stepRow(s = JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch {}
       const cut = this.cuts.get(line) || (line === last && this.tail());
       for (const [k, r] of [row, ...(cut ? cutRows(this.id, line, cut, s?.created_at, cut.some((c) => this.background(c))) : [])].entries()) {
-        if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content } })), orderKey: nativeOrderKey(line, k) });
+        if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content, stop_reason: r.stopReason } })), orderKey: nativeOrderKey(line, k) });
       }
     }
     return out;

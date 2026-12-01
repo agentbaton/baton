@@ -1,8 +1,10 @@
 // Antigravity interaction, watcher and adapter. A Baton turn runs `agy acp` on the conversation's app data dir
 // (acp-session.mjs); every row comes from the transcript, so a live turn and its history match.
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import agy, { APPS, HOME, AgyReader, cwdOf, holders, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
+import agy, { APPS, HOME, AgyReader, cwdOf, holders, ls, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
@@ -22,7 +24,6 @@ let config = null;
 const watches = {};
 
 const sid = (id) => storageSessionId('agy', id);
-const KEEP = 'Antigravity conversations are not deleted from Baton; delete them in Antigravity.';
 // Holders plus Baton's own turns (agy acp takes no lock), so a Baton turn's subagents run too.
 const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid, since: c.turn.at }); return h; };
 // The copy the lists show: the newest transcript of that id.
@@ -245,17 +246,105 @@ const agyInteraction = defineInteractionAdapter({
   shutdown: () => Promise.all([...conns.values()].map(close)),
 });
 
+// ---------- rename and delete, as Antigravity itself does them ----------
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
+// The dirs holding a copy of the conversation: Baton renames and deletes every copy.
+const copies = (id) => (UUID.test(id) ? APPS.filter((app) => fs.existsSync(path.join(HOME, app, 'brain', id))) : []);
+function replaceFile(file, data) {
+  const tmp = `${file}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(tmp, data, { mode: fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644 });
+  fs.renameSync(tmp, file);
+}
+
+// One short transaction on the dir's summaries database (older dirs lack some tables).
+async function writeDb(app, statements) {
+  const file = path.join(HOME, app, 'conversation_summaries.db');
+  if (!fs.existsSync(file)) return;
+  const db = new (await import('node:sqlite')).DatabaseSync(file);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE');
+    for (const [sql, ...args] of statements) try { db.prepare(sql).run(...args); } catch (error) { if (!/no such table/.test(error.message)) throw error; }
+    db.exec('COMMIT');
+  } finally {
+    db.close(); // rolls back an unfinished transaction
+  }
+}
+
+// Refused while a presence lock (the desktop app, the IDE, a TUI) or a Baton turn holds the conversation.
+async function refuseHeld(app, ids) {
+  await refreshLocks(presenceFiles);
+  const h = held(), holder = [...ids].map((x) => h.get(`${app}/${x}`)).find(Boolean);
+  if (holder) throw new Error(holder.pid === process.pid ? 'A Baton turn is running in this Antigravity conversation; try again when it has ended.' : 'Antigravity has this conversation open; close it there first.');
+}
+
+// Antigravity's title is annotations/<id>.pbtxt (Go text proto); the summary row and its search entry follow it.
+const quote = (t) => `"${t.replace(/[\\"\x00-\x1f\x7f]/g, (c) => ({ '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t' })[c] || `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)}"`;
+const TITLE = /(?<!\w)title:"(?:[^"\\]|\\.)*"/;
+export const retitle = (pbtxt, name) => (TITLE.test(pbtxt) ? pbtxt.replace(TITLE, () => `title:${quote(name)}`) : [`title:${quote(name)}`, pbtxt.trim()].filter(Boolean).join('  '));
+async function rename(id, name, project) {
+  const rec = recOf(id);
+  if (!rec || sessionIndex.view(rec)?.project !== project) throw new Error('Antigravity conversation not found on this device.');
+  for (const app of copies(id)) await refuseHeld(app, [id]);
+  for (const app of copies(id)) {
+    const file = path.join(HOME, app, 'annotations', `${id}.pbtxt`);
+    replaceFile(file, retitle(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', name));
+    await writeDb(app, [['UPDATE conversation_summaries SET title = ?, preview = ? WHERE conversation_id = ?', name, name, id],
+      ['UPDATE conversations_fts SET title = ? WHERE conversation_id = ? AND chunk_index = -1', name, id]]);
+  }
+  return name;
+}
+
+// Both summary caches (agyhub: the desktop app's, jetbox: the CLI's) give back a row the database lacks. Each entry
+// is a length-delimited message whose field 1 is a conversation id (36 bytes).
+function stripCache(file, ids) {
+  const b = fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0), kept = [];
+  let p = 0;
+  const varint = () => { let n = 0; for (let s = 0; ; s += 7) { const c = b[p++]; n += (c & 0x7f) * 2 ** s; if (c < 0x80) return n; } };
+  for (let start = 0, end; p < b.length; p = start = end) {
+    if ((varint() & 7) !== 2 || (end = varint() + p) > b.length) throw new Error(`Unexpected Antigravity cache format: ${file}`);
+    if (!(b[p] === 10 && ids.has(b.toString('utf8', p + 2, p + 2 + b[p + 1])))) kept.push(b.subarray(start, end));
+  }
+  if (Buffer.concat(kept).length < b.length) replaceFile(file, Buffer.concat(kept));
+}
+
+// The conversation and its subagents in every dir holding a copy: files, summary rows, search entries, parents and
+// both caches. Refused while held, and in the desktop app's or the IDE's dir while it runs (it writes back what it knows).
+async function deleteConversations(roots) {
+  const work = [];
+  for (const id of roots) for (const app of copies(id)) {
+    const ids = new Set([id]);
+    for (const x of ids) {
+      ls(path.join(HOME, app, 'brain', x, '.system_generated', 'subagents')).map((n) => n.slice(0, -5)).filter((c) => UUID.test(c)).forEach((c) => ids.add(c));
+      for (const [c, row] of summaries(app)) if (row.parent === x) ids.add(c);
+    }
+    await refuseHeld(app, ids);
+    const arg = new RegExp(`language_server.*--app_data_dir[ =]${app}(\\s|$)`);
+    if (app !== APPS[0] && (process.platform === 'win32' || (() => { try { return arg.test(execFileSync('ps', ['-axo', 'command='], { encoding: 'utf8', timeout: 5000 })); } catch { return true; } })())) {
+      throw new Error('Close Antigravity first, or delete the conversation in Antigravity.');
+    }
+    work.push([app, [...ids]]);
+  }
+  for (const [app, ids] of work) {
+    const dir = path.join(HOME, app), q = ids.map(() => '?').join();
+    for (const cache of ['agyhub_summaries_proto.pb', 'jetbox_summaries_proto.pb']) stripCache(path.join(dir, cache), new Set(ids));
+    await writeDb(app, [[`DELETE FROM conversation_summaries WHERE conversation_id IN (${q})`, ...ids], [`DELETE FROM conversations_fts WHERE conversation_id IN (${q})`, ...ids],
+      [`DELETE FROM conversation_parents WHERE conversation_id IN (${q}) OR parent_id IN (${q})`, ...ids, ...ids]]);
+    for (const x of ids) for (const f of ['annotations/*.pbtxt', 'chapter_titles/*.pb', 'conversations/*.db', 'conversations/*.db-wal', 'conversations/*.db-shm', 'brain/*', 'voice_chats/*.json', 'presence/*.lock']) {
+      fs.rmSync(path.join(dir, f.replace('*', x)), { recursive: true, force: true });
+    }
+  }
+  return true;
+}
+
 export default defineRuntimeAdapter({
   ...agy,
   catalog: { ...agy.catalog, running: held },
   displayName: 'Antigravity',
   features: { create: true, send: true, interrupt: true, deleteHistory: true, statusPolling: true },
-  // Baton deletes no Antigravity conversation; a project without one deletes as before.
-  deleteSessionHistory() { throw new Error(KEEP); },
-  deleteProjectHistory(hash) {
-    if ([...sessionIndex.records.values()].some((rec) => rec.runtime === 'agy' && sessionIndex.view(rec)?.project === hash)) throw new Error(KEEP);
-    return true;
-  },
+  rename,
+  deleteSessionHistory: (id) => deleteConversations([id]),
+  deleteProjectHistory: (hash) => deleteConversations(new Set([...sessionIndex.records.values()].filter((rec) => rec.runtime === 'agy' && sessionIndex.view(rec)?.project === hash).map((rec) => rec.id))),
   interaction: agyInteraction,
   watcher: defineRuntimeWatcher({
     runtime: 'agy',
