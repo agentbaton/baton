@@ -73,20 +73,17 @@ case $PROFILE in
     lpose pose; note "rotated width $(width)"
     cold land-cold1 1; cold land-cold2 1; cold land-cached 0 ;;
   duo)
-    hub
+    hub; DISP="--display=1"; lpose warm
     # 4: outer, WebKit data wiped; 1: outer, previous start on outer
-    DISP="--display=1"; cold outer-wiped1 1; cold outer-wiped2 1; cold outer-cached1 0; cold outer-cached2 0
+    cold outer-wiped3 1; cold outer-wiped4 1; cold outer-wiped5 1; cold outer-cached3 0; cold outer-cached4 0; cold outer-cached5 0
     lpose pose; press Open; w=$(width); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(width); }
-    # 2: inner landscape, previous start on inner landscape
-    note "open width $w"; DISP="--display=3"; cold inner-land1 0; cold inner-land2 0
+    note "open width $w"; DISP="--display=3"; cold inner-land3 0
     stop; sleep 2; rm -rf "$W/lsnap"; cp -R "$(container)/Library/WebKit" "$W/lsnap"; note "inner-land snapshot $(du -sk "$W/lsnap" | cut -f1) KB"
-    # 5: inner portrait
-    lpose pose2; press "Rotate Right"; note "rotated width $(width)"; cold inner-port1 0; cold inner-port2 0
     # 3: outer with localStorage from inner landscape
     press Closed; DISP="--display=1"
     lpose pose3; w=$(width); note "closed width $w"
     for _ in 1 2 3; do [ "${w%.*}" -lt 600 ] 2> /dev/null && break; press "Rotate Right"; w=$(width); note "outer width $w"; done
-    cold outer-fromland1 S; cold outer-fromland2 S
+    cold outer-fromland3 S; cold outer-fromland4 S; cold outer-fromland5 S
     ;;
 esac
 stop; kill $LP 2> /dev/null
