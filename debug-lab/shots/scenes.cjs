@@ -10,7 +10,7 @@ const S = '#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c
 module.exports = {
   home: {},
   approve: { route: S, run: async (page, form) => {
-    if (form === 'ipad') await expand(page, [0, 1, 2]);
+    if (form === 'ipad' || form === 'duo-inner') await expand(page, [0, 1, 2]);
     await page.evaluate(() => window.__push({ action: 'permission_request', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r1',
       kind: 'tool', toolName: 'Bash', input: { command: 'git push origin fix/checkout', description: 'Push the branch' },
       sessionScope: { label: 'Allow git push in this session' } }));
@@ -114,7 +114,7 @@ async function terminalMock(page, text = TERM) {
   }, text);
 }
 module.exports.terminal = { route: S, run: async (page, form) => {
-  await terminalMock(page, form === 'ipad' ? TERM_IPAD : TERM);
+  await terminalMock(page, form === 'ipad' ? TERM_IPAD : form.startsWith('duo') ? realHashes(TERM) : TERM);
   await page.click('[title*="erminal" i]');
   await page.waitForTimeout(2500);
 } };
@@ -125,16 +125,20 @@ module.exports.git = { route: S, run: async (page, form) => {
   await page.fill('input[placeholder^="Message (commit"], textarea[placeholder^="Message (commit"]', 'Wait for payment confirmation');
   await page.getByText('Graph', { exact: true }).first().click();
   await page.waitForTimeout(2000);
-  if (form === 'ipad') for (const t of ['Add checkout test']) {
+  if (form === 'ipad' || form === 'duo-inner') for (const t of ['Add checkout test']) {
     await page.locator('.git-commit', { hasText: t }).first().click();
     await page.waitForTimeout(1200);
   }
 } };
-module.exports.files = { route: S, run: async (page) => {
+module.exports.files = { route: S, run: async (page, form) => {
   await page.click('[title*="Files" i], [title*="File"]');
   await page.waitForTimeout(1500);
   await page.getByText('docs', { exact: true }).first().click();
   await page.waitForTimeout(1200);
   await page.getByText('payments.md', { exact: true }).first().click();
   await page.waitForTimeout(4000);
+  if (form === 'duo-inner') { // the diagram was laid out before the panel took its width: draw it again
+    await page.getByText('Code', { exact: true }).last().click(); await page.waitForTimeout(800);
+    await page.getByText('Preview', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  }
 } };

@@ -16,14 +16,18 @@ export PORT=${PORT:-5180}
 (cd "$L" && PORT=$((PORT+1)) HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L"
-for lang in en zh; do for form in ipad; do
-  for s in home approve live terminal git files; do SHOT_LANG=$lang node shoot.cjs $s $form || echo "FAILED $s $form $lang"; done
-done; done
-# Apple's official iPad Pro (M5) 13" bezel (Apple Design Resources; used, never committed).
-if [ ! -f bezel-ipad13.png ]; then
-  B=$(mktemp -d); curl -sfL -o "$B/b.dmg" "https://devimages-cdn.apple.com/design/resources/download/Bezel-iPad-Pro-(M5).dmg"
-  if command -v hdiutil > /dev/null; then { yes Y || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null; cp "$B/m/PNG/iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; hdiutil detach "$B/m" > /dev/null
-  else 7z x -y -o"$B/x" "$B/b.dmg" > /dev/null; cp "$B"/x/*/PNG/"iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; fi
+# iPhone Duo in Chromium: its touch emulation gives (pointer: coarse), so the App docks tools as on the device.
+for lang in en zh; do
+  for s in home approve terminal git files; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s duo-inner || echo "FAILED $s duo-inner $lang"; done
+  for s in home live; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s duo-outer || echo "FAILED $s duo-outer $lang"; done
+done
+# Apple's official iPhone Duo bezels (Apple Design Resources; used, never committed).
+if [ ! -f bezel-duo-inner-l.png ]; then
+  B=$(mktemp -d); curl -sfL -o "$B/b.dmg" "https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-Duo.dmg"
+  { yes Y || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null
+  cp "$B/m/PNG/iPhone Duo - Night Sky - Inner Open Landscape.png" bezel-duo-inner-l.png
+  cp "$B/m/PNG/iPhone Duo - Night Sky - Outer Closed Portrait.png" bezel-duo-outer-p.png
+  hdiutil detach "$B/m" > /dev/null
 fi
-for lang in en zh; do for form in ipad; do node compose.cjs $lang $form; done; done
+for lang in en zh; do BROWSER=chromium node compose-duo.cjs $lang; done
 cp -R out final "$OUT/"
