@@ -467,10 +467,10 @@ static void baton_install_kb_swizzle(void) {
 // a fold only when it spans the web view; the outer display's camera and status column are
 // reserved regions too.
 static NSArray *baton_window_regions(UIWindow *window);
-typedef struct { NSString *vbar; CGFloat vbarTop; NSString *fold; CGRect foldFrame; } BatonLayoutHints;
+typedef struct { NSString *vbar; CGFloat vbarTop; CGFloat vbarMid; NSString *fold; CGRect foldFrame; } BatonLayoutHints;
 
 static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
-    BatonLayoutHints h = {@"", 0, @"", CGRectZero};
+    BatonLayoutHints h = {@"", 0, 0, @"", CGRectZero};
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
     if (@available(iOS 27.1, *)) {
         BOOL rtl = wv.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
@@ -478,16 +478,34 @@ static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
         if (edge == UIVerticalBarEdgeTrailing) h.vbar = rtl ? @"left" : @"right";
         else if (edge == UIVerticalBarEdgeLeading) h.vbar = rtl ? @"right" : @"left";
         CGSize size = wv.bounds.size;
+        CGRect column = CGRectNull;
+        NSMutableArray<NSValue *> *inner = [NSMutableArray array];
         for (NSArray *entry in baton_window_regions(wv.window)) {
             BOOL division = [entry[0] boolValue];
             CGRect r = [wv convertRect:[entry[1] CGRectValue] fromView:nil];
             BOOL onBarEdge = [h.vbar isEqual:@"right"] ? CGRectGetMaxX(r) >= size.width - 1
                 : [h.vbar isEqual:@"left"] && CGRectGetMinX(r) <= 1;
-            if (onBarEdge && CGRectGetHeight(r) < size.height - 1) h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
+            if (onBarEdge && CGRectGetHeight(r) < size.height - 1) {
+                h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
+                column = CGRectUnion(column, r);
+            } else if (!division) {
+                [inner addObject:[NSValue valueWithCGRect:r]];
+            }
             if (h.fold.length || !division) continue;
             if (CGRectGetHeight(r) >= size.height - 1) h.fold = @"book";
             else if (CGRectGetWidth(r) >= size.width - 1) h.fold = @"tabletop";
             if (h.fold.length) h.foldFrame = r;
+        }
+        // The system centres the status items and its vertical bars on the camera inside that column.
+        if (!CGRectIsNull(column)) {
+            CGFloat mid = CGRectGetMidX(column);
+            for (NSValue *value in inner) {
+                if (CGRectContainsRect(column, value.CGRectValue)) mid = CGRectGetMidX(value.CGRectValue);
+            }
+            h.vbarMid = [h.vbar isEqual:@"right"] ? size.width - mid : mid;
+        } else if (h.vbar.length) {
+            UIEdgeInsets insets = wv.window.safeAreaInsets;
+            h.vbarMid = ([h.vbar isEqual:@"right"] ? insets.right : insets.left) / 2;
         }
     }
 #endif
@@ -518,7 +536,7 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
              "s.setProperty('--sab',a[1]+'px');"
              "s.setProperty('--sal',a[2]+'px');"
              "s.setProperty('--sar',a[3]+'px');"
-             "if(a[4]){s.setProperty('--vbar-top',a[5]+'px');d.setAttribute('data-vbar',a[4]);}"
+             "if(a[4]){s.setProperty('--vbar-top',a[5]+'px');s.setProperty('--vbar-mid',(a[6]||0)+'px');d.setAttribute('data-vbar',a[4]);}"
              "}catch(e){}})()";
         WKUserScript *script = [[WKUserScript alloc]
             initWithSource:bootstrap
@@ -534,7 +552,7 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
     CGRect f = h.foldFrame;
     NSString *js = [NSString stringWithFormat:
         @"(function(){"
-         "var v='%.0f,%.0f,%.0f,%.0f,%@,%.0f';"
+         "var v='%.0f,%.0f,%.0f,%.0f,%@,%.0f,%.1f';"
          "try{localStorage.setItem('__baton_safe_area',v);}catch(e){}"
          "var a=v.split(',');"
          "var d=document.documentElement,s=d.style;"
@@ -543,11 +561,12 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
          "s.setProperty('--sal',a[2]+'px');"
          "s.setProperty('--sar',a[3]+'px');"
          "s.setProperty('--vbar-top',a[5]+'px');"
+         "s.setProperty('--vbar-mid',a[6]+'px');"
          "a[4]?d.setAttribute('data-vbar',a[4]):d.removeAttribute('data-vbar');"
          "[%.1f,%.1f,%.1f,%.1f].forEach(function(n,i){s.setProperty('--fold-'+'xywh'[i],n+'px');});"
          "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');"
          "})()",
-        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop,
+        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop, h.vbarMid,
         f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
     [wv evaluateJavaScript:js completionHandler:nil];
 }

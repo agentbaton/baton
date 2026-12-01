@@ -23,7 +23,7 @@
   var current = standard;
   var queue = Promise.resolve();
   var root = document.documentElement;
-  var GEOMETRY = ['fold-x', 'fold-y', 'fold-w', 'fold-h', 'vbar-top'];
+  var GEOMETRY = ['fold-x', 'fold-y', 'fold-w', 'fold-h', 'vbar-top', 'vbar-mid'];
 
   if (enabled) {
     // Keep raw insets (and the fold / vertical-bar geometry) on html for native updates. Normalize

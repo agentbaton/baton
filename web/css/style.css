@@ -1808,15 +1808,16 @@ html.native-mobile-app[data-vbar="right"] body { --rail-w: var(--sar, env(safe-a
 html.native-mobile-app[data-vbar="left"] body { --rail-w: var(--sal, env(safe-area-inset-left, 0px)); }
 html.native-mobile-app[data-vbar] .top-bar {
   position: fixed; z-index: 300; right: 0; bottom: var(--sab, env(safe-area-inset-bottom, 0px));
-  top: max(var(--vbar-top, 0px), 8px); width: var(--rail-w);
+  /* Centred on the camera like the clock and Wi-Fi above it (--vbar-mid from main.mm). */
+  top: max(var(--vbar-top, 0px), 8px); width: calc(2 * var(--vbar-mid, calc(var(--rail-w) / 2)));
   min-height: 0; padding: 0; flex-direction: column; justify-content: flex-start; gap: 8px;
-  background: none; box-shadow: none;
+  background: none; box-shadow: none; pointer-events: none; /* wider than the column; only the buttons take taps */
 }
 html.native-mobile-app[data-vbar="left"] .top-bar {
   right: auto; left: 0;
 }
 html.native-mobile-app[data-vbar] .top-bar > * {
-  flex-direction: column; flex: 0 0 auto; margin: 0; padding: 0; min-height: 0;
+  pointer-events: auto; flex-direction: column; flex: 0 0 auto; margin: 0; padding: 0; min-height: 0;
   border-radius: 22px; background: var(--surface-elevated);
 }
 html.native-mobile-app[data-vbar] .top-left { justify-content: center; width: 44px; height: 44px; }
