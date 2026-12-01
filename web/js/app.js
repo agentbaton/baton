@@ -445,8 +445,14 @@ function openRuntimePicker() {
   var rect = layoutRect(button);
   var width = layoutPixels(innerWidth);
   var right = Math.max(8, width - rect.right - 4);
-  menu.style.top = (rect.bottom + 10) + 'px';
-  menu.style.right = right + 'px';
+  // In a vertical rail (html[data-vbar]) it opens beside the button instead, the arrow pointing at it.
+  var side = document.documentElement.dataset.vbar || '';
+  if (side) menu.dataset.side = side;
+  else delete menu.dataset.side;
+  menu.style.top = (side ? rect.top : rect.bottom + 10) + 'px';
+  menu.style.right = side === 'left' ? 'auto' : (side ? width - rect.left + 10 : right) + 'px';
+  menu.style.left = side === 'left' ? (rect.right + 10) + 'px' : '';
+  menu.style.setProperty('--arrow-top', (rect.height / 2 - 6) + 'px');
   menu.style.setProperty('--arrow-right', Math.max(10, width - right - rect.left - rect.width / 2 - 6) + 'px');
   layer.hidden = false;
   addEventListener('keydown', runtimePickerKey);
