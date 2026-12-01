@@ -44,7 +44,8 @@
       "minSdkVersion": 24
     },
     "iOS": {
-      "developmentTeam": "BUA6W9H7T3"
+      "developmentTeam": "BUA6W9H7T3",
+      "minimumSystemVersion": "15.0"
     },
     "macOS": {
       "hardenedRuntime": true,
