@@ -132,7 +132,9 @@ case $PROFILE in
     clean() { js "document.getElementById('duo-readout')?.style.setProperty('display','none')"; }
     # Deliverable: the whole Mac screen (Device Hub window with the device frame) + the window rect for cropping;
     # the simctl display capture is kept as an extra.
-    macshot() { local try; for try in 1 2 3 4; do rm -f "$F/$1-mac.png"; screencapture -x "$F/$1-mac.png" 2>> "$D/screencapture.txt"
+    nodialogs() { pkill -f "Problem Reporter" 2> /dev/null; pkill -x UserNotificationCenter 2> /dev/null
+      osascript -e 'tell application "System Events" to repeat with p in (every process whose name contains "Problem Reporter") to tell p to click button "Ignore" of window 1' > /dev/null 2>&1; true; }
+    macshot() { local try; nodialogs; sleep 0.5; for try in 1 2 3 4; do rm -f "$F/$1-mac.png"; screencapture -x "$F/$1-mac.png" 2>> "$D/screencapture.txt"
         [ -s "$F/$1-mac.png" ] && break; note "screencapture $1 try $try empty"; sleep 2; done
       t 20 "$W/click" win "$DHP" | grep WIN > "$F/$1-win.txt"; note "mac $1 $(stat -f%z "$F/$1-mac.png" 2> /dev/null) $(cat "$F/$1-win.txt")"; }
     fshot() { local n=$1; clean; sleep 1; macshot "$n"
@@ -140,6 +142,8 @@ case $PROFILE in
       note "final $n $(stat -f%z "$F/$n-sim.png" 2> /dev/null)"; }
     home() { js "sessionStorage.setItem('duoScene','home');sessionStorage.removeItem('baton-nav');history.replaceState(null,'',location.pathname);location.reload()"; sleep 9; }
     sess() { js "sessionStorage.setItem('duoScene','session');location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';location.reload()"; sleep 9; }
+    # No crash-reporter dialogs over the desktop (a simulator app crashing must not cover the shots).
+    defaults write com.apple.CrashReporter DialogType -string none; defaults write com.apple.CrashReporter UseUNC 1
     install N; session_ok N; hub
     # A larger desktop if the virtual display offers one, then Device Hub fills it.
     (brew install jakehilborn/jakehilborn/displayplacer > "$D/displayplacer.txt" 2>&1 && displayplacer list >> "$D/displayplacer.txt" 2>&1
@@ -162,9 +166,13 @@ case $PROFILE in
     ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$D/avf-devices.txt" 2>&1
     SCR=$(grep -m1 "Capture screen 0" "$D/avf-devices.txt" | sed -E 's/.*\[([0-9]+)\] Capture screen.*/\1/')
     note "avfoundation screen index [$SCR]"
-    ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 7 -pix_fmt yuv420p "$F/03-unfold.mp4" > "$D/ffmpeg-unfold.txt" 2>&1 &
-    SC=$!; sleep 2; press Open; wait $SC; note "unfold recorded rc=$? $(stat -f%z "$F/03-unfold.mp4" 2> /dev/null)"
-    [ -s "$F/03-unfold.mp4" ] || note "ffmpeg capture failed (see ffmpeg-unfold.txt)"
+    nodialogs
+    if command -v ffmpeg > /dev/null; then
+      ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 7 -pix_fmt yuv420p "$F/03-unfold.mp4" > "$D/ffmpeg-unfold.txt" 2>&1 &
+    else
+      screencapture -v -V 7 -x "$F/03-unfold.mov" > "$D/screencapture-v.txt" 2>&1 &
+    fi
+    SC=$!; sleep 2; press Open; wait $SC; note "unfold recorded rc=$? $(ls -la "$F"/03-unfold.* 2> /dev/null | awk '{print $5, $9}')"
     t 20 "$W/click" win "$DHP" | grep WIN > "$F/03-unfold-win.txt"; zoomfit
     w=$(winw); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(winw); }
     t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; sleep 2
