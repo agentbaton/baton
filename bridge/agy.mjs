@@ -178,7 +178,7 @@ function stepRow(s, id, calls, line) {
 // result, ended by the next prompt (or the end of a turn no longer running), gets error results for its open calls
 // and an interrupted row, after the line before that prompt (or the last line). A command agy moved to a background
 // task (result RUNNING) stays open until its task reports back (a cancelled task does not count); its rows (`#cutb`)
-// wait while the conversation runs, and a reply meanwhile ("started in the background") does not end the turn.
+// wait while the conversation runs.
 const TASK_END = /Task id \\"[^"\\]*\/task-(\d+)\\" (?!was canceled)/;
 const cutRows = (id, line, ids, timestamp, bg) => [...ids.map((tool_use_id) => ({ type: 'user', content: [{ type: 'tool_result', tool_use_id,
   content: 'The tool use was rejected or interrupted.', is_error: true }] })), { type: 'user', content: text('[Request interrupted by user for tool use]') }]
@@ -190,7 +190,7 @@ export class AgyReader {
     this.calls = new Map(); // planner step → [line, tool call count]
     this.cuts = new Map(); // line → open tool ids of the turn a prompt after it ended
     this.bg = new Map(); // background task step → tool id
-    const turn = (start = -1) => ({ open: new Set(), last: -1, start });
+    const turn = () => ({ open: new Set(), last: -1 });
     this.turn = turn();
     this.index = new LineIndex(file, {
       onLine: (buf, s, e, line) => {
@@ -207,7 +207,7 @@ export class AgyReader {
           for (const [at, ids] of this.cuts) if (ids.includes(call)) ids.length > 1 ? ids.splice(ids.indexOf(call), 1) : this.cuts.delete(at);
         } else if (source === 'USER_EXPLICIT') {
           if (this.tail()) this.cuts.set(line - 1, this.tail());
-          this.turn = turn(line);
+          this.turn = turn();
         }
       },
       onReset: () => { this.calls.clear(); this.cuts.clear(); this.bg.clear(); this.turn = turn(); },
@@ -233,11 +233,9 @@ export class AgyReader {
     const buf = this.index.read(lo, hi);
     const out = [];
     const last = this.index.count - (this.index.provisional ? 2 : 1);
-    const waits = [...this.turn.open].some((c) => this.background(c)) ? this.turn.start : Infinity;
     for (let line = lo; line < hi; line++) {
       let s, row;
       try { row = stepRow(s = JSON.parse(buf.utf8Slice(starts[line] - starts[lo], ends[line] - starts[lo])), this.id, this.calls, line); } catch {}
-      if (line > waits && row?.stopReason === 'end_turn') row.stopReason = 'tool_use';
       const cut = this.cuts.get(line) || (line === last && this.tail());
       for (const [k, r] of [row, ...(cut ? cutRows(this.id, line, cut, s?.created_at, cut.some((c) => this.background(c))) : [])].entries()) {
         if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content, stop_reason: r.stopReason } })), orderKey: nativeOrderKey(line, k) });

@@ -303,11 +303,13 @@ function stripCache(file, ids) {
     if ((varint() & 7) !== 2 || (end = varint() + p) > b.length) throw new Error(`Unexpected Antigravity cache format: ${file}`);
     if (!(b[p] === 10 && ids.has(b.toString('utf8', p + 2, p + 2 + b[p + 1])))) kept.push(b.subarray(start, end));
   }
-  if (Buffer.concat(kept).length < b.length) replaceFile(file, Buffer.concat(kept));
+  const out = Buffer.concat(kept);
+  return () => out.length < b.length && replaceFile(file, out);
 }
 
 // The conversation and its subagents in every dir holding a copy: files, summary rows, search entries, parents and
 // both caches. Refused while held, and in the desktop app's or the IDE's dir while it runs (it writes back what it knows).
+// Every refusal, and a cache that cannot be read, comes before the first change.
 async function deleteConversations(roots) {
   const work = [];
   for (const id of roots) for (const app of copies(id)) {
@@ -321,11 +323,11 @@ async function deleteConversations(roots) {
     if (app !== APPS[0] && (process.platform === 'win32' || (() => { try { return arg.test(execFileSync('ps', ['-axo', 'command='], { encoding: 'utf8', timeout: 5000 })); } catch { return true; } })())) {
       throw new Error('Close Antigravity first, or delete the conversation in Antigravity.');
     }
-    work.push([app, [...ids]]);
+    work.push([app, [...ids], ['agyhub_summaries_proto.pb', 'jetbox_summaries_proto.pb'].map((c) => stripCache(path.join(HOME, app, c), ids))]);
   }
-  for (const [app, ids] of work) {
+  for (const [app, ids, caches] of work) {
     const dir = path.join(HOME, app), q = ids.map(() => '?').join();
-    for (const cache of ['agyhub_summaries_proto.pb', 'jetbox_summaries_proto.pb']) stripCache(path.join(dir, cache), new Set(ids));
+    caches.forEach((write) => write());
     await writeDb(app, [[`DELETE FROM conversation_summaries WHERE conversation_id IN (${q})`, ...ids], [`DELETE FROM conversations_fts WHERE conversation_id IN (${q})`, ...ids],
       [`DELETE FROM conversation_parents WHERE conversation_id IN (${q}) OR parent_id IN (${q})`, ...ids, ...ids]]);
     for (const x of ids) for (const f of ['annotations/*.pbtxt', 'chapter_titles/*.pb', 'conversations/*.db', 'conversations/*.db-wal', 'conversations/*.db-shm', 'brain/*', 'voice_chats/*.json', 'presence/*.lock']) {
