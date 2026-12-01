@@ -38,12 +38,13 @@ const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('a
 // answers -32000. Then GEMINI_API_KEY signs this process in, else the CLI login: oauth-personal opens a browser when
 // nothing is stored, so only after `agy models` (the CLI dir's login, never a browser) worked.
 // configOptions are kept from session/resume|new (the dir's default) and model changes (that model's levels).
+const signedOut = (app) => new Error(`Antigravity is not signed in: run \`agy acp${app === APPS[0] ? '' : ` --app-data-dir ${app}`} --login\` on the computer.`);
 async function call(c, method, params, timeoutMs = 60_000) {
   await c.ready;
   const result = await c.rpc.request(method, params, { timeoutMs }).catch(async (error) => {
     if (error.rpc?.code !== -32000 || !/Authentication required/.test(error.message)) throw error;
     const methodId = process.env.GEMINI_API_KEY ? 'gemini-api-key' : c.app === APPS[0] && await listModels().then(() => 'oauth-personal', () => '');
-    if (!methodId) throw new Error(`Antigravity is not signed in: run \`agy acp${c.app === APPS[0] ? '' : ` --app-data-dir ${c.app}`} --login\` on the computer.`);
+    if (!methodId) throw signedOut(c.app);
     await c.rpc.request('authenticate', { methodId }, { timeoutMs: 60_000 });
     return c.rpc.request(method, params, { timeoutMs });
   });
@@ -97,7 +98,7 @@ async function probeOptions(key) {
   await refreshLocks(presenceFiles);
   const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`))
     .sort((a, b) => b.ms - a.ms).find((r) => fs.existsSync(cwdFor(r)));
-  if (!rec) return listModels().catch((error) => console.error(`[agy] models: ${error.message}`));
+  if (!rec) return listModels().catch((error) => { throw /sign in/.test(error.message) ? signedOut(APPS[0]) : error; });
   const c = Object.assign(connect(APPS[0], cwdFor(rec)), { id: rec.id });
   await call(c, 'session/resume', { sessionId: rec.id, cwd: cwdFor(rec), mcpServers: [] }).then(() => configure(c, key)).finally(() => close(Object.assign(c, { id: '' })));
 }
@@ -288,8 +289,8 @@ const agyInteraction = defineInteractionAdapter({
   async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
     const app = id ? recOf(id)?.app : APPS[0], key = id ? sid(id) : `new:${cwd}`, model = chosen(key).model;
     const cached = (m) => [app, APPS[0]].map((a) => configs.get(m ? `${a}:${m}` : a)).find(Boolean);
-    if (app && !cached(model)) await probe?.catch(() => {}); // another Session's probe sets only that Session's model
-    if (app && !cached(model)) await (probe ||= probeOptions(key).finally(() => { probe = null; }));
+    while (app && !cached(model) && probe && probe.model !== model) await probe.catch(() => {}); // another Session's probe sets only its model
+    if (app && !cached(model)) await (probe ||= Object.assign(probeOptions(key).finally(() => { probe = null; }), { model }));
     const option = (cached(model) || cached())?.find((o) => o.id === CONFIG[commandName]), current = chosen(key)[CONFIG[commandName]] || option?.currentValue;
     return (option?.options || []).map((o) => ({ name: o.value, label: o.name, value: o.value, description: o.value === current ? 'Current' : o.description || '' }));
   },
