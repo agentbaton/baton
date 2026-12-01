@@ -626,7 +626,8 @@ export class SessionIndex {
     return {
       sessions: page.items.map(({ row }) => {
         const out = { sessionId: row.sessionId, preview: row.preview, lastActive: new Date(row.ms).toISOString(),
-          size: row.rec.size, model: row.rec.state?.model || '', status: row.status, agentCount: row.agentCount, ...extra };
+          size: row.rec.size, model: row.rec.state?.model || '', status: row.status, agentCount: row.agentCount, ...extra,
+          ...(row.rec.view?.resumable === false ? { resumable: false } : {}) };
         if (row.agent) { out.isAgent = true; out.agentName = row.agent.agentName || ''; }
         if (row.own === 'needs_input' && this.detail(row)) out.agentDetail = this.detail(row);
         return out;

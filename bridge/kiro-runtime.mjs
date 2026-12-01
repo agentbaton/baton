@@ -7,28 +7,22 @@ import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import kiro, { CLIENT, DASHBOARD, alive, HOME, LEASES, ROOT, KiroReader, canonicalId, mapTool, parse, readLease, sessionFile } from './kiro.mjs';
-import { RpcStdio } from './rpc-stdio.mjs';
-import { finishProcess, PREWARM_MS, sessionProcess } from './turn-process.mjs';
-import { StreamFramer } from './stream-framer.mjs';
+import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
+import { PREWARM_MS } from './turn-process.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
-import { BRIDGE_VERSION } from './version.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { defineRuntimeWatcher } from './watcher-adapter.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { storageSessionId } from './session-identity.mjs';
 import { lastKnownStatus, reportSessions } from './sync.mjs';
-import { _grants as grants, publishMessages, publishNotice } from './ws.mjs';
+import { _grants as grants, publishNotice } from './ws.mjs';
 import { mcpFormReply, mcpFormRequest } from './codex-interaction.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 
-const conns = new Map(); // native id → { key, cwd, id, rpc, ready, loaded, turn }
-const drains = new Map(); // jsonl → { reader, from, busy, again }
-const commands = new Map(); // cwd → ACP available commands
 const warm = new Map(); // cwd → a prewarmed connection: initialized only (no session, no lease, nothing written)
 let bin = null;
 let config = null;
-let spawned = 0;
 const watches = {};
 
 const sid = (id) => storageSessionId('kiro', id);
@@ -36,117 +30,56 @@ const recOf = (id) => sessionIndex.records.get(sessionFile(id));
 // Kept while the file exists; a miss is looked up again (an update may install or move it).
 const kiroBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('kiro-cli', [], '3.0.0')?.bin || '')) || Promise.reject(new Error('kiro-cli 3.x was not found on this device.'));
 
+const acp = acpSessions('kiro', {
+  name: 'Kiro', bin: kiroBin, capabilities: { _meta: { kiro: { userInput: true } } }, Reader: KiroReader, parse,
+  file: (c) => sessionFile(c.id),
+  update(turn, u, p, c) {
+    if (u.sessionUpdate === 'tool_call') turn.tools.set(u.toolCallId, u.rawInput);
+    else if (p.sessionId === c.id && u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && u._meta?.kiro?.replayId
+      && !turn.stored.has(u._meta.kiro.replayId)) {
+      // replayId is the stored Say row's id, so its authority row replaces this block.
+      if (turn.block !== u._meta.kiro.replayId) {
+        acp.stopBlock(turn);
+        turn.framer.start(turn.block = u._meta.kiro.replayId, 'text');
+      }
+      turn.framer.delta(turn.block, u.content.text);
+    } else if (u._meta?.kiro?.kind === 'turn_start') turn.start();
+  },
+  request: requested,
+  // A stored Say row is complete: it ends its streamed block, and later chunks of it are dropped.
+  row(turn, row) {
+    turn.stored.add(row.uuid);
+    if (row.uuid === turn.block) acp.stopBlock(turn);
+  },
+  result: (stop) => ({ is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : stop || 'error',
+    interruptAuthority: true }),
+  report: (id) => reportStatus(recOf(id)),
+});
+const { conns, commands } = acp;
 // A closed session holds no lease, so a new turn starts at once while the old process is still exiting.
-function connect(cwd) {
-  const c = { key: `kiro:${++spawned}`, cwd };
-  c.ready = (async () => {
-    const child = await sessionProcess(c.key, await kiroBin(), ['acp', '--agent-engine=v3'], { cwd });
-    c.rpc = new RpcStdio(child, { onNotify: (method, params) => notified(c, method, params), onRequest: (method, params) => requested(c, method, params) });
-    child.once('exit', () => {
-      if (conns.get(c.id) === c) conns.delete(c.id);
-      if (c.turn) endTurn(c, c.turn, 'error', 'Kiro exited');
-    });
-    await c.rpc.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false,
-      elicitation: { form: {} }, _meta: { kiro: { userInput: true } } },
-      clientInfo: { name: CLIENT, version: BRIDGE_VERSION } }, { timeoutMs: 60_000 });
-  })();
-  return c;
-}
+const connect = (cwd) => acp.connect(cwd, ['acp', '--agent-engine=v3']);
+const close = acp.close;
+const newTurn = (c, sessionId, streamId, callbacks) => acp.newTurn(c, sessionId, callbacks, { streamId, tools: new Map(), stored: new Set() });
 
 const takeWarm = (cwd) => { const c = warm.get(cwd); warm.delete(cwd); clearTimeout(c?.warmTimer); return c?.rpc?.error ? null : c; };
 
-// session/close releases the lease at once; the process leaves a few seconds after EOF.
-function close(c) {
-  if (conns.get(c.id) === c) conns.delete(c.id);
-  return finishProcess(c.key, c.id && c.rpc && (() => c.rpc.request('session/close', { sessionId: c.id }, { timeoutMs: 5000 })));
-}
-
-function newTurn(c, sessionId, streamId, callbacks) {
-  const turn = { sessionId, streamId, callbacks, block: null, tools: new Map(), asks: new Map(), stored: new Set() };
-  turn.started = new Promise((resolve) => { turn.start = resolve; });
-  turn.ended = new Promise((resolve) => { turn.end = resolve; });
-  const on = { start: callbacks.onBlockStart, delta: callbacks.onDelta, input: callbacks.onInputDelta, stop: callbacks.onBlockStop };
-  turn.framer = new StreamFramer((f) => on[f.t]?.(sessionId, ...(f.t === 'start' ? [f.blockId, f.kind, f.name] : f.chunk === undefined ? [f.blockId] : [f.chunk, f.blockId])));
-  return (c.turn = turn);
-}
-
-const stopBlock = (turn) => {
-  if (turn.block) turn.framer.stop(turn.block);
-  turn.block = null;
-};
-
-// Attached images go to Kiro as ACP image blocks.
-function prompt(text) {
-  const images = [];
-  const rest = text.replace(/!\[[^\]]*\]\(([^)]+\.(png|jpe?g|gif|webp))\)/gi, (match, file, ext) => {
-    try { images.push({ type: 'image', mimeType: `image/${ext.toLowerCase().replace('jpg', 'jpeg')}`, data: fs.readFileSync(file).toString('base64') }); return ''; } catch { return match; }
-  });
-  return [{ type: 'text', text: rest.trim() || text }, ...images];
-}
-
 function run(c, turn, text) {
   // The Baton turn id is stored on the user row (userMessageTag), its nativeId in history.
-  c.rpc.request('session/prompt', { sessionId: c.id, prompt: prompt(text), _meta: { kiro: { userMessageTag: turn.streamId } } })
-    .then((result) => endTurn(c, turn, result?.stopReason), (error) => endTurn(c, turn, 'error', error.message));
+  c.rpc.request('session/prompt', { sessionId: c.id, prompt: acpPrompt(text), _meta: { kiro: { userMessageTag: turn.streamId } } })
+    .then((result) => acp.endTurn(c, turn, result?.stopReason), (error) => acp.endTurn(c, turn, 'error', error.message));
   turn.callbacks.onAccepted?.();
 }
 
-async function endTurn(c, turn, stop, error) {
-  if (c.turn !== turn || turn.ending) return;
-  turn.ending = true;
-  stopBlock(turn);
-  turn.framer.finish();
-  const file = sessionFile(c.id);
-  if (file) await drain(file);
-  if (error) console.error(`[kiro] turn failed: ${error}`);
-  c.turn = null;
-  turn.callbacks.onResult?.(turn.sessionId, { is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : stop || 'error',
-    interruptAuthority: true });
-  const closing = close(c);
-  turn.end();
-  await closing;
-  void reportStatus(recOf(c.id));
-}
-
-function notified(c, method, p) {
-  if (method !== 'session/update') return;
-  const u = p.update;
-  const turn = c.turn;
-  if (u.sessionUpdate === 'available_commands_update') commands.set(c.cwd, u.availableCommands);
-  if (!turn) return;
-  if (u.sessionUpdate === 'tool_call') {
-    turn.tools.set(u.toolCallId, u.rawInput);
-    stopBlock(turn);
-  } else if (p.sessionId === c.id && u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && u._meta?.kiro?.replayId
-    && !turn.stored.has(u._meta.kiro.replayId)) {
-    // replayId is the stored Say row's id, so its authority row replaces this block.
-    if (turn.block !== u._meta.kiro.replayId) {
-      stopBlock(turn);
-      turn.framer.start(turn.block = u._meta.kiro.replayId, 'text');
-    }
-    turn.framer.delta(turn.block, u.content.text);
-  } else if (u._meta?.kiro?.kind === 'turn_start') turn.start();
-  const file = sessionFile(c.id);
-  if (file) void drain(file);
-}
-
 // A question or MCP form: the App's own prompt; `answer` turns its reply into Kiro's result.
-function ask(c, requestId, request, answer, cancelled) {
-  if (!c.turn) return cancelled;
-  return new Promise((resolve) => {
-    c.turn.asks.set(requestId, { resolve, answer, cancelled });
-    c.turn.callbacks.onControlRequest({ request_id: requestId, request });
-  });
-}
-
 async function requested(c, method, p) {
   if (method === '_kiro/userInput') {
-    return ask(c, p.toolCallId, { tool_name: 'AskUserQuestion', requires_user_interaction: true, input: { questions: [{ question: p.question || '',
-      options: (p.options || []).map((o) => ({ label: o.title, description: o.description || '' })) }] } },
-    ({ decision, answers, answerText }) => {
-      const answer = Object.values(answers || {})[0]?.join(', ') || answerText;
-      return decision === 'answer' && answer ? { action: 'answered', answer } : { action: 'dismissed' };
-    }, { action: 'dismissed' });
+    return acp.ask(c, p.toolCallId, { tool_name: 'AskUserQuestion', requires_user_interaction: true, input: { questions: [{ question: p.question || '',
+      options: (p.options || []).map((o) => ({ label: o.title, description: o.description || '' })) }] } }, {
+      answer: ({ decision, answers, answerText }) => {
+        const answer = Object.values(answers || {})[0]?.join(', ') || answerText;
+        return decision === 'answer' && answer ? { action: 'answered', answer } : { action: 'dismissed' };
+      },
+      cancelled: { action: 'dismissed' } });
   }
   if (method === '_kiro/mcp/elicitation') {
     const e = { serverName: 'MCP server', ...p.elicitation };
@@ -154,65 +87,21 @@ async function requested(c, method, p) {
       publishNotice(sid(c.id), 'An MCP server asked to open a link; handle it on the computer. Declined.', c.turn?.callbacks.liveTurn);
       return { action: 'decline' };
     }
-    return ask(c, `elicitation:${p.toolCallId}`, mcpFormRequest(e), ({ approvalResponse }) => mcpFormReply(e, approvalResponse), { action: 'cancel' });
+    return acp.ask(c, `elicitation:${p.toolCallId}`, mcpFormRequest(e), { answer: ({ approvalResponse }) => mcpFormReply(e, approvalResponse), cancelled: { action: 'cancel' } });
   }
   if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
   const k = p._meta?.kiro || {};
   const consent = k.consent || {};
-  const pick = (kind) => ({ outcome: { outcome: 'selected', optionId: (p.options.find((o) => o.kind === kind)
-    || p.options.find((o) => o.kind.startsWith(kind.split('_')[0])))?.optionId } });
+  const pick = picker(p.options);
   const resource = consent.triggeringResource || consent.resource;
   const grant = consent.capability && resource ? `${consent.capability}(${resource})` : '';
   // A Skill the user asked for loads without a prompt; "for this session" grants are answered again.
   if (consent.capability === 'skill') return pick('allow_once');
   if (grant && grants.get(sid(c.id)).includes(grant)) return pick('allow_always');
-  const turn = c.turn;
-  if (!turn) return { outcome: { outcome: 'cancelled' } };
   const id = p.toolCall?.toolCallId;
-  const [name, input] = mapTool(k.toolId === 'run_command' ? 'execute_bash' : k.toolId, turn.tools.get(id) || { command: k.command });
-  return new Promise((resolve) => {
-    turn.asks.set(id, { resolve, pick, grant });
-    turn.callbacks.onControlRequest({ request_id: id, request: { tool_name: name, input,
-      permission_suggestions: grant && p.options.some((o) => o.kind === 'allow_always')
-        ? [{ type: 'addRules', behavior: 'allow', rules: [{ toolName: consent.capability, ruleContent: resource }] }] : [] } });
-  });
-}
-
-// New rows of a jsonl: into the Baton turn that owns the session, else to the session's subscribers.
-// A session Baton just created is drained from its first line, however far the index has read it.
-function drain(file, from = conns.get(parse(file).id)?.created ? 0 : sessionIndex.records.get(file)?.state?.lines ?? 0) {
-  let d = drains.get(file);
-  if (!d) {
-    drains.set(file, d = { reader: new KiroReader(file), from });
-    if (drains.size > 64) drains.delete(drains.keys().next().value);
-  }
-  if (d.busy) { d.again = true; return d.busy; }
-  d.busy = (async () => {
-    do {
-      d.again = false;
-      try { d.reader.update(); } catch { return; }
-      const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
-      const rows = await d.reader.rows(d.from, end);
-      d.from = Math.max(d.from, end);
-      const { id } = parse(file);
-      const turn = conns.get(id)?.turn;
-      for (const row of turn ? rows : []) {
-        // A stored Say row is complete: it ends its streamed block, and later chunks of it are dropped.
-        turn.stored.add(row.uuid);
-        if (row.uuid === turn.block) stopBlock(turn);
-        // The App draws a live tool card from a stream block; the stored row then fills it in.
-        for (const block of row.content.filter?.((b) => b.type === 'tool_use') || []) {
-          stopBlock(turn);
-          turn.framer.start(block.id, 'tool_use', block.name);
-          turn.framer.input(block.id, JSON.stringify(block.input));
-          turn.framer.stop(block.id);
-        }
-        turn.callbacks.onMessage(turn.sessionId, row, { normalized: true });
-      }
-      if (!turn) publishMessages(sid(id), rows);
-    } while (d.again);
-  })().catch((error) => console.error(`[kiro] ${error.message}`)).finally(() => { d.busy = null; });
-  return d.busy;
+  const [name, input] = mapTool(k.toolId === 'run_command' ? 'execute_bash' : k.toolId, c.turn?.tools.get(id) || { command: k.command });
+  return acp.ask(c, id, { tool_name: name, input, permission_suggestions: grant && p.options.some((o) => o.kind === 'allow_always')
+    ? [{ type: 'addRules', behavior: 'allow', rules: [{ toolName: consent.capability, ruleContent: resource }] }] : [] }, { pick, grant });
 }
 
 function sessionRow(rec, status) {
@@ -248,7 +137,7 @@ function changed(full) {
   kiro.catalog.advance(file, rec.id, rec.state); // session.json (title, model) changes without new lines
   rec.view = undefined;
   sessionIndex.markDirty();
-  void drain(file, before);
+  void acp.drain(file, before);
   void reportStatus(rec);
 }
 
@@ -333,9 +222,7 @@ async function deleteSession(id) {
 }
 
 const kiroInteraction = defineInteractionAdapter({
-  runtime: 'kiro',
-  owns: (id) => conns.has(id),
-  isBusy: (id) => !!conns.get(id)?.turn,
+  ...acp.interaction,
 
   async sendExisting({ sessionId, nativeSessionId: id, streamId, text, callbacks }) {
     const cwd = recOf(id)?.state?.cwd;
@@ -359,16 +246,7 @@ const kiroInteraction = defineInteractionAdapter({
       c.loaded = c.ready.then(() => c.rpc.request('session/load', { sessionId: id, cwd, mcpServers: [], _meta: { kiro: { noReplay: true } } }, { timeoutMs: 60_000 }));
     }
     const turn = newTurn(c, sessionId, streamId, callbacks);
-    const file = sessionFile(id);
-    if (file && !drains.has(file)) {
-      sessionIndex.touch(file);
-      drain(file);
-    }
-    await (turn.sent = c.loaded.then(() => run(c, turn, text), (error) => {
-      c.turn = null;
-      close(c);
-      throw error;
-    }));
+    await acp.begin(c, turn, sessionFile(id), () => run(c, turn, text));
   },
 
   async create({ cwd, text, streamId, onCreated }) {
@@ -409,22 +287,8 @@ const kiroInteraction = defineInteractionAdapter({
     if (!turn) return;
     await c.loaded?.catch(() => {});
     await Promise.race([turn.started, new Promise((resolve) => setTimeout(resolve, 2000))]);
-    for (const ask of turn.asks.values()) ask.resolve(ask.cancelled || { outcome: { outcome: 'cancelled' } });
-    turn.asks.clear();
+    acp.cancelAsks(turn);
     c.rpc.notify('session/cancel', { sessionId: id });
-  },
-
-  replyControl(id, requestId, reply) {
-    const { decision, scope } = reply;
-    const turn = conns.get(id)?.turn;
-    const ask = turn?.asks.get(requestId);
-    if (!ask) return false;
-    turn.asks.delete(requestId);
-    if (ask.answer) return (ask.resolve(ask.answer(reply)), true);
-    const always = decision === 'allow' && scope === 'session' && ask.grant;
-    if (always) grants.add(sid(id), [ask.grant]);
-    ask.resolve(ask.pick(always ? 'allow_always' : decision === 'allow' ? 'allow_once' : 'reject_once'));
-    return true;
   },
 
   // Another live client (a terminal, the IDE) holds the session's lease.
@@ -459,13 +323,7 @@ export default defineRuntimeAdapter({
     // sessions/ (recursive) and session-leases/; their parents, not recursive, only until both exist.
     start(next) {
       config = next;
-      // Node's recursive watcher errors when a dir vanishes mid-scan (the TUI's .lock.acquire): drop it, arm again.
-      const watch = (key, ...args) => fs.watch(...args).on('error', (error) => {
-        console.error(`[kiro] watch ${key}: ${error.message}`);
-        watches[key]?.close();
-        watches[key] = null;
-        setTimeout(arm, 1000).unref();
-      });
+      const watch = acp.watcher(watches, () => arm()); // the TUI's .lock.acquire vanishes mid-scan
       const arm = () => {
         if (!watches.sessions && fs.existsSync(ROOT)) {
           watches.sessions = watch('sessions', ROOT, { recursive: true }, (_event, name) => name && changed(path.join(ROOT, name)));
