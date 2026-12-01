@@ -92,7 +92,7 @@ let probe = null; // one at a time; a send waits for it
 // Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds whose folder exists (agy
 // cannot start in a missing one), sets the chosen model and leaves by EOF (session/close would stop that conversation's
 // subagents). None there: `agy models` (lines `<model>-<level>\t<Name> (<Level>)`); it names no default, so /effort
-// lists levels once a model is chosen.
+// lists and accepts levels once a model is chosen. With GEMINI_API_KEY it needs `--settings` naming that provider.
 async function probeOptions(key) {
   await refreshLocks(presenceFiles);
   const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`))
@@ -103,7 +103,7 @@ async function probeOptions(key) {
 }
 async function listModels() {
   const bin = await agyBin(), models = new Map(), rank = (o) => ['low', 'medium', 'high', 'xhigh'].indexOf(o.value);
-  const out = await new Promise((resolve, reject) => execFile(bin, ['models'], executableOptions(bin, { timeout: 15_000 }), (e, stdout) => (e ? reject(e) : resolve(stdout))));
+  const out = await new Promise((resolve, reject) => execFile(bin, [...(process.env.GEMINI_API_KEY ? ['--settings', '{"modelProvider":"gemini"}'] : []), 'models'], executableOptions(bin, { timeout: 15_000 }), (e, stdout) => (e ? reject(e) : resolve(stdout))));
   for (const [, value, level, name, label] of out.matchAll(/^(\S+)-([a-z]+)\t(.+) \((.+)\)\r?$/gm)) (models.get(value) || models.set(value, { value, name, levels: [] }).get(value)).levels.push({ value: level, name: label });
   const model = { id: 'model', options: [...models.values()].map(({ value, name }) => ({ value, name })) };
   if (models.size) configs.set(APPS[0], [model]);
@@ -288,6 +288,7 @@ const agyInteraction = defineInteractionAdapter({
   async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
     const app = id ? recOf(id)?.app : APPS[0], key = id ? sid(id) : `new:${cwd}`, model = chosen(key).model;
     const cached = (m) => [app, APPS[0]].map((a) => configs.get(m ? `${a}:${m}` : a)).find(Boolean);
+    if (app && !cached(model)) await probe?.catch(() => {}); // another Session's probe sets only that Session's model
     if (app && !cached(model)) await (probe ||= probeOptions(key).finally(() => { probe = null; }));
     const option = (cached(model) || cached())?.find((o) => o.id === CONFIG[commandName]), current = chosen(key)[CONFIG[commandName]] || option?.currentValue;
     return (option?.options || []).map((o) => ({ name: o.value, label: o.name, value: o.value, description: o.value === current ? 'Current' : o.description || '' }));
@@ -299,7 +300,7 @@ const agyInteraction = defineInteractionAdapter({
     const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
     if (!commandName) return null;
     const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
-    if (offered.length && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
+    if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
     choices.grants[key] = commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value }; choices.save();
     return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;
   },

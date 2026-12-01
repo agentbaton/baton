@@ -320,14 +320,14 @@ Done:
   the last `available_commands_update` a Baton turn received in that folder, plus Baton's `/model` and `/effort`
   (thinking level): their options (`list_command_options`) are the ACP `configOptions` `model` / `thought_level` agy
   last returned on resume/new or a model change in that app dir, else the CLI dir's (levels per model). With nothing
-  cached, one prompt-less process (one at a time; a send waits for it) resumes the newest CLI conversation no one holds
+  cached, one prompt-less process (one at a time; a send waits for it, a Session whose model it left uncached runs its own next) resumes the newest CLI conversation no one holds
   whose folder exists, sets the chosen model and leaves by EOF: `session/close` would queue a "subagents stopped" notice into it, and the
   desktop/IDE dirs are never started for options (agy reconciles their summaries at start). No CLI conversation: `agy
-  models` (thinking levels once a model is chosen). A choice is kept per Session in `~/.baton-bridge/agy-config.json` (dropped on delete; on the
+  models` (with `GEMINI_API_KEY`: `agy --settings '{"modelProvider":"gemini"}' models`, no settings.json; thinking levels once a model is chosen). A choice is kept per Session in `~/.baton-bridge/agy-config.json` (dropped on delete; on the
   New Session page per folder, copied to each new Session, dropped with the project) and applied with
   `session/set_config_option` after every resume/new, before the prompt (agy keeps it only in the process), so a
   choice during a turn applies from the next one. A model choice drops the stored thinking level; a value missing
-  from the options (when there are any) is refused.
+  from the options (when there are any; a thinking level always) is refused.
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
