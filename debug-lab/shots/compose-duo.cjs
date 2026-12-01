@@ -14,9 +14,9 @@ const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
 // right edge / top) as the iOS 27.2 simulator draws it: items centred 49 pt from the edge (main.mm --vbar-mid).
 const DISPLAYS = {
   inner: { canvas: [2853, 2007], bezel: 'bezel-duo-inner-l.png', bw: 3093, bh: 2247, hx: 120, hy: 120, pw: 951, ph: 669,
-    scale: 0.78, screenTop: 400, time: 40, ring: 74 },
+    scale: 0.78, screenTop: 400, time: 39.8, ring: 72.7 },
   outer: { canvas: [1398, 2034], bezel: 'bezel-duo-outer-p.png', bw: 1574, bh: 2194, hx: 88, hy: 80, pw: 466, ph: 678,
-    scale: 0.7, screenTop: 520, time: 93, ring: 127 },
+    scale: 0.7, screenTop: 520, time: 92.5, ring: 130 },
 };
 // Headlines: one line on the landscape canvas, no phone wording, no Chinese line ending in punctuation.
 const FRAMES = [
@@ -30,16 +30,10 @@ const FRAMES = [
   { id: 'outer-live', d: 'outer', shot: 'live', en: ['Watch your agents<br><em>work, live</em>', copy.en.live.sub], zh: ['实时看着<br><em>Agent 干活</em>', copy.zh.live.sub] },
 ];
 
-const status = (D, pt) => {
-  const r = 15; // ring radius, pt
-  return `<div class="st" style="left:${(D.pw - 49) * pt}px">
-  <b style="top:${D.time * pt}px">9:41</b>
-  <svg style="top:${D.ring * pt}px" width="${2 * (r + 3) * pt}" height="${2 * (r + 6) * pt}" viewBox="${-r - 3} ${-r - 3} ${2 * r + 6} ${2 * r + 12}">
-    <path d="M ${-r * Math.sin(0.5)} ${r * Math.cos(0.5)} A ${r} ${r} 0 1 1 ${r * Math.sin(0.5)} ${r * Math.cos(0.5)}" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round"/>
-    <g transform="scale(1.15) translate(-8.5 -6.5)" fill="#f0f6fc"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></g>
-    ${[-4.5, -1.5, 1.5, 4.5].map((x) => `<circle cx="${x}" cy="${r + 4}" r="0.9" fill="#8b949e"/>`).join('')}
-  </svg></div>`;
-};
+// The clock as iOS 27.2 draws it on both Duo displays (measured on simulator screenshots: digits 33 px tall @3x,
+// centred 48 pt from the edge). The ring, Wi-Fi and dots are added afterwards from a simulator capture (duo-status.py).
+const status = (D, pt) => `<svg class="st" width="${D.pw * pt}" height="${D.ph * pt}"><text x="${(D.pw - 48) * pt}" y="${D.time * pt + 16.5}"
+  text-anchor="middle" font-size="46.8" font-weight="600" fill="#fff">9:41</text></svg>`;
 
 function page(f, lang) {
   const D = DISPLAYS[f.d];
@@ -67,13 +61,10 @@ function page(f, lang) {
   .dev img.bezel{position:absolute;left:0;top:0;width:${D.bw}px;height:${D.bh}px;z-index:2}
   .screen{position:absolute;left:${D.hx}px;top:${D.hy}px;width:${D.pw * pt}px;height:${D.ph * pt}px;overflow:hidden;background:#0d1117}
   .screen img.app{display:block;width:100%}
-  .st{position:absolute;top:0;width:0}
-  .st b{position:absolute;transform:translate(-50%,-50%);font-size:${16 * pt}px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-  .st svg{position:absolute;transform:translate(-50%,-${18 * pt}px)}
-  .home-ind{position:absolute;left:50%;bottom:${8 * pt}px;transform:translateX(-50%);width:${(big ? 180 : 134) * pt}px;height:${5 * pt}px;border-radius:9px;background:#f0f6fc}
+  .st{position:absolute;left:0;top:0;font-family:-apple-system,"SF Pro Text",sans-serif}
   </style></head><body><div class="glow"></div>
   <h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}${logos}
-  <div class="dev"><div class="screen"><img class="app" src="${img(path.join(__dirname, 'out', lang, `${f.shot}-duo-${f.d}.png`))}">${status(D, pt)}<div class="home-ind"></div></div>
+  <div class="dev"><div class="screen"><img class="app" src="${img(path.join(__dirname, 'out', lang, `${f.shot}-duo-${f.d}.png`))}">${status(D, pt)}</div>
   <img class="bezel" src="${img(path.join(__dirname, D.bezel))}"></div>
   </body></html>`;
 }
