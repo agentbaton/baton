@@ -800,7 +800,8 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   pixel: `env(safe-area-inset-top)` rounds up to whole CSS px, the stable scrollbar gutter is `floor(6 × dpr)`
   device px, text is unhinted at subpixel positions with baselines rounded to device px, and active cards keep
   their 135° gradient. Keep it in step with `renderSkeleton` in `index.html`. Only the phone portrait layout
-  (≤ 480 CSS px) is drawn; landscape and wide windows lay home out differently and keep a plain canvas cover. The
+  (≤ 480 CSS px) is drawn; landscape and wide windows lay home out differently and keep a plain canvas cover. iOS does the same on a foldable (iPhone Duo: vertical system bars or a hinge, `baton_is_foldable` in
+  main.mm): its launch cover hides the phone-portrait LaunchScreen skeleton, so the page's own skeleton shows first. The
   content view is padded by min(tappable element, navigation bars) so three-button navigation does not cover the
   page (gesture navigation stays edge to edge), and before Android 11 also by the keyboard: an edge-to-edge window is
   not resized there, and only `adjustResize` reports the keyboard (with the navigation bar) in the system window insets.

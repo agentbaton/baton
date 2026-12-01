@@ -15,6 +15,7 @@ static char _baton_appearance_installed_key;
 static char _baton_page_load_observer_key;
 static char _baton_scroll_lock_key;
 static void baton_observe_page_loads(WKWebView *wv);
+static void baton_layout_skeleton_content(UIWindow *window, UIViewController *containerController);
 
 static NSDictionary *baton_saved_appearance(void) {
     return [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"baton-appearance"] ?: @{};
@@ -513,22 +514,37 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
     if (!wv) return;
     baton_install_appearance_bridge(wv);
 
+    BatonLayoutHints h = baton_layout_hints(wv);
+    // Values stored by an earlier launch may belong to another fold posture: page loads use this
+    // launch's values (baked in at install) until this launch stores newer ones.
+    static NSString *launch;
+    if (!launch) launch = [[NSUUID UUID].UUIDString substringToIndex:8];
+    NSString *values = [NSString stringWithFormat:@"%.0f,%.0f,%.0f,%.0f,%@,%.0f,%.1f,%@",
+        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop, h.vbarMid, launch];
+
     // Install one reload-safe bootstrap. The immediate update below stores the
     // latest values, and future page loads restore them before first paint
     // without accumulating one WKUserScript per change.
     if (!objc_getAssociatedObject(wv, &_baton_safe_area_script_installed_key)) {
-        NSString *bootstrap =
+        // Insets read before the window settled would be worse than an earlier launch's values.
+        BOOL settled = sa.top > 0 || sa.left > 0 || sa.bottom > 0 || sa.right > 0;
+        NSString *baked = settled ? values : @"";
+        NSString *bootstrap = [NSString stringWithFormat:
             @"(function(){try{"
              "var v=localStorage.getItem('__baton_safe_area');"
+             "var o=v,b='%@';if(b&&(!v||v.split(',')[7]!=='%@'))v=b;"
              "if(!v)return;"
              "var a=v.split(',');"
+             // Reserved regions (the rail top) can arrive after the bake: reuse the stored top
+             // for the same bar edge.
+             "if(a[4]&&a[5]==='0'&&o){var p=o.split(',');if(p[4]===a[4])a[5]=p[5];}"
              "var d=document.documentElement,s=d.style;"
              "s.setProperty('--sat',a[0]+'px');"
              "s.setProperty('--sab',a[1]+'px');"
              "s.setProperty('--sal',a[2]+'px');"
              "s.setProperty('--sar',a[3]+'px');"
              "if(a[4]){s.setProperty('--vbar-top',a[5]+'px');s.setProperty('--vbar-mid',(a[6]||0)+'px');d.setAttribute('data-vbar',a[4]);}"
-             "}catch(e){}})()";
+             "}catch(e){}})()", baked, launch];
         WKUserScript *script = [[WKUserScript alloc]
             initWithSource:bootstrap
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart
@@ -539,11 +555,10 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    BatonLayoutHints h = baton_layout_hints(wv);
     CGRect f = h.foldFrame;
     NSString *js = [NSString stringWithFormat:
         @"(function(){"
-         "var v='%.0f,%.0f,%.0f,%.0f,%@,%.0f,%.1f';"
+         "var v='%@';"
          "try{localStorage.setItem('__baton_safe_area',v);}catch(e){}"
          "var a=v.split(',');"
          "var d=document.documentElement,s=d.style;"
@@ -557,8 +572,7 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
          "[%.1f,%.1f,%.1f,%.1f].forEach(function(n,i){s.setProperty('--fold-'+'xywh'[i],n+'px');});"
          "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');"
          "})()",
-        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop, h.vbarMid,
-        f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
+        values, f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
     [wv evaluateJavaScript:js completionHandler:nil];
 }
 
@@ -581,6 +595,9 @@ static void baton_fix_viewport(void) {
         }
         return;
     }
+
+    UIViewController *skeleton = objc_getAssociatedObject(kw, &_baton_skeleton_controller_key);
+    if (skeleton) baton_layout_skeleton_content(kw, skeleton);
 
     UIEdgeInsets sa = kw.safeAreaInsets;
     // Check if bug is present: find WKWebView scrollView contentSize < window height.
@@ -770,12 +787,30 @@ static CGFloat baton_window_top_inset(UIWindow *window) {
     return MAX(0, top);
 }
 
+// A foldable (vertical system bars, or a hinge even while flat) lays Home out unlike the phone-portrait
+// LaunchScreen; its cover is plain canvas, so the page's own skeleton shows first.
+static BOOL baton_is_foldable(UIWindow *window) {
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        if (window.traitCollection.verticalBarEdge != UIVerticalBarEdgeUnspecified) return YES;
+        return [window reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind
+                                     options:UIViewReservedRegionQueryOptionsIncludeInactive].count > 0;
+    }
+#endif
+    return NO;
+}
+
 static void baton_layout_skeleton_content(
     UIWindow *window, UIViewController *containerController) {
     UIView *container = containerController.view;
     UIViewController *launchController =
         containerController.childViewControllers.firstObject;
     if (!container || !launchController) return;
+
+    BOOL plain = baton_is_foldable(window);
+    launchController.view.hidden = plain;
+    container.backgroundColor = plain ? baton_appearance_color(@"canvas", @"#0d1117")
+                                      : baton_appearance_color(@"surface", @"#161b22");
 
     CGFloat top = baton_window_top_inset(window);
     CGRect bounds = container.bounds;
