@@ -2,7 +2,7 @@ import net from 'node:net';
 import { previewSizes, validatePreviewMessage } from './preview-protocol.mjs';
 
 const MAX_STREAMS = 24;
-const MAX_TUNNELS = 4;
+const MAX_TUNNELS = 8;
 const LOOPBACK_HOSTS = ['127.0.0.1', '::1'];
 // A tunnel without streams and without frames this long is closed; the App starts it again.
 const IDLE_MS = 10 * 60_000;

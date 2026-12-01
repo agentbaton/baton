@@ -35,7 +35,7 @@ The receiver must buffer bounded out-of-order chunks and wait for missing
 sequences before applying `fin`. The sender pauses its TCP socket when
 unacknowledged output reaches 128 KiB. The Bridge limits each direction's
 pending bytes to 512 KiB, each tunnel to 24 streams, and each connection to
-four tunnels per Bridge. An existing TCP stream is closed when its tunnel closes; the app must open
+eight tunnels per Bridge. An existing TCP stream is closed when its tunnel closes; the app must open
 a new stream after `gone`.
 
 ## Delivery over API Gateway
