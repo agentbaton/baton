@@ -347,12 +347,12 @@ function isInheritedAgentContext(message, messages) {
 }
 
 function updateTitleFromMessages() {
-  if (state.appState.session === '__new__') return; // a local command's prompt (e.g. Antigravity /model) is no title
   var customTitle = '', aiTitle = '', lastPrompt = '', firstUser = '';
   // History replies carry the title rows apart from the page (state.wsTitleRows).
   var titled = (state.wsTitleRows || []).concat(state.wsAllMessages);
   for (var i = 0; i < titled.length; i++) {
     var m = titled[i];
+    if (String(m.uuid).startsWith('command-prompt:')) continue; // a local command's prompt (e.g. Antigravity /model) is no title
     if (m.type === 'custom-title' && m.content) customTitle = m.content;
     if (m.type === 'ai-title' && m.content) aiTitle = m.content;
     if (m.type === 'last-prompt' && m.content) lastPrompt = m.content;

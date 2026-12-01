@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('agy: rows and tool ids by line, a failed command errs, a prompt cuts open and background calls; projects without conversations delete, a rename keeps the other annotation fields; /model and /effort are listed', async () => {
+test('agy: rows and tool ids by line, a failed command errs, a prompt cuts open and background calls; projects without conversations delete, a rename keeps the other annotation fields; /model and /effort are listed, a model choice drops the thinking level', async () => {
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-'));
   const [{ AgyReader, transcript }, { default: adapter, retitle }] = await Promise.all([import('../../bridge/agy.mjs'), import('../../bridge/agy-runtime.mjs')]);
   const file = transcript('antigravity-cli', 'c'), user = (t) => ({ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: `<USER_REQUEST>${t}</USER_REQUEST>` });
@@ -16,5 +16,7 @@ test('agy: rows and tool ids by line, a failed command errs, a prompt cuts open 
     ['c:L2', 'out:1#0!'], ['c:L3', 'out:1#1'], ['c:L3#cutb0', 'out:1#1!'], ['c:L3#cutb1', 'out:1#2!'], ['c:L3#cutb2', '[Request interrupted by user for tool use]'], ['c:L4', 'b']]);
   assert.equal(await adapter.deleteProjectHistory('-home-claude-only'), true);
   assert.deepEqual(adapter.interaction.listCommands({ cwd: '/x' }).commands.map((c) => `${c.name}:${c.behavior}`), ['model:picker', 'effort:picker']);
+  for (const text of ['/effort high', '/model m', '/effort low', '/model n']) await adapter.interaction.localCommand({ nativeSessionId: 'c', text });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(process.env.HOME, '.baton-bridge', 'agy-config.json'))), { 'agy:c': { model: 'n' } });
   assert.equal(retitle('title:"a"  last_user_view_time:{seconds:1}', 'b"\\中'), 'title:"b\\"\\\\中"  last_user_view_time:{seconds:1}');
 });

@@ -17,6 +17,7 @@ import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
 import { BRIDGE_HOME } from './config.mjs';
 import { SessionGrants } from './session-grants.mjs';
+import { projectHashToPath } from './session.mjs';
 
 const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for
 const promptIds = recentKeys(); // prompt row → the App's turn id of a prompt Baton sent (the live drain sets it, history pages read it)
@@ -33,16 +34,18 @@ const cwdFor = (rec) => cwdOf(summaries(rec.app).get(rec.id) || {}) || path.join
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
 
 // A dir that is not signed in answers -32000 (each app dir has its own login); GEMINI_API_KEY signs this process in.
+// configOptions are kept from session/resume|new (the dir's default) and model changes (that model's levels).
 async function call(c, method, params, timeoutMs = 60_000) {
   await c.ready;
-  try {
-    return await c.rpc.request(method, params, { timeoutMs });
-  } catch (error) {
+  const result = await c.rpc.request(method, params, { timeoutMs }).catch(async (error) => {
     if (error.rpc?.code !== -32000 || !/Authentication required/.test(error.message)) throw error;
     if (!process.env.GEMINI_API_KEY) throw new Error(`Antigravity is not signed in: run \`agy acp${c.app === APPS[0] ? '' : ` --app-data-dir ${c.app}`} --login\` on the computer.`);
     await c.rpc.request('authenticate', { methodId: 'gemini-api-key' }, { timeoutMs: 60_000 });
     return c.rpc.request(method, params, { timeoutMs });
-  }
+  });
+  const model = params.configId !== 'thought_level' && result?.configOptions?.find((o) => o.id === 'model')?.currentValue;
+  if (model) for (const key of [`${c.app}:${model}`, !params.configId && c.app].filter(Boolean)) configs.set(key, result.configOptions);
+  return result;
 }
 
 const acp = acpSessions('agy', {
@@ -74,38 +77,23 @@ const acp = acpSessions('agy', {
 const { conns, drains, commands, close } = acp;
 
 // /model and /effort: a choice per Session (`new:<folder>`: that folder's next new Sessions), set on every process
-// before its prompt (agy keeps it only in the process). Options: the configOptions agy returned in that app dir, per
-// model (thinking levels depend on it); the dir's default from session/resume|new.
+// before its prompt (agy keeps it only in the process). Options: the configOptions agy returned in that app dir (or
+// the CLI dir), per model (thinking levels depend on it).
 const choices = new SessionGrants(path.join(BRIDGE_HOME, 'agy-config.json'));
-const chosen = (key) => ({ ...choices.get(key) });
+const chosen = (key) => choices.grants[key] || {};
 const configs = new Map();
 const CONFIG = { model: 'model', effort: 'thought_level' };
 const choose = (key, choice) => { choices.grants[key] = choice; choices.save(); };
-function remember(app, options, isDefault) {
-  const model = options?.find((o) => o.id === 'model')?.currentValue;
-  if (model) for (const key of [`${app}:${model}`, isDefault && app].filter(Boolean)) configs.set(key, options);
-}
-async function configure(c, key) {
-  for (const [configId, value] of ['model', 'thought_level'].map((k) => [k, chosen(key)[k]]).filter(([, v]) => v)) {
-    await call(c, 'session/set_config_option', { sessionId: c.id, configId, value }).then((r) => remember(c.app, r.configOptions), (error) => console.error(`[agy] ${configId}: ${error.message}`));
-  }
-}
-// Nothing cached: a process resumes a conversation of that dir (opens one when it has none) and sets the model, no
-// prompt; never a second process on a conversation Baton's turn holds.
-async function commandOptions({ nativeSessionId: id, cwd, commandName }) {
-  const rec = id ? recOf(id) : [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state).sort((a, b) => b.ms - a.ms)[0];
-  const app = rec?.app || (!id && APPS[0]), key = id ? sid(id) : `new:${cwd}`, cached = () => configs.get(chosen(key).model ? `${app}:${chosen(key).model}` : app);
-  if (app && !cached() && !conns.get(rec?.id)?.turn) {
-    const c = connect(app, rec ? cwdFor(rec) : cwd);
-    try {
-      const r = await call(c, rec ? 'session/resume' : 'session/new', { sessionId: rec?.id, cwd: rec ? cwdFor(rec) : cwd, mcpServers: [] });
-      remember(app, r.configOptions, true);
-      c.id = r.sessionId || rec.id;
-      await configure(c, key);
-    } finally { close(c); }
-  }
-  const option = (cached() || configs.get(app))?.find((o) => o.id === CONFIG[commandName]), current = chosen(key)[CONFIG[commandName]] || option?.currentValue;
-  return (option?.options || []).map((o) => ({ name: o.value, label: o.name, value: o.value, description: o.value === current ? 'Current' : o.description || '' }));
+const configure = async (c, key) => { for (const configId of Object.values(CONFIG)) if (chosen(key)[configId]) await call(c, 'session/set_config_option', { sessionId: c.id, configId, value: chosen(key)[configId] }).catch((error) => console.error(`[agy] ${configId}: ${error.message}`)); };
+let probe = null; // one at a time; a send waits for it
+// Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds, sets the chosen model and
+// leaves by EOF (session/close would stop that conversation's subagents). None there: no options until a turn.
+async function probeOptions(key) {
+  await refreshLocks(presenceFiles);
+  const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`)).sort((a, b) => b.ms - a.ms)[0];
+  if (!rec) return;
+  const c = Object.assign(connect(APPS[0], cwdFor(rec)), { id: rec.id });
+  await call(c, 'session/resume', { sessionId: rec.id, cwd: cwdFor(rec), mcpServers: [] }).then(() => configure(c, key)).finally(() => close(Object.assign(c, { id: '' })));
 }
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
 const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
@@ -218,6 +206,7 @@ const agyInteraction = defineInteractionAdapter({
   ...acp.interaction,
 
   async sendExisting({ sessionId, nativeSessionId: id, streamId, text, callbacks }) {
+    await probe?.catch(() => {});
     const rec = recOf(id);
     if (!rec || !summaries(rec.app).has(id)) throw new Error('Antigravity conversation not found on this device.');
     const cwd = cwdFor(rec);
@@ -232,7 +221,7 @@ const agyInteraction = defineInteractionAdapter({
       conns.set(id, c = connect(rec.app, cwd));
       c.id = id;
       // History comes from the transcript, so the conversation is resumed without a replay.
-      c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] }).then((r) => (remember(c.app, r.configOptions, true), configure(c, sid(id))));
+      c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] }).then(() => configure(c, sid(id)));
     }
     const turn = newTurn(c, sessionId, callbacks);
     await acp.begin(c, turn, rec.file, () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
@@ -243,9 +232,8 @@ const agyInteraction = defineInteractionAdapter({
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve() });
-      remember(c.app, result.configOptions, true);
       await configure(c, `new:${cwd}`);
-      if (Object.keys(chosen(`new:${cwd}`)).length) choose(sid(c.id), chosen(`new:${cwd}`));
+      if (choices.grants[`new:${cwd}`]) choose(sid(c.id), chosen(`new:${cwd}`));
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
@@ -279,24 +267,26 @@ const agyInteraction = defineInteractionAdapter({
 
   // agy's commands and Skills, as the last turn in this folder received them (they name no arguments).
   listCommands({ cwd }) {
-    return { commands: [{ name: 'model', source: 'builtin', description: 'Choose the model', behavior: 'picker', optionsRemote: true },
-      { name: 'effort', source: 'builtin', description: 'Choose the thinking level', behavior: 'picker', optionsRemote: true },
+    return { commands: [...[['model', 'Choose the model'], ['effort', 'Choose the thinking level']].map(([name, description]) => ({ name, source: 'builtin', description, behavior: 'picker', optionsRemote: true })),
       ...(commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' }))], skills: [] };
   },
-  listCommandOptions: commandOptions,
+  // /model and /effort options for the chosen model; Current: the choice, else agy's default.
+  async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
+    const app = id ? recOf(id)?.app : APPS[0], key = id ? sid(id) : `new:${cwd}`, model = chosen(key).model;
+    const cached = (m) => [app, APPS[0]].map((a) => configs.get(m ? `${a}:${m}` : a)).find(Boolean);
+    if (app && !cached(model)) await (probe ||= probeOptions(key).finally(() => { probe = null; }));
+    const option = (cached(model) || cached())?.find((o) => o.id === CONFIG[commandName]), current = chosen(key)[CONFIG[commandName]] || option?.currentValue;
+    return (option?.options || []).map((o) => ({ name: o.value, label: o.name, value: o.value, description: o.value === current ? 'Current' : o.description || '' }));
+  },
 
-  // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions); a running turn
-  // takes them at once.
+  // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions) and set from its
+  // next process on; a model choice drops the thinking level (each model offers its own).
   async localCommand({ nativeSessionId: id, cwd, text }) {
     const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
     if (!commandName) return null;
-    const pick = (await commandOptions({ nativeSessionId: id, cwd, commandName })).find((o) => o.value === value);
-    if (!pick) throw new Error(`Antigravity offers no ${commandName} "${value}" here.`);
     const key = id ? sid(id) : `new:${cwd}`;
-    choose(key, { ...chosen(key), [CONFIG[commandName]]: value });
-    const c = conns.get(id);
-    if (c?.turn) void c.loaded.then(() => configure(c, key));
-    return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${pick.label}**`;
+    choose(key, commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value });
+    return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;
   },
 
   shutdown: () => Promise.all([...conns.values()].map(close)),
@@ -403,7 +393,8 @@ export default defineRuntimeAdapter({
   features: { create: true, send: true, interrupt: true, deleteHistory: true, statusPolling: true },
   rename,
   deleteSessionHistory: (id) => deleteConversations([id]),
-  deleteProjectHistory: (hash) => deleteConversations(new Set([...sessionIndex.records.values()].filter((rec) => rec.runtime === 'agy' && sessionIndex.view(rec)?.project === hash).map((rec) => rec.id))),
+  deleteProjectHistory: (hash) => deleteConversations(new Set([...sessionIndex.records.values()].filter((rec) => rec.runtime === 'agy' && sessionIndex.view(rec)?.project === hash).map((rec) => rec.id)))
+    .then((ok) => (choices.forget(`new:${projectHashToPath(hash)}`), ok)),
   interaction: agyInteraction,
   watcher: defineRuntimeWatcher({
     runtime: 'agy',
