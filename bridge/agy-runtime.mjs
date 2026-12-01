@@ -311,7 +311,7 @@ function stripCache(file, ids) {
 // both caches. Refused while held, and in the desktop app's or the IDE's dir while it runs (it writes back what it knows).
 // Every refusal, and a cache that cannot be read, comes before the first change.
 async function deleteConversations(roots) {
-  const work = [];
+  const work = new Map();
   for (const id of roots) for (const app of copies(id)) {
     const ids = new Set([id]);
     for (const x of ids) {
@@ -323,9 +323,10 @@ async function deleteConversations(roots) {
     if (app !== APPS[0] && (process.platform === 'win32' || (() => { try { return arg.test(execFileSync('ps', ['-axo', 'command='], { encoding: 'utf8', timeout: 5000 })); } catch { return true; } })())) {
       throw new Error('Close Antigravity first, or delete the conversation in Antigravity.');
     }
-    work.push([app, [...ids], ['agyhub_summaries_proto.pb', 'jetbox_summaries_proto.pb'].map((c) => stripCache(path.join(HOME, app, c), ids))]);
+    work.set(app, (work.get(app) || new Set()).union(ids));
   }
-  for (const [app, ids, caches] of work) {
+  const plan = [...work].map(([app, ids]) => [app, [...ids], ['agyhub_summaries_proto.pb', 'jetbox_summaries_proto.pb'].map((c) => stripCache(path.join(HOME, app, c), ids))]);
+  for (const [app, ids, caches] of plan) {
     const dir = path.join(HOME, app), q = ids.map(() => '?').join();
     caches.forEach((write) => write());
     await writeDb(app, [[`DELETE FROM conversation_summaries WHERE conversation_id IN (${q})`, ...ids], [`DELETE FROM conversations_fts WHERE conversation_id IN (${q})`, ...ids],
