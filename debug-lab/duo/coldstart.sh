@@ -15,7 +15,11 @@ xcrun -sdk iphonesimulator clang -dynamiclib -fobjc-arc -target arm64-apple-ios1
 t 300 xcrun swiftc -O "$LAB/click.swift" -o "$W/click" > "$D/click-build.txt" 2>&1; note "click rc=$?"
 case $PROFILE in duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
 TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if t['name']==sys.argv[1]][0])" "$DEV")
-RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])" "$DEV")
+# Fresh runners mount simulator runtimes a while after boot: wait for one that supports the device.
+for i in $(seq 60); do
+RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'] if r else '')" "$TYPE")
+[ -n "$RT" ] && break; [ $i = 1 ] && xcrun simctl runtime list > "$D/runtimes-wait.txt" 2>&1; sleep 10; done
+xcrun simctl runtime list > "$D/runtimes.txt" 2>&1
 U=$(xcrun simctl create lab "$TYPE" "$RT"); note "device $DEV $RT $U"
 sw_vers > "$D/versions.txt"; xcodebuild -version >> "$D/versions.txt"
 xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; sleep 20
