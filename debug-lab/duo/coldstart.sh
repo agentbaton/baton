@@ -42,7 +42,7 @@ recstop() { kill -INT $REC; for _ in $(seq 100); do kill -0 $REC 2> /dev/null ||
 cold() { # cold <tag> <fresh 1|0>: terminated app; fresh = no localStorage / IndexedDB (Web skeleton path)
   stop
   if [ "$2" = 1 ]; then local c; c=$(xcrun simctl get_app_container "$U" $BID data); rm -rf "$c/Library/WebKit" "$c/Library/Caches" "$c/tmp/"*; fi
-  sleep 1; recstart "$1"; sleep 0.8; launch "$1"; sleep 7; recstop "$1"; shot "$1-end"
+  sleep 1; recstart "$1"; sleep 0.8; launch "$1"; sleep 16; recstop "$1"; shot "$1-end"
 }
 nav() { # nav <tag>: Home (cached) → tap the first Session card → Session → back
   stop; launch "$1-pre"; sleep 9; shot "$1-home"

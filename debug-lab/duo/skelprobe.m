@@ -35,7 +35,7 @@ __attribute__((constructor)) static void skel_init(void) {
         NSString *n = [NSString stringWithFormat:@"win=%@ overlay=%d wv=%d safe=%@", w ? NSStringFromCGSize(w.bounds.size) : @"-",
             [w viewWithTag:0x5EE1] != nil, wv != nil, w ? NSStringFromUIEdgeInsets(w.safeAreaInsets) : @"-"];
         if (![n isEqualToString:lastN]) { lastN = n; LOG(@"native %@", n); }
-        if (wv && ticks <= 750 && ticks % 3 == 0)
+        if (wv && ticks <= 1250 && ticks % 3 == 0)
             [wv evaluateJavaScript:JS completionHandler:^(id r, NSError *e) {
                 NSString *s = [r isKindOfClass:NSString.class] ? r : @"err";
                 if (![s isEqualToString:lastJ]) { lastJ = s; LOG(@"page %@", s); }
