@@ -16,7 +16,8 @@ const END = { en: ['Baton - Remote Agents', 'No sign-up · End-to-end encrypted'
 const ASSETS = path.resolve(__dirname, '../../../web/public/assets');
 const data = (file) => 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ASSETS, file)).toString('base64');
 const ICON = 'data:image/png;base64,' + fs.readFileSync(path.resolve(__dirname, '../../../src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')).toString('base64');
-const ICONS = [['claude-code.svg'], ['codex.svg', 1], ['runtime-opencode.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-hermes.svg', 1], ['runtime-dsh.svg']];
+// The App's runtime order (web/js/runtimes.js); 1 = mono (drawn light).
+const ICONS = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['runtime-agy.svg'], ['runtime-opencode.svg', 1], ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg']];
 const { taps, marks } = JSON.parse(fs.readFileSync(path.join(framesDir, 'taps.json')));
 const { W, H, dpr, band } = FORM;
 const big = form === 'ipad' ? 40 : 34;
@@ -39,8 +40,8 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:#f0f6fc;
   background:radial-gradient(circle,rgba(56,139,253,.22),rgba(56,139,253,0) 60%)}
 .end .icon{position:relative;width:${W * 0.3}px;height:${W * 0.3}px;border-radius:22%;box-shadow:0 20px 60px rgba(0,0,0,.55)}
 .end h1{position:relative;margin-top:28px;font-size:${big}px;font-weight:800;letter-spacing:-.02em}
-.end .logos{position:relative;display:flex;gap:${W * 0.022}px;margin-top:30px}
-.end .logos .t{display:block;width:${W * 0.105}px;height:${W * 0.105}px;padding:${W * 0.022}px;border-radius:28%;background:rgba(255,255,255,.14);
+.end .logos{position:relative;display:flex;gap:${W * 0.02}px;margin-top:30px}
+.end .logos .t{display:block;width:${W * 0.088}px;height:${W * 0.088}px;padding:${W * 0.019}px;border-radius:28%;background:rgba(255,255,255,.14);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .end .logos img{display:block;width:100%;height:100%;object-fit:contain}
 .end .logos img.mono{filter:brightness(0) invert(.92)}
