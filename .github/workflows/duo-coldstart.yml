@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 70
     strategy:
       fail-fast: false
-      matrix: { include: [{profile: duo, app: appN}, {profile: iphone, app: appN}, {profile: iphone, app: appOld}] }
+      matrix: { include: [{profile: duo, app: appN}] }
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5

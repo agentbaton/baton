@@ -49,7 +49,7 @@ recstop() { kill -INT $REC; for _ in $(seq 100); do kill -0 $REC 2> /dev/null ||
 container() { xcrun simctl get_app_container "$U" $BID data; }
 # home <launch log line>: wait (≤ 40 s) until the probe reports rendered Home cards after that point, then 3 s more.
 home() { for _ in $(seq 80); do tail -n +"$1" "$D/log.txt" | grep -q "page .*cards=[1-9]" && break; sleep 0.5; done; sleep 3; }
-cold() { # cold <tag> <1 wiped WebKit | 0 kept | S restored inner-portrait snapshot>
+cold() { # cold <tag> <1 wiped WebKit | 0 kept | S restored snapshot>
   stop; local c; c=$(container)
   case $2 in 1) rm -rf "$c/Library/WebKit" "$c/Library/Caches" "$c/tmp/"*;;
     S) rm -rf "$c/Library/WebKit" "$c/Library/Caches"; cp -R "$W/lsnap" "$c/Library/WebKit";; esac
@@ -74,19 +74,19 @@ case $PROFILE in
     cold land-cold1 1; cold land-cold2 1; cold land-cached 0 ;;
   duo)
     hub
-    DISP="--display=1"; cold outer-wiped1 1; cold outer-wiped2 1; cold outer-wiped3 1
+    # 4: outer, WebKit data wiped; 1: outer, previous start on outer
+    DISP="--display=1"; cold outer-wiped1 1; cold outer-wiped2 1; cold outer-cached1 0; cold outer-cached2 0
     lpose pose; press Open; w=$(width); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(width); }
-    note "open width $w"; DISP="--display=3"; cold inner-land1 1; cold inner-land2 1
-    lpose pose2; press "Rotate Right"; note "rotated width $(width)"; cold inner-port1 1; cold inner-port2 1
-    # localStorage holding only inner-portrait values (no Home cache, so the outer start draws the skeleton)
-    cold inner-port-prep 1
-    js "localStorage.removeItem('apeek_home_cache');localStorage.getItem('__baton_safe_area')"; sleep 4
-    note "prep ls: $(grep 'cmd-result' "$D/log.txt" | tail -1)"
-    stop; sleep 2; rm -rf "$W/lsnap"; cp -R "$(container)/Library/WebKit" "$W/lsnap"; note "snapshot $(du -sk "$W/lsnap" | cut -f1) KB"
+    # 2: inner landscape, previous start on inner landscape
+    note "open width $w"; DISP="--display=3"; cold inner-land1 0; cold inner-land2 0
+    stop; sleep 2; rm -rf "$W/lsnap"; cp -R "$(container)/Library/WebKit" "$W/lsnap"; note "inner-land snapshot $(du -sk "$W/lsnap" | cut -f1) KB"
+    # 5: inner portrait
+    lpose pose2; press "Rotate Right"; note "rotated width $(width)"; cold inner-port1 0; cold inner-port2 0
+    # 3: outer with localStorage from inner landscape
     press Closed; DISP="--display=1"
     lpose pose3; w=$(width); note "closed width $w"
     for _ in 1 2 3; do [ "${w%.*}" -lt 600 ] 2> /dev/null && break; press "Rotate Right"; w=$(width); note "outer width $w"; done
-    cold outer-stale1 S; cold outer-stale2 S; cold outer-cached 0
+    cold outer-fromland1 S; cold outer-fromland2 S
     ;;
 esac
 stop; kill $LP 2> /dev/null

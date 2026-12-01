@@ -86,6 +86,7 @@ export async function request(device, method, params = {}, { onAccepted } = {}) 
     return r.json();
   }
   (window.__requests ||= []).push({ device, method, params });
+  if (method === 'home') await wait(1500); // LAB: keep the web skeleton visible before Home
   return JSON.parse(JSON.stringify(answer(device, method, params)));
 }
 export function resetDirectTransport() {}
