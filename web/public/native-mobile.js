@@ -15,4 +15,18 @@
   document.documentElement.classList.toggle('native-mobile-app', isNativeMobile);
   window.__BATON_NATIVE_MOBILE__ = isNativeMobile;
   window.__BATON_MOBILE_LAYOUT__ = isMobileLayout;
+
+  // The window height before a keyboard took part of it (a keyboard changes only the height), so
+  // layout that depends on height does not flip while typing (Android resizes the page for it).
+  var baseWidth = 0, baseHeight = 0;
+  window.__batonBaseHeight = function () {
+    if (window.innerWidth !== baseWidth) { baseWidth = window.innerWidth; baseHeight = 0; }
+    return baseHeight = Math.max(baseHeight, window.innerHeight || 0);
+  };
+  function syncShortLandscape() {
+    var height = window.__batonBaseHeight();
+    document.documentElement.classList.toggle('short-landscape', window.innerWidth > height && height <= 500);
+  }
+  syncShortLandscape();
+  window.addEventListener?.('resize', syncShortLandscape);
 })();

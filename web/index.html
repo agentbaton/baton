@@ -29,11 +29,6 @@
   html,body{height:100%;overflow:clip}
   body{display:flex;flex-direction:column;position:fixed;width:100%;top:0;left:0;bottom:0}
   .top-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 12px;padding-top:max(var(--sat,env(safe-area-inset-top)),6px);background:var(--surface-elevated);border-bottom:1px solid var(--border);flex-shrink:0}
-  /* iOS WKWebView returns env(safe-area-inset-top)=0 for the first ~1s after launch.
-     Floor it at 59px (Dynamic Island / notch device standard) to prevent the top-bar
-     from briefly touching the top of the screen. -webkit-touch-callout is iOS-only,
-     so Android skips this. Once env() resolves, the larger value naturally takes over. */
-  @supports (-webkit-touch-callout:none){html.native-mobile-app .top-bar{min-height:calc(max(var(--sat,env(safe-area-inset-top,0px)),59px) + 44px);padding-top:max(var(--sat,env(safe-area-inset-top,0px)),59px)}}
   /* iOS WKWebView's frame settles ~50ms after first paint (status bar area gets cropped).
      Hide body briefly on iOS so users see the dark background instead of content jumping down.
      Android renders correctly on first frame, so it skips this. */
