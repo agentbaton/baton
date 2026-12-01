@@ -15,6 +15,8 @@ import { storageSessionId } from './session-identity.mjs';
 import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
+import { BRIDGE_HOME } from './config.mjs';
+import { SessionGrants } from './session-grants.mjs';
 
 const cancels = recentKeys(); // last row before a Baton cancel agy stored nothing for
 const promptIds = recentKeys(); // prompt row → the App's turn id of a prompt Baton sent (the live drain sets it, history pages read it)
@@ -27,6 +29,7 @@ const sid = (id) => storageSessionId('agy', id);
 const held = () => { const h = holders(); for (const c of conns.values()) if (c.turn) h.set(`${c.app}/${c.id}`, { pid: process.pid, since: c.turn.at }); return h; };
 // The copy the lists show: the newest transcript of that id.
 const recOf = (id) => APPS.map((app) => sessionIndex.records.get(transcript(app, id))).filter((r) => r?.state).sort((a, b) => b.ms - a.ms)[0];
+const cwdFor = (rec) => cwdOf(summaries(rec.app).get(rec.id) || {}) || path.join(HOME, rec.app, 'brain', rec.id, 'scratch');
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
 
 // A dir that is not signed in answers -32000 (each app dir has its own login); GEMINI_API_KEY signs this process in.
@@ -69,6 +72,41 @@ const acp = acpSessions('agy', {
   report: (id) => reportStatus(recOf(id)),
 });
 const { conns, drains, commands, close } = acp;
+
+// /model and /effort: a choice per Session (`new:<folder>`: that folder's next new Sessions), set on every process
+// before its prompt (agy keeps it only in the process). Options: the configOptions agy returned in that app dir, per
+// model (thinking levels depend on it); the dir's default from session/resume|new.
+const choices = new SessionGrants(path.join(BRIDGE_HOME, 'agy-config.json'));
+const chosen = (key) => ({ ...choices.get(key) });
+const configs = new Map();
+const CONFIG = { model: 'model', effort: 'thought_level' };
+const choose = (key, choice) => { choices.grants[key] = choice; choices.save(); };
+function remember(app, options, isDefault) {
+  const model = options?.find((o) => o.id === 'model')?.currentValue;
+  if (model) for (const key of [`${app}:${model}`, isDefault && app].filter(Boolean)) configs.set(key, options);
+}
+async function configure(c, key) {
+  for (const [configId, value] of ['model', 'thought_level'].map((k) => [k, chosen(key)[k]]).filter(([, v]) => v)) {
+    await call(c, 'session/set_config_option', { sessionId: c.id, configId, value }).then((r) => remember(c.app, r.configOptions), (error) => console.error(`[agy] ${configId}: ${error.message}`));
+  }
+}
+// Nothing cached: a process resumes a conversation of that dir (opens one when it has none) and sets the model, no
+// prompt; never a second process on a conversation Baton's turn holds.
+async function commandOptions({ nativeSessionId: id, cwd, commandName }) {
+  const rec = id ? recOf(id) : [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state).sort((a, b) => b.ms - a.ms)[0];
+  const app = rec?.app || (!id && APPS[0]), key = id ? sid(id) : `new:${cwd}`, cached = () => configs.get(chosen(key).model ? `${app}:${chosen(key).model}` : app);
+  if (app && !cached() && !conns.get(rec?.id)?.turn) {
+    const c = connect(app, rec ? cwdFor(rec) : cwd);
+    try {
+      const r = await call(c, rec ? 'session/resume' : 'session/new', { sessionId: rec?.id, cwd: rec ? cwdFor(rec) : cwd, mcpServers: [] });
+      remember(app, r.configOptions, true);
+      c.id = r.sessionId || rec.id;
+      await configure(c, key);
+    } finally { close(c); }
+  }
+  const option = (cached() || configs.get(app))?.find((o) => o.id === CONFIG[commandName]), current = chosen(key)[CONFIG[commandName]] || option?.currentValue;
+  return (option?.options || []).map((o) => ({ name: o.value, label: o.name, value: o.value, description: o.value === current ? 'Current' : o.description || '' }));
+}
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
 const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
 
@@ -181,9 +219,8 @@ const agyInteraction = defineInteractionAdapter({
 
   async sendExisting({ sessionId, nativeSessionId: id, streamId, text, callbacks }) {
     const rec = recOf(id);
-    const row = rec && summaries(rec.app).get(id);
-    if (!row) throw new Error('Antigravity conversation not found on this device.');
-    const cwd = cwdOf(row) || path.join(HOME, rec.app, 'brain', id, 'scratch');
+    if (!rec || !summaries(rec.app).has(id)) throw new Error('Antigravity conversation not found on this device.');
+    const cwd = cwdFor(rec);
     let c = conns.get(id);
     // Read after the wait: the first waiter opens the next connection, the others steer into it.
     while (c?.turn?.ending) c = (await c.turn.ended) ?? conns.get(id);
@@ -195,7 +232,7 @@ const agyInteraction = defineInteractionAdapter({
       conns.set(id, c = connect(rec.app, cwd));
       c.id = id;
       // History comes from the transcript, so the conversation is resumed without a replay.
-      c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] });
+      c.loaded = call(c, 'session/resume', { sessionId: id, cwd, mcpServers: [] }).then((r) => (remember(c.app, r.configOptions, true), configure(c, sid(id))));
     }
     const turn = newTurn(c, sessionId, callbacks);
     await acp.begin(c, turn, rec.file, () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
@@ -206,6 +243,9 @@ const agyInteraction = defineInteractionAdapter({
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve() });
+      remember(c.app, result.configOptions, true);
+      await configure(c, `new:${cwd}`);
+      if (Object.keys(chosen(`new:${cwd}`)).length) choose(sid(c.id), chosen(`new:${cwd}`));
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
@@ -239,7 +279,24 @@ const agyInteraction = defineInteractionAdapter({
 
   // agy's commands and Skills, as the last turn in this folder received them (they name no arguments).
   listCommands({ cwd }) {
-    return { commands: (commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' })), skills: [] };
+    return { commands: [{ name: 'model', source: 'builtin', description: 'Choose the model', behavior: 'picker', optionsRemote: true },
+      { name: 'effort', source: 'builtin', description: 'Choose the thinking level', behavior: 'picker', optionsRemote: true },
+      ...(commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' }))], skills: [] };
+  },
+  listCommandOptions: commandOptions,
+
+  // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions); a running turn
+  // takes them at once.
+  async localCommand({ nativeSessionId: id, cwd, text }) {
+    const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
+    if (!commandName) return null;
+    const pick = (await commandOptions({ nativeSessionId: id, cwd, commandName })).find((o) => o.value === value);
+    if (!pick) throw new Error(`Antigravity offers no ${commandName} "${value}" here.`);
+    const key = id ? sid(id) : `new:${cwd}`;
+    choose(key, { ...chosen(key), [CONFIG[commandName]]: value });
+    const c = conns.get(id);
+    if (c?.turn) void c.loaded.then(() => configure(c, key));
+    return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${pick.label}**`;
   },
 
   shutdown: () => Promise.all([...conns.values()].map(close)),
@@ -331,6 +388,7 @@ async function deleteConversations(roots) {
     caches.forEach((write) => write());
     await writeDb(app, [[`DELETE FROM conversation_summaries WHERE conversation_id IN (${q})`, ...ids], [`DELETE FROM conversations_fts WHERE conversation_id IN (${q})`, ...ids],
       [`DELETE FROM conversation_parents WHERE conversation_id IN (${q}) OR parent_id IN (${q})`, ...ids, ...ids]]);
+    ids.forEach((x) => choices.forget(sid(x)));
     for (const x of ids) for (const f of ['annotations/*.pbtxt', 'chapter_titles/*.pb', 'conversations/*.db', 'conversations/*.db-wal', 'conversations/*.db-shm', 'brain/*', 'voice_chats/*.json', 'presence/*.lock']) {
       fs.rmSync(path.join(dir, f.replace('*', x)), { recursive: true, force: true });
     }

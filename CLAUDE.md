@@ -315,7 +315,12 @@ Done:
   (`promptIds`, also applied to history pages). Approvals are allow_once / reject_once (no "for this session": a
   request names no stable resource; deny ends the turn). `elicitation/create` (ask_question's form: `qN` oneOf or
   array, `qN_other` free text) → AskUserQuestion with structured answers. Interrupt = `session/cancel`. Slash commands:
-  the last `available_commands_update` a Baton turn received in that folder.
+  the last `available_commands_update` a Baton turn received in that folder, plus Baton's `/model` and `/effort`
+  (thinking level): their options (`list_command_options`) are the ACP `configOptions` `model` / `thought_level` agy
+  last returned in that app dir (levels per model; with nothing cached, one prompt-less process resumes a conversation
+  of that dir, or `session/new` when it has none). A choice is kept per Session in `~/.baton-bridge/agy-config.json`
+  (dropped on delete; on the New Session page per folder, copied to each new Session) and applied with
+  `session/set_config_option` after every resume/new, before the prompt (agy keeps it only in the process).
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
