@@ -17,7 +17,7 @@ const MEDIA_CHUNK_BYTES: usize = 256 * 1024;
 const MEDIA_PENDING: usize = 8;
 const WINDOW_BYTES: usize = 128 * 1024;
 const MAX_STREAMS: usize = 24;
-const MAX_TUNNELS: usize = 4;
+const MAX_TUNNELS: usize = 8;
 const MAX_PORT_ATTEMPTS: usize = 1024;
 // Rejection prefix for a taken local port; the suffix names the owner for the app's dialog.
 const PORT_IN_USE: &str = "port-in-use:";
