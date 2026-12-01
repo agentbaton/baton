@@ -196,7 +196,7 @@ test('short landscape hides navigation chrome; live side safe areas apply in eve
   assert.match(app, /function scheduleScrollBtnPosition\(\)/);
   assert.match(app, /addEventListener\('orientationchange', scheduleScrollBtnPosition\)/);
   assert.match(app, /setTimeout\(positionScrollBtn, 420\)/);
-  assert.match(main, /UIDeviceOrientationDidChangeNotification/);
+  assert.match(main, /@implementation BatonLayoutSentinel/);
   assert.match(main, /baton_schedule_viewport_refresh/);
   assert.match(main, /s\.setProperty\('--sal',a\[2\]\+'px'\)/);
   assert.match(main, /s\.setProperty\('--sar',a\[3\]\+'px'\)/);
