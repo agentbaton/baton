@@ -128,9 +128,51 @@ function followBottomAfterLayout() {
     _bottomFollowFrame = requestAnimationFrame(flushBottomFollow);
   }
 }
+// A window, safe-area or fold change resizes the chat without new content: keep following the bottom.
+if (typeof ResizeObserver === 'function' && document.getElementById('content')) {
+  new ResizeObserver(followBottomAfterLayout).observe(document.getElementById('content'));
+}
 
 if (window.visualViewport && _isMobile) {
   var _webKitPans = false;
+  // Split layouts (a docked tool, tabletop): the page must not pan as a whole, or the docked tool
+  // leaves the screen; main.mm keeps the root still and hands over the keyboard's overlap instead.
+  var _split = false;
+  var isSplit = function () {
+    var body = document.body;
+    return (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
+      || document.documentElement.dataset.fold === 'tabletop';
+  };
+  var syncSplit = function (force) {
+    if (isSplit() === _split && force !== true) return;
+    _split = isSplit();
+    window.webkit?.messageHandlers?.batonSplit?.postMessage(_split);
+  };
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(syncSplit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
+  }
+  syncSplit(true);
+  // A page restored from the back-forward cache counts as a load for main.mm, which resets its state.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) syncSplit(true); });
+  // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
+  window.__batonKeyboard = function (overlap, duration) {
+    if (!_split) return;
+    var bar = document.getElementById('input-bar');
+    // The composer's safe-area padding shrinks in the same animation, or it dips before rising.
+    var ease = duration + 'ms ease-out';
+    if (bar) {
+      bar.style.transition = 'padding-bottom ' + ease;
+      bar.classList.toggle('kb-up', overlap > 150); // as for viewport events: a hardware keyboard's bar is no keyboard
+    }
+    document.body.style.transition = 'height ' + ease;
+    document.body.style.top = '0px';
+    document.body.style.height = layoutPixels(_vpBaseHeight - overlap) + 'px';
+    setTimeout(function () {
+      document.body.style.transition = '';
+      if (bar) bar.style.transition = '';
+    }, duration + 50);
+  };
   var syncMobileViewport = function () {
     var vv = window.visualViewport;
     // A native page zoom or rotation changes viewport units, unlike a keyboard.
@@ -175,10 +217,11 @@ if (window.visualViewport && _isMobile) {
     // keyboard is gone, since blur comes before the closing resize, unless another input took focus.
     // Any height: a process's first keyboard shows a short placeholder before the full one.
     var focused = document.activeElement;
-    _webKitPans = _isIOS && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
+    _webKitPans = _isIOS && !_split && _vpBaseHeight - vv.height > 0 && (focused?.id === 'msg-input'
       || (_webKitPans && (!focused || focused === document.body)));
     var chromeHeight = 0;
-    if (_isIOS && kbUp && !_webKitPans
+    // A body transform would carry the docked tools with it.
+    if (_isIOS && kbUp && !_webKitPans && !_split
       && !document.querySelector('#projectTerminalPage, #gitStatusPage:not([hidden]), #internalBrowserPage:not([hidden])')) {
       var topBar = document.querySelector('.top-bar');
       var breadcrumb = document.getElementById('breadcrumb');
@@ -242,7 +285,7 @@ if (window.visualViewport && _isMobile) {
     var composerFocus = function (focused) {
       var dock = focused && !document.body.classList.contains('new-session'); // New Session: WebKit centres it
       window.webkit?.messageHandlers?.batonComposer?.postMessage(dock); // main.mm: rises with the keyboard
-      dockComposer(dock);
+      dockComposer(dock && !_split);
     };
     messageInput.addEventListener('focus', function () {
       _inputFocusRequestsBottom = !!state.appState.session

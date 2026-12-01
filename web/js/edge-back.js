@@ -270,6 +270,8 @@ export function attachEdgeBackGesture(navigateUp, preparePrevious, options) {
   function hasOpenOverlay() {
     var overlays = document.querySelectorAll('.modal-overlay, .mermaid-fs-overlay, .file-overlay, .img-overlay');
     for (var i = 0; i < overlays.length; i++) {
+      // A docked file viewer belongs to the docked tool, not over the chat.
+      if (overlays[i].id === 'fileOverlay' && window.sideDockPanel?.('#fileOverlay')) continue;
       if (getComputedStyle(overlays[i]).display !== 'none') return true;
     }
     return false;
@@ -416,7 +418,12 @@ export function attachEdgeBackGesture(navigateUp, preparePrevious, options) {
   }
 
   document.addEventListener('pointerdown', function (e) {
+    // A docked tool sits right of the chat: the left edge goes back in the chat, the tool uses its own back button.
     gestureLayer = activeEdgeBackLayer();
+    if (!document.body.classList.contains('side-dock-max')
+      && gestureLayer?.foregroundSelectors.some(function (selector) { return window.sideDockPanel?.(selector); })) {
+      gestureLayer = null;
+    }
     if (settling || e.pointerType === 'mouse' || e.clientX > 24) return;
     if (!gestureLayer && hasOpenOverlay()) return;
     if (e.target !== edgeGuard) return;
