@@ -1,0 +1,37 @@
+name: Duo cold start (debug)
+on:
+  push:
+    branches: ['debug/duo-coldstart']
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[reuseN:') }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: npm }
+      - run: NOWRAP=1 debug-lab/duo/build.sh "$RUNNER_TEMP/out" 27.1 15.0
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: appN, path: '${{ runner.temp }}/out' }
+  cold:
+    needs: [build]
+    if: ${{ always() }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { profile: [duo, iphone] }
+    env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: fetch app
+        run: |
+          RN=$(echo "$MSG" | sed -n 's/.*\[reuseN:\([0-9]*\)\].*/\1/p' | head -1); RN=${RN:-${{ github.run_id }}}
+          gh run download "$RN" -R "$GITHUB_REPOSITORY" -n appN -D "$RUNNER_TEMP/app" && tar -xzf "$RUNNER_TEMP/app/app.tgz" -C "$RUNNER_TEMP/app"
+      - run: debug-lab/duo/coldstart.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/out" "${{ matrix.profile }}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: 'cold-${{ matrix.profile }}', path: '${{ runner.temp }}/out' }
