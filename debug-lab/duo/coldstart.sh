@@ -13,7 +13,7 @@ W="$RUNNER_TEMP/lab"; rm -rf "$W"; mkdir -p "$W"
 xcrun -sdk iphonesimulator clang -dynamiclib -fobjc-arc -target arm64-apple-ios15.0-simulator -framework UIKit -framework WebKit \
   "$LAB/skelprobe.m" -o "$W/skelprobe.dylib" > "$D/dylib-build.txt" 2>&1; note "dylib rc=$?"; codesign -f -s - "$W/skelprobe.dylib"
 t 300 xcrun swiftc -O "$LAB/click.swift" -o "$W/click" > "$D/click-build.txt" 2>&1; note "click rc=$?"
-case $PROFILE in duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
+case $PROFILE in duo) DEV='iPhone Duo';; iphone*) DEV='iPhone 17 Pro Max';; esac
 TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if t['name']==sys.argv[1]][0])" "$DEV")
 # Fresh runners mount simulator runtimes a while after boot: wait for one that supports the device.
 for i in $(seq 60); do
@@ -50,21 +50,30 @@ nav() { # nav <tag>: Home (cached) → tap the first Session card → Session �
   note "tap $1"; js "(document.querySelector('.active-card:not(.skeleton-card)')||document.querySelector('a.recent-session')).click()"; sleep 2.2
   shot "$1-session"; note "back $1"; js "history.back()"; sleep 1.8; recstop "$1"
 }
-pose_set() { # pose_set <prefix>
-  for i in 1 2 3; do cold "$1-cold$i" 1; done
+first() { # first <tag>: a fresh install (no localStorage, no native defaults), recorded from launch
+  stop; xcrun simctl uninstall "$U" $BID > /dev/null 2>&1; xcrun simctl install "$U" "$IN/Baton.app"; note "reinstalled $1"
+  sleep 1; recstart "$1"; sleep 0.8; launch "$1"; sleep 16; recstop "$1"; shot "$1-end"
+}
+pose_set() { # pose_set <prefix> [n cold]
+  for i in $(seq ${2:-3}); do cold "$1-cold$i" 1; done
+  [ "$PROFILE" = iphone-rel ] && return
   cold "$1-cached" 0
-  nav "$1-nav"
+  [ "$PROFILE" = duo ] && { first "$1-first"; launch "$1-after"; sleep 10; }
+  true
 }
 # First launch (permission prompts, theme sync), then a second one so SplashBoard has had a chance to snapshot.
 launch first; sleep 12; shot first; stop; launch second; sleep 8; stop
+DH="$XC/Contents/Applications/DeviceHub.app"
+hub() { open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20; DHP=$(pgrep -x DeviceHub | head -1); note "DeviceHub pid=$DHP"; }
+press() { for try in 1 2; do t 45 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1 && break; sleep 3; done
+  note "press $1: $(tail -1 "$D/clicks.txt")"; sleep 7; }
+width() { grep "SKELLAB.*native win=" "$D/log.txt" | tail -1 | sed 's/.*win={\([0-9.]*\),.*/\1/'; }
 case $PROFILE in
-  iphone) pose_set iphone ;;
+  iphone-rel) pose_set iphone 5 ;;
+  iphone)
+    pose_set iphone; hub; launch pose; sleep 6; press "Rotate Right"; note "rotated width $(width)"; pose_set land ;;
   duo)
-    DH="$XC/Contents/Applications/DeviceHub.app"
-    open -a "$DH" --args -CurrentDeviceUDID "$U"; sleep 20; DHP=$(pgrep -x DeviceHub | head -1); note "DeviceHub pid=$DHP"
-    press() { for try in 1 2; do t 45 "$W/click" press "$DHP" "$1" >> "$D/clicks.txt" 2>&1 && break; sleep 3; done
-      note "press $1: $(tail -1 "$D/clicks.txt")"; sleep 7; }
-    width() { grep "SKELLAB.*native win=" "$D/log.txt" | tail -1 | sed 's/.*win={\([0-9.]*\),.*/\1/'; }
+    hub
     DISP="--display=1"; pose_set outer
     launch pose; sleep 6
     press Open; w=$(width); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(width); }

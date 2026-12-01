@@ -15,6 +15,7 @@ static char _baton_appearance_installed_key;
 static char _baton_page_load_observer_key;
 static char _baton_scroll_lock_key;
 static void baton_observe_page_loads(WKWebView *wv);
+static void baton_layout_skeleton_content(UIWindow *window, UIViewController *containerController);
 
 static NSDictionary *baton_saved_appearance(void) {
     return [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"baton-appearance"] ?: @{};
@@ -582,6 +583,9 @@ static void baton_fix_viewport(void) {
         return;
     }
 
+    UIViewController *skeleton = objc_getAssociatedObject(kw, &_baton_skeleton_controller_key);
+    if (skeleton) baton_layout_skeleton_content(kw, skeleton);
+
     UIEdgeInsets sa = kw.safeAreaInsets;
     // Check if bug is present: find WKWebView scrollView contentSize < window height.
     WKWebView *checkWv = nil;
@@ -770,12 +774,30 @@ static CGFloat baton_window_top_inset(UIWindow *window) {
     return MAX(0, top);
 }
 
+// A foldable (vertical system bars, or a hinge even while flat) lays Home out unlike the phone-portrait
+// LaunchScreen; its cover is plain canvas, so the page's own skeleton shows first.
+static BOOL baton_is_foldable(UIWindow *window) {
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        if (window.traitCollection.verticalBarEdge != UIVerticalBarEdgeUnspecified) return YES;
+        return [window reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind
+                                     options:UIViewReservedRegionQueryOptionsIncludeInactive].count > 0;
+    }
+#endif
+    return NO;
+}
+
 static void baton_layout_skeleton_content(
     UIWindow *window, UIViewController *containerController) {
     UIView *container = containerController.view;
     UIViewController *launchController =
         containerController.childViewControllers.firstObject;
     if (!container || !launchController) return;
+
+    BOOL plain = baton_is_foldable(window);
+    launchController.view.hidden = plain;
+    container.backgroundColor = plain ? baton_appearance_color(@"canvas", @"#0d1117")
+                                      : baton_appearance_color(@"surface", @"#161b22");
 
     CGFloat top = baton_window_top_inset(window);
     CGRect bounds = container.bounds;
