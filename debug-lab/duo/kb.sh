@@ -120,13 +120,22 @@ case $PROFILE in
   final)
     # Release shots on the Duo: closed (outer), the unfold (whole Mac screen), open landscape, open portrait, keyboards.
     F="$OUT/final"; mkdir -p "$F"
-    fshot() { local n=$1; t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n.png" > /dev/null 2>&1; note "final $n"; }
-    route() { js "location.hash='$1'"; sleep 5; }
-    S='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11'
+    # The store-shots Files/Git answers: live.mjs on the fake HOME, at http://localhost:1 (the mock asks port+1 of tauri://).
+    ROOT="$(cd "$LAB/../.." && pwd)"
+    (cd "$ROOT/bridge" && npm ci --silent > "$D/bridge-npm.txt" 2>&1)
+    "$ROOT/debug-lab/shots/make-repo.sh" "$ROOT/debug-lab/shots/h-mac" > "$D/make-repo.txt" 2>&1
+    (cd "$ROOT/debug-lab/shots" && sudo env PATH="$PATH" PORT=1 HOME="$PWD/h-mac" node live.mjs > "$D/live.txt" 2>&1 &)
+    sleep 3; curl -s -X POST -d '{"method":"project_files","params":{"operation":"list","projectHash":"-Users-alex-code-storefront","path":""}}' http://localhost:1/ | head -c 300 > "$D/live-probe.txt"
+    clean() { js "document.getElementById('duo-readout')?.style.setProperty('display','none')"; }
+    fshot() { local n=$1; clean; sleep 1
+      for try in 1 2; do t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n.png" > /dev/null 2>&1; [ -s "$F/$n.png" ] && break; sleep 2; done
+      note "final $n $(stat -f%z "$F/$n.png" 2> /dev/null)"; }
+    home() { js "sessionStorage.setItem('duoScene','home');sessionStorage.removeItem('baton-nav');history.replaceState(null,'',location.pathname);location.reload()"; sleep 9; }
+    sess() { js "sessionStorage.setItem('duoScene','session');location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';location.reload()"; sleep 9; }
     install N; session_ok N; hub
     DISP="--display=1"
-    route '#/'; fshot 01-closed-home
-    route "$S"; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
+    home; fshot 01-closed-home
+    sess; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
     # The unfold, recorded from the Mac screen with Device Hub visible.
     screencapture -v -V 7 -x "$F/unfold.mov" > "$D/screencapture.txt" 2>&1 &
     SC=$!; sleep 1.5; press Open; wait $SC; note "unfold recorded rc=$?"
@@ -134,14 +143,14 @@ case $PROFILE in
     DISP="--display=3"; page_ok N || { note "open session blank, relaunch"; stop; session_ok N; }
     fshot 04-open-session
     files; fshot 05-open-session-files
-    clip kb-final-open-landscape-files N composer
-    tools_off; clip kb-final-open-landscape-nopanel N composer
-    route '#/'; fshot 03-open-home
-    press "Rotate Right"; route "$S"
+    clean; clip kb-final-open-landscape-files N composer
+    tools_off; clean; clip kb-final-open-landscape-nopanel N composer
+    home; fshot 03-open-home
+    press "Rotate Right"; sess
     files; fshot 06-portrait-session-files
-    clip kb-final-portrait-files N composer
-    tools_off; clip kb-final-portrait-nopanel N composer
-    route '#/'; fshot 07-portrait-home
+    clean; clip kb-final-portrait-files N composer
+    tools_off; clean; clip kb-final-portrait-nopanel N composer
+    home; fshot 07-portrait-home
     screencapture -x "$F/mac-final.png"
     ;;
   ipad11)
