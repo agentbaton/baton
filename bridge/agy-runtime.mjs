@@ -1,12 +1,13 @@
 // Antigravity interaction, watcher and adapter. A Baton turn runs `agy acp` on the conversation's app data dir
 // (acp-session.mjs); every row comes from the transcript, so a live turn and its history match.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import agy, { APPS, HOME, AgyReader, cwdOf, holders, ls, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
+import { executableOptions } from './platform.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { defineRuntimeWatcher } from './watcher-adapter.mjs';
@@ -86,13 +87,22 @@ const CONFIG = { model: 'model', effort: 'thought_level' };
 const configure = async (c, key) => { for (const configId of Object.values(CONFIG)) if (chosen(key)[configId]) await call(c, 'session/set_config_option', { sessionId: c.id, configId, value: chosen(key)[configId] }).catch((error) => console.error(`[agy] ${configId}: ${error.message}`)); };
 let probe = null; // one at a time; a send waits for it
 // Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds, sets the chosen model and
-// leaves by EOF (session/close would stop that conversation's subagents). None there: no options until a turn.
+// leaves by EOF (session/close would stop that conversation's subagents). None there: `agy models` (lines
+// `<model>-<level>\t<Name> (<Level>)`); it names no default, so /effort lists levels once a model is chosen.
 async function probeOptions(key) {
   await refreshLocks(presenceFiles);
   const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`)).sort((a, b) => b.ms - a.ms)[0];
-  if (!rec) return;
+  if (!rec) return listModels().catch((error) => console.error(`[agy] models: ${error.message}`));
   const c = Object.assign(connect(APPS[0], cwdFor(rec)), { id: rec.id });
   await call(c, 'session/resume', { sessionId: rec.id, cwd: cwdFor(rec), mcpServers: [] }).then(() => configure(c, key)).finally(() => close(Object.assign(c, { id: '' })));
+}
+async function listModels() {
+  const bin = await agyBin(), models = new Map(), rank = (o) => ['low', 'medium', 'high', 'xhigh'].indexOf(o.value);
+  const out = await new Promise((resolve, reject) => execFile(bin, ['models'], executableOptions(bin, { timeout: 15_000 }), (e, stdout) => (e ? reject(e) : resolve(stdout))));
+  for (const [, value, level, name, label] of out.matchAll(/^(\S+)-([a-z]+)\t(.+) \((.+)\)\r?$/gm)) (models.get(value) || models.set(value, { value, name, levels: [] }).get(value)).levels.push({ value: level, name: label });
+  const model = { id: 'model', options: [...models.values()].map(({ value, name }) => ({ value, name })) };
+  if (models.size) configs.set(APPS[0], [model]);
+  for (const m of models.values()) configs.set(`${APPS[0]}:${m.value}`, [model, { id: 'thought_level', options: m.levels.sort((a, b) => rank(a) - rank(b)) }]);
 }
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
 const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
@@ -284,7 +294,7 @@ const agyInteraction = defineInteractionAdapter({
     const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
     if (!commandName) return null;
     const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
-    if (offered.length && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName} "${value}" here.`);
+    if (offered.length && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
     choices.grants[key] = commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value }; choices.save();
     return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;
   },
