@@ -248,6 +248,9 @@ Done:
   private unregistered `opencode serve` (resumes nothing) lists it once per directory and exits, cached by file signature for 5 min.
 
 ### Kiro (H5, kiro-cli 3.x v3 engine): `bridge/kiro.mjs`, `bridge/kiro-runtime.mjs`
+- `acp-session.mjs` is the ACP turn both Kiro and Antigravity run (connect + initialize, prompt with image
+  blocks, stream blocks, permission/ask replies, drain of stored rows into the turn, `session/close` → EOF, watch
+  re-arm); each runtime passes its own updates, requests, row hooks and result.
 - `kiro.mjs` (also loaded by the workers; top-level files because the Bridge package and its updater carry only
   root `*.mjs` and `project/`): catalog of `$KIRO_HOME/sessions/<hash16>/<id>/messages.jsonl`
   (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read), titles as the
@@ -270,6 +273,38 @@ Done:
   `/sessions` dashboard title in `dashboard-meta.json` as kiro-cli's TUI writes it (its `.lock` dir protocol); refused
   while Baton's turn or another client holds the Session; returns the title the catalog then shows (re-read at once:
   Node's recursive watch misses a file replaced twice).
+
+### Antigravity (agy ≥ 1.5): `bridge/agy.mjs`, `bridge/agy-runtime.mjs` (on `acp-session.mjs`)
+- Registered when `~/.gemini/antigravity-cli` (CLI) or `~/.gemini/antigravity` (desktop app) exists; `antigravity-ide`
+  is read too. Storage id `agy:<id>`; an id in several dirs shows its newest copy, and Baton writes to that dir
+  (`agy acp --app-data-dir <dir>`).
+- Catalog (`kind:'file'`): `<dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl` (the compact transcript
+  truncates); title, cwd, parent and status from the dir's `conversation_summaries.db` (read-only). Folderless desktop
+  conversations are in the virtual project `agy:app`. Model = the last PLANNER_RESPONSE `model`.
+- History: one row per step, by line (`<id>:L<line>`; two writers repeat step numbers). GENERIC steps answer the
+  preceding planner's calls in order (no call ids); `Command exited with code N≠0` = error. Tools → Bash/Read/Write/
+  Edit/WebSearch/Agent/AskUserQuestion/TodoWrite, others `mcp__agy__*`; ERROR_MESSAGE → `system_event`, SYSTEM_MESSAGE
+  hidden. Quota errors, denials, cancels and partial replies never reach the transcript: open calls of a turn the next
+  prompt (or idle) ended get error results + `[Request interrupted by user for tool use]`; background tasks stay open
+  until agy reports them.
+- Status: a summary row stays RUNNING after a kill, so it counts only while a holder (TUI/app flock
+  `presence/<id>.lock`, read via `dsh-locks.mjs`) or a Baton turn exists; any `agy acp` start rewrites its dir's
+  RUNNING rows, which the watcher tells apart from a real IDLE. No waiting state: needs_input only from Baton's requests.
+- Interaction: one `agy acp` per turn (`session/resume` without replay, or `session/new` in the CLI dir); a send
+  mid-turn is another `session/prompt` (steers); exit by `session/close` → EOF. Sign-in: the dir's stored method, else
+  `GEMINI_API_KEY`, else a stored OAuth login (checked with `agy models` first: `oauth-personal` without one opens a
+  browser), else the App shows `agy acp [--app-data-dir <dir>] --login`. Approvals are allow_once / reject_once only;
+  `elicitation/create` → AskUserQuestion; interrupt = `session/cancel`.
+- Baton's `/model` and `/effort`: options from agy's `configOptions` (cached per dir; else one prompt-less probe that
+  resumes an unheld CLI conversation and leaves by EOF, since `session/close` adds a notice; else `agy models`). The
+  choice is kept per Session in `~/.baton-bridge/agy-config.json` (New Session: per folder) and applied with
+  `session/set_config_option` on every spawn; values agy does not offer are refused.
+- Writer conflict: a TUI holding the lock → `agy_active_writer` takeover; the desktop app / IDE is never stopped
+  (`sendAnyway` → "Send anyway"; reopen the conversation there to see it). Resume command only for CLI-dir conversations.
+- Rename / delete write agy's own files as the app does (ACP has neither), refused while held: rename = the
+  `annotations/<id>.pbtxt` title + summary/FTS rows (`last_modified_time` kept); delete = the conversation and its
+  subagents from both summary caches (else agy restores them), DB rows and files, refused in the app/IDE dir while its
+  `language_server` runs. `agy conversations clean` leaves residue, so it is not used.
 
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.

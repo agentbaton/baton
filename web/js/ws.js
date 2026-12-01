@@ -395,6 +395,7 @@ function updateTitleFromMessages() {
   var titled = (state.wsTitleRows || []).concat(state.wsAllMessages);
   for (var i = 0; i < titled.length; i++) {
     var m = titled[i];
+    if (String(m.uuid).startsWith('command-prompt:')) continue; // a local command's prompt (e.g. Antigravity /model) is no title
     if (m.type === 'custom-title' && m.content) customTitle = m.content;
     if (m.type === 'ai-title' && m.content) aiTitle = m.content;
     if (m.type === 'last-prompt' && m.content) lastPrompt = m.content;
@@ -2684,8 +2685,7 @@ function handleCodexSendConflict(pending, msg) {
   // Codex asks only while the terminal is mid-turn; other runtimes hold the session whenever it is open.
   if (!RUNTIMES[runtime]
     || (runtime === 'codex' && writer.status !== 'running')
-    || !writer.canTerminate
-    || !writer.pid) return false;
+    || !(writer.sendAnyway || (writer.canTerminate && writer.pid))) return false;
   pending.awaitingTakeover = true;
   showPendingMessage(pending);
   state.wsRunning = false;
@@ -2699,14 +2699,17 @@ function handleCodexSendConflict(pending, msg) {
   var error = document.getElementById('codexTakeoverError');
   var confirm = document.getElementById('codexTakeoverConfirm');
   var cancel = document.getElementById('codexTakeoverCancel');
-  document.getElementById('codexTakeoverTitle').textContent = label + ' session is active';
-  desc.textContent = (writer.label || 'A ' + label + ' terminal') + (runtime === 'codex'
+  // An app that keeps the session open is not closed; the message is sent alongside it.
+  document.getElementById('codexTakeoverTitle').textContent = label + (writer.sendAnyway ? ' session is open' : ' session is active');
+  desc.textContent = writer.sendAnyway ? 'The ' + label + ' app has this session open. Sending continues it here; reopen it in the app to see the new messages.'
+    : (writer.label || 'A ' + label + ' terminal') + (runtime === 'codex'
     ? ' is running this session. Taking over will close it, send this message, and release the session when the turn finishes.'
     : (writer.status === 'running' ? ' is running this session.' : ' has this session open.') + ' Taking over will close it and send this message.');
   error.textContent = '';
   confirm.style.display = '';
   setButtonLoading(confirm);
-  confirm.textContent = 'Take over and send';
+  confirm.textContent = writer.sendAnyway ? 'Send anyway' : 'Take over and send';
+  confirm.classList.toggle('danger', !writer.sendAnyway);
   cancel.disabled = false;
   showCenteredModal(modal);
   return true;
@@ -2731,15 +2734,15 @@ function confirmCodexTakeover() {
   if (!_codexTakeover || _codexTakeover.sending) return;
   var pending = _codexTakeover.pending;
   var writer = _codexTakeover.writer;
-  if (!writer?.canTerminate || !writer.pid || !pending.sendPayload) return;
+  if (!(writer?.sendAnyway || (writer?.canTerminate && writer.pid)) || !pending.sendPayload) return;
   _codexTakeover.sending = true;
   pending.awaitingTakeover = false;
   state.wsRunning = true;
   updateSendBtn();
-  pendingStatus(pending, 'Taking over ' + _codexTakeover.label + '...');
+  pendingStatus(pending, writer.sendAnyway ? 'Sending...' : 'Taking over ' + _codexTakeover.label + '...');
   var confirm = document.getElementById('codexTakeoverConfirm');
   var cancel = document.getElementById('codexTakeoverCancel');
-  setButtonLoading(confirm, 'Taking over');
+  setButtonLoading(confirm, writer.sendAnyway ? 'Sending' : 'Taking over');
   if (cancel) cancel.disabled = true;
   sendToBridge(pending, { takeover: true, expectedWriterPid: writer.pid });
   scheduleSendTimeout(pending.id);

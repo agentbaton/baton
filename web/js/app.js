@@ -1566,7 +1566,7 @@ function sessionsHtml(device, projectHash, data, sel) {
     var nativeId = nativeSessionId(s.sessionId, '', runtime);
     var shortId = shortSessionId(s.sessionId, '', runtime);
     var title = attachmentPreviewText(s.preview || (s.isAgent && s.agentName) || 'No preview');
-    var resumeCommand = runtimeInfo(runtime).resume?.(nativeId, s.projectPath) || nativeId;
+    var resumeCommand = (s.resumable !== false && runtimeInfo(runtime).resume?.(nativeId, s.projectPath)) || nativeId;
     var sidLabel = '<span class="meta-sid-copy" title="Copy ' + esc(resumeCommand) + '"'
       + ' data-copy="' + esc(resumeCommand) + '">' + esc(shortId) + '</span>';
     var metadata = '<span>' + esc(s.model || 'unknown model') + '</span>'

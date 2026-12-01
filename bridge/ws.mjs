@@ -1312,6 +1312,11 @@ async function handleSendMessage(
     }
   }
 
+  // A harness command the Bridge answers itself (Antigravity /model, /effort): no turn.
+  const local = await Promise.resolve(adapter.interaction?.localCommand?.({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: routedText }))
+    .then((commandOutput) => commandOutput != null && { ok: true, error: null, commandOutput }, (error) => ({ ok: false, error: error.message }));
+  if (local) return wsSend({ action: 'send_message_result', sessionId, requestId, turnId, ...local });
+
   // Existing session: route through the runtime interaction adapter when available.
   if (sessionId) {
     const handled = adapter.interaction
@@ -1979,6 +1984,7 @@ export async function writerConflict(sessionId, takeover, expectedWriterPid, {
   if (!writer) return null;
   const held = (current) => ({ errorCode: `${runtime}_active_writer`, error: `The ${label} session is open elsewhere`, writer: current });
   if (!takeover) return held(writer);
+  if (writer.sendAnyway) return null; // the holder (an app) keeps running; nothing is stopped
   if (writer.pid !== Number(expectedWriterPid)) {
     return { errorCode: `${runtime}_writer_changed`, error: `The ${label} writer changed before takeover`, writer };
   }
@@ -2192,6 +2198,9 @@ async function listCommandOptions({ projectHash, runtime = 'claude', sessionId =
         forceReload: false,
       });
       options = context.commandOptions?.[commandName] || [];
+    } else if (runtimeDescriptor(runtime)?.interaction?.listCommandOptions) {
+      options = await runtimeDescriptor(runtime).interaction.listCommandOptions({ cwd: dir, commandName,
+        nativeSessionId: sessionId ? parseStorageSessionId(sessionId, runtime).nativeSessionId : '' });
     }
   } catch (err) {
     error = err.message;
