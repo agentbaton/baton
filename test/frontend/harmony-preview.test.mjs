@@ -110,7 +110,7 @@ test('the native proxy keeps the Tauri preview proxy limits', () => {
   assert.match(bridge, /const WINDOW_BYTES: number = 128 \* 1024/);
   assert.match(bridge, /const MAX_PENDING_BYTES: number = 512 \* 1024/);
   assert.match(bridge, /const MAX_STREAMS: number = 24/);
-  assert.match(bridge, /const MAX_TUNNELS: number = 4/);
+  assert.match(bridge, /const MAX_TUNNELS: number = 8/);
   assert.match(bridge, /UUID\.test\(tunnelId\)/);                         // tunnel IDs stay UUIDs
   assert.match(bridge, /this\.sessions\.size >= MAX_TUNNELS/);
   assert.match(bridge, /session\.streams\.size >= MAX_STREAMS/);
