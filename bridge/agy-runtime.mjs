@@ -34,14 +34,17 @@ const recOf = (id) => APPS.map((app) => sessionIndex.records.get(transcript(app,
 const cwdFor = (rec) => cwdOf(summaries(rec.app).get(rec.id) || {}) || path.join(HOME, rec.app, 'brain', rec.id, 'scratch');
 const agyBin = () => (bin && fs.existsSync(bin) ? bin : (bin = findRuntimeBin('agy')?.bin || '')) || Promise.reject(new Error('agy was not found on this device.'));
 
-// A dir that is not signed in answers -32000 (each app dir has its own login); GEMINI_API_KEY signs this process in.
+// agy signs in silently only with the method its app dir last authenticated (cache/acp-auth-state.json); otherwise it
+// answers -32000. Then GEMINI_API_KEY signs this process in, else the CLI login: oauth-personal opens a browser when
+// nothing is stored, so only after `agy models` (the CLI dir's login, never a browser) worked.
 // configOptions are kept from session/resume|new (the dir's default) and model changes (that model's levels).
 async function call(c, method, params, timeoutMs = 60_000) {
   await c.ready;
   const result = await c.rpc.request(method, params, { timeoutMs }).catch(async (error) => {
     if (error.rpc?.code !== -32000 || !/Authentication required/.test(error.message)) throw error;
-    if (!process.env.GEMINI_API_KEY) throw new Error(`Antigravity is not signed in: run \`agy acp${c.app === APPS[0] ? '' : ` --app-data-dir ${c.app}`} --login\` on the computer.`);
-    await c.rpc.request('authenticate', { methodId: 'gemini-api-key' }, { timeoutMs: 60_000 });
+    const methodId = process.env.GEMINI_API_KEY ? 'gemini-api-key' : c.app === APPS[0] && await listModels().then(() => 'oauth-personal', () => '');
+    if (!methodId) throw new Error(`Antigravity is not signed in: run \`agy acp${c.app === APPS[0] ? '' : ` --app-data-dir ${c.app}`} --login\` on the computer.`);
+    await c.rpc.request('authenticate', { methodId }, { timeoutMs: 60_000 });
     return c.rpc.request(method, params, { timeoutMs });
   });
   const model = params.configId !== 'thought_level' && result?.configOptions?.find((o) => o.id === 'model')?.currentValue;
@@ -86,12 +89,14 @@ const configs = new Map();
 const CONFIG = { model: 'model', effort: 'thought_level' };
 const configure = async (c, key) => { for (const configId of Object.values(CONFIG)) if (chosen(key)[configId]) await call(c, 'session/set_config_option', { sessionId: c.id, configId, value: chosen(key)[configId] }).catch((error) => console.error(`[agy] ${configId}: ${error.message}`)); };
 let probe = null; // one at a time; a send waits for it
-// Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds, sets the chosen model and
-// leaves by EOF (session/close would stop that conversation's subagents). None there: `agy models` (lines
-// `<model>-<level>\t<Name> (<Level>)`); it names no default, so /effort lists levels once a model is chosen.
+// Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds whose folder exists (agy
+// cannot start in a missing one), sets the chosen model and leaves by EOF (session/close would stop that conversation's
+// subagents). None there: `agy models` (lines `<model>-<level>\t<Name> (<Level>)`); it names no default, so /effort
+// lists levels once a model is chosen.
 async function probeOptions(key) {
   await refreshLocks(presenceFiles);
-  const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`)).sort((a, b) => b.ms - a.ms)[0];
+  const h = held(), rec = [...sessionIndex.records.values()].filter((r) => r.runtime === 'agy' && r.app === APPS[0] && r.state && !h.has(`${r.app}/${r.id}`))
+    .sort((a, b) => b.ms - a.ms).find((r) => fs.existsSync(cwdFor(r)));
   if (!rec) return listModels().catch((error) => console.error(`[agy] models: ${error.message}`));
   const c = Object.assign(connect(APPS[0], cwdFor(rec)), { id: rec.id });
   await call(c, 'session/resume', { sessionId: rec.id, cwd: cwdFor(rec), mcpServers: [] }).then(() => configure(c, key)).finally(() => close(Object.assign(c, { id: '' })));

@@ -308,9 +308,11 @@ Done:
 - Interaction: one `agy acp` per Baton turn, `session/resume` (no replay) or `session/new` (CLI dir), then
   `session/prompt` (attached images as ACP image blocks); a send during the turn is another `session/prompt`: agy
   answers the earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last
-  returns, then `session/close` → EOF (exit ≈ 0.12 s). -32000 "Authentication required" → `authenticate gemini-api-key`
-  when the Bridge has `GEMINI_API_KEY`, else "run `agy acp [--app-data-dir <dir>] --login`" (the OAuth login is per
-  app dir; it prints a Google URL) to the App. Text streams from ACP; rows
+  returns, then `session/close` → EOF (exit ≈ 0.12 s). agy signs in silently only with the method its app dir last
+  authenticated (`cache/acp-auth-state.json`; an API-key sign-in leaves a CLI OAuth login unused), else -32000
+  "Authentication required" → `authenticate gemini-api-key` when the Bridge has `GEMINI_API_KEY`, else (CLI dir, once
+  `agy models` works: a stored login; without one `oauth-personal` would open a browser) `authenticate oauth-personal`,
+  else "run `agy acp [--app-data-dir <dir>] --login`" (the OAuth login is per app dir) to the App. Text streams from ACP; rows
   (tool cards too) come from the transcript drain; the prompt rows of a Baton turn get `live:user:<turnId>` in order
   (`promptIds`, also applied to history pages). Approvals are allow_once / reject_once (no "for this session": a
   request names no stable resource; deny ends the turn). `elicitation/create` (ask_question's form: `qN` oneOf or
@@ -318,10 +320,10 @@ Done:
   the last `available_commands_update` a Baton turn received in that folder, plus Baton's `/model` and `/effort`
   (thinking level): their options (`list_command_options`) are the ACP `configOptions` `model` / `thought_level` agy
   last returned on resume/new or a model change in that app dir, else the CLI dir's (levels per model). With nothing
-  cached, one prompt-less process (one at a time; a send waits for it) resumes the newest CLI conversation no one holds,
-  sets the chosen model and leaves by EOF: `session/close` would queue a "subagents stopped" notice into it, and the
-  desktop/IDE dirs are never started for options (agy reconciles their summaries at start). No CLI conversation: no
-  options until a turn. A choice is kept per Session in `~/.baton-bridge/agy-config.json` (dropped on delete; on the
+  cached, one prompt-less process (one at a time; a send waits for it) resumes the newest CLI conversation no one holds
+  whose folder exists, sets the chosen model and leaves by EOF: `session/close` would queue a "subagents stopped" notice into it, and the
+  desktop/IDE dirs are never started for options (agy reconciles their summaries at start). No CLI conversation: `agy
+  models` (thinking levels once a model is chosen). A choice is kept per Session in `~/.baton-bridge/agy-config.json` (dropped on delete; on the
   New Session page per folder, copied to each new Session, dropped with the project) and applied with
   `session/set_config_option` after every resume/new, before the prompt (agy keeps it only in the process), so a
   choice during a turn applies from the next one. A model choice drops the stored thinking level; a value missing
