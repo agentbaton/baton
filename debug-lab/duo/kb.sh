@@ -96,6 +96,9 @@ clip() { # clip <name> <A|N> <target> [KEY=VALUE ...]: record the display, run t
   for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$name.txt" && break; sleep 0.1; done
   # The trace starts with the interaction (the test taps ~1 s after the go file).
   echo "trace:22" > "$W/rot.cmd"; note "rec-start $name"; touch "$go"
+  if [ -n "${MACSHOT:-}" ]; then
+    (for _ in $(seq 600); do grep -q "MARK typed" "$OUT/shots/$name-ui.txt" 2> /dev/null && break; sleep 0.1; done; macshot "$MACSHOT") &
+  fi
   # xterm without a backend may not take focus from a tap: focus its textarea from script as well.
   [ "$target" = terminal ] && (sleep 3; echo "js:document.querySelector('#projectTerminalPage .xterm-helper-textarea')?.focus()" > "$W/rot.cmd") &
   wait $XP; note "clip $name rc=$? tap=[$tap]"
@@ -127,30 +130,40 @@ case $PROFILE in
     (cd "$ROOT/debug-lab/shots" && sudo env PATH="$PATH" PORT=1 HOME="$PWD/h-mac" node live.mjs > "$D/live.txt" 2>&1 &)
     sleep 3; curl -s -X POST -d '{"method":"project_files","params":{"operation":"list","projectHash":"-Users-alex-code-storefront","path":""}}' http://localhost:1/ | head -c 300 > "$D/live-probe.txt"
     clean() { js "document.getElementById('duo-readout')?.style.setProperty('display','none')"; }
-    fshot() { local n=$1; clean; sleep 1
-      for try in 1 2; do t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n.png" > /dev/null 2>&1; [ -s "$F/$n.png" ] && break; sleep 2; done
-      note "final $n $(stat -f%z "$F/$n.png" 2> /dev/null)"; }
+    # Deliverable: the whole Mac screen (Device Hub window with the device frame) + the window rect for cropping;
+    # the simctl display capture is kept as an extra.
+    macshot() { screencapture -x "$F/$1-mac.png"; t 20 "$W/click" win "$DHP" | grep WIN > "$F/$1-win.txt"; note "mac $1 $(cat "$F/$1-win.txt")"; }
+    fshot() { local n=$1; clean; sleep 1; macshot "$n"
+      for try in 1 2; do t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n-sim.png" > /dev/null 2>&1; [ -s "$F/$n-sim.png" ] && break; sleep 2; done
+      note "final $n $(stat -f%z "$F/$n-sim.png" 2> /dev/null)"; }
     home() { js "sessionStorage.setItem('duoScene','home');sessionStorage.removeItem('baton-nav');history.replaceState(null,'',location.pathname);location.reload()"; sleep 9; }
     sess() { js "sessionStorage.setItem('duoScene','session');location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';location.reload()"; sleep 9; }
     install N; session_ok N; hub
+    # A larger desktop if the virtual display offers one, then Device Hub fills it.
+    (brew install jakehilborn/jakehilborn/displayplacer > "$D/displayplacer.txt" 2>&1 && displayplacer list >> "$D/displayplacer.txt" 2>&1
+     MODE=$(grep -E "mode [0-9]+: res:" "$D/displayplacer.txt" | sed -E 's/.*res:([0-9]+)x([0-9]+).*/\1 \2/' | sort -n -k1 | tail -1)
+     ID=$(grep -m1 "Persistent screen id" "$D/displayplacer.txt" | awk '{print $NF}')
+     [ -n "$MODE" ] && [ -n "$ID" ] && displayplacer "id:$ID res:${MODE% *}x${MODE#* }" >> "$D/displayplacer.txt" 2>&1) || true
+    sleep 3; t 20 "$W/click" fit "$DHP" > "$D/fit.txt" 2>&1; sleep 3; cat "$D/fit.txt" >> "$D/timeline.txt"
     DISP="--display=1"
     home; fshot 01-closed-home
     sess; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
     # The unfold, recorded from the Mac screen with Device Hub visible.
-    screencapture -v -V 7 -x "$F/unfold.mov" > "$D/screencapture.txt" 2>&1 &
+    screencapture -v -V 7 -x "$F/03-unfold.mov" > "$D/screencapture.txt" 2>&1 &
     SC=$!; sleep 1.5; press Open; wait $SC; note "unfold recorded rc=$?"
     w=$(winw); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(winw); }
+    t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; sleep 2
     DISP="--display=3"; page_ok N || { note "open session blank, relaunch"; stop; session_ok N; }
-    fshot 04-open-session
-    files; fshot 05-open-session-files
-    clean; clip kb-final-open-landscape-files N composer
-    tools_off; clean; clip kb-final-open-landscape-nopanel N composer
-    home; fshot 03-open-home
-    press "Rotate Right"; sess
-    files; fshot 06-portrait-session-files
-    clean; clip kb-final-portrait-files N composer
-    tools_off; clean; clip kb-final-portrait-nopanel N composer
-    home; fshot 07-portrait-home
+    fshot 05-open-session
+    files; fshot 06-open-files-docked
+    clean; MACSHOT=09-kb-landscape-files-docked clip kb-final-open-landscape-files N composer
+    tools_off; clean; MACSHOT=10-kb-landscape-no-panel clip kb-final-open-landscape-nopanel N composer
+    home; fshot 04-open-home
+    press "Rotate Right"; t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; sess
+    files; fshot 07-portrait-files-docked
+    clean; MACSHOT=11-kb-portrait-files-docked clip kb-final-portrait-files N composer
+    tools_off; clean; MACSHOT=12-kb-portrait-no-panel clip kb-final-portrait-nopanel N composer
+    home; fshot 08-portrait-home
     screencapture -x "$F/mac-final.png"
     ;;
   ipad11)

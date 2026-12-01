@@ -52,3 +52,26 @@ if a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) {
     }
     walk(app, 0)
 }
+
+// win <pid>: first window frame (points) and the main screen (points, scale); fit <pid>: the window fills the visible screen.
+func firstWindow(_ pid: Int32) -> AXUIElement? {
+    var v: CFTypeRef?
+    AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &v)
+    return (v as? [AXUIElement])?.first
+}
+if a.count >= 3, a[1] == "win" || a[1] == "fit", let pid = Int32(a[2]), let w = firstWindow(pid) {
+    if a[1] == "fit", let vis = NSScreen.main?.visibleFrame, let full = NSScreen.main?.frame {
+        var p = CGPoint(x: vis.minX, y: full.height - vis.maxY), s = CGSize(width: vis.width, height: vis.height)
+        let r1 = AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &p)!)
+        let r2 = AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!)
+        say("fit pos=\(r1.rawValue) size=\(r2.rawValue)")
+    }
+    var pv: CFTypeRef?, sv: CFTypeRef?
+    AXUIElementCopyAttributeValue(w, kAXPositionAttribute as CFString, &pv)
+    AXUIElementCopyAttributeValue(w, kAXSizeAttribute as CFString, &sv)
+    var p = CGPoint.zero, s = CGSize.zero
+    if let pv { AXValueGetValue(pv as! AXValue, .cgPoint, &p) }
+    if let sv { AXValueGetValue(sv as! AXValue, .cgSize, &s) }
+    let sc = NSScreen.main!
+    say("WIN \(Int(p.x)) \(Int(p.y)) \(Int(s.width)) \(Int(s.height)) SCREEN \(Int(sc.frame.width)) \(Int(sc.frame.height)) \(sc.backingScaleFactor)")
+}
