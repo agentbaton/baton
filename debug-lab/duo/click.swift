@@ -53,6 +53,46 @@ if a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) {
     walk(app, 0)
 }
 
+// menus <pid>: every menu item title; menu <pid> <substring>: AXPress the first enabled menu item whose title contains it;
+// pressany <pid> <substring>: AXPress the first button/checkbox whose description or title contains it.
+func attr(_ e: AXUIElement, _ k: String) -> String {
+    var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return (v as? String) ?? ""
+}
+func kids(_ e: AXUIElement) -> [AXUIElement] {
+    var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v); return (v as? [AXUIElement]) ?? []
+}
+func walkAll(_ e: AXUIElement, _ d: Int, _ f: (AXUIElement) -> Bool) -> Bool {
+    if f(e) { return true }
+    guard d < 14 else { return false }
+    for k in kids(e) where walkAll(k, d + 1, f) { return true }
+    return false
+}
+if a.count >= 3, ["menus", "menu", "pressany"].contains(a[1]), let pid = Int32(a[2]) {
+    let app = AXUIElementCreateApplication(pid)
+    var mb: CFTypeRef?; AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &mb)
+    let needle = a.count >= 4 ? a[3].lowercased() : ""
+    if a[1] == "menus", let bar = mb {
+        _ = walkAll(bar as! AXUIElement, 0) { e in
+            if attr(e, kAXRoleAttribute) == "AXMenuItem" { let t = attr(e, kAXTitleAttribute); if !t.isEmpty { say("MENU \(t)") } }
+            return false
+        }
+    } else if a[1] == "menu", let bar = mb {
+        let hit = walkAll(bar as! AXUIElement, 0) { e in
+            guard attr(e, kAXRoleAttribute) == "AXMenuItem", attr(e, kAXTitleAttribute).lowercased().contains(needle) else { return false }
+            say("menu \(attr(e, kAXTitleAttribute)): \(AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue)"); return true
+        }
+        if !hit { say("menu \(needle): NOT FOUND") }
+    } else if a[1] == "pressany" {
+        let hit = walkAll(app, 0) { e in
+            let r = attr(e, kAXRoleAttribute)
+            guard ["AXButton", "AXCheckBox", "AXMenuButton"].contains(r),
+                  (attr(e, kAXDescriptionAttribute) + " " + attr(e, kAXTitleAttribute) + " " + attr(e, kAXHelpAttribute)).lowercased().contains(needle) else { return false }
+            say("pressany \(attr(e, kAXDescriptionAttribute)): \(AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue)"); return true
+        }
+        if !hit { say("pressany \(needle): NOT FOUND") }
+    }
+}
+
 // win <pid>: first window frame (points) and the main screen (points, scale); fit <pid>: the window fills the visible screen.
 func firstWindow(_ pid: Int32) -> AXUIElement? {
     var v: CFTypeRef?

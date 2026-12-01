@@ -68,6 +68,19 @@ export function openStream(device, ch, id, onMessage) {
 export async function request(device, method, params = {}, { onAccepted } = {}) {
   await wait(5);
   onAccepted?.();
+  // Native lab builds cannot reach live.mjs (tauri:// → http): a baked storefront tree for the Files panel.
+  if (method === 'project_files' && params.operation === 'list' && location.protocol !== 'http:') {
+    const root = '/Users/alex/code/storefront';
+    const tree = {
+      '': ['d:docs', 'd:public', 'd:src', 'f:.gitignore', 'f:index.html', 'f:package.json', 'f:README.md', 'f:tsconfig.json', 'f:vite.config.ts'],
+      docs: ['f:payments.md', 'f:release-notes.md'],
+      public: ['f:favicon.svg', 'f:robots.txt'],
+      src: ['f:cart.ts', 'f:catalog.ts', 'f:checkout.test.ts', 'f:checkout.ts', 'f:coupons.test.ts', 'f:coupons.ts', 'f:search.ts', 'f:shipping.ts', 'f:tax.ts'],
+    };
+    const rel = String(params.path || '').replace(root, '').replace(/^\/+|\/+$/g, '');
+    const entries = (tree[rel] || []).map((e) => ({ name: e.slice(2), type: e[0] === 'd' ? 'directory' : 'file' }));
+    return { frames: [{ operation: 'list', requestId: params.requestId, ok: true, root, path: rel ? root + '/' + rel : root, entries }] };
+  }
   if (method === 'project_files' || method === 'git_status') {
     const r = await fetch('http://localhost:' + (Number(location.port) + 1) + '/', { method: 'POST', body: JSON.stringify({ method, params }) });
     return r.json();

@@ -132,7 +132,9 @@ case $PROFILE in
     clean() { js "document.getElementById('duo-readout')?.style.setProperty('display','none')"; }
     # Deliverable: the whole Mac screen (Device Hub window with the device frame) + the window rect for cropping;
     # the simctl display capture is kept as an extra.
-    macshot() { screencapture -x "$F/$1-mac.png"; t 20 "$W/click" win "$DHP" | grep WIN > "$F/$1-win.txt"; note "mac $1 $(cat "$F/$1-win.txt")"; }
+    macshot() { local try; for try in 1 2 3 4; do rm -f "$F/$1-mac.png"; screencapture -x "$F/$1-mac.png" 2>> "$D/screencapture.txt"
+        [ -s "$F/$1-mac.png" ] && break; note "screencapture $1 try $try empty"; sleep 2; done
+      t 20 "$W/click" win "$DHP" | grep WIN > "$F/$1-win.txt"; note "mac $1 $(stat -f%z "$F/$1-mac.png" 2> /dev/null) $(cat "$F/$1-win.txt")"; }
     fshot() { local n=$1; clean; sleep 1; macshot "$n"
       for try in 1 2; do t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n-sim.png" > /dev/null 2>&1; [ -s "$F/$n-sim.png" ] && break; sleep 2; done
       note "final $n $(stat -f%z "$F/$n-sim.png" 2> /dev/null)"; }
@@ -145,12 +147,25 @@ case $PROFILE in
      ID=$(grep -m1 "Persistent screen id" "$D/displayplacer.txt" | awk '{print $NF}')
      [ -n "$MODE" ] && [ -n "$ID" ] && displayplacer "id:$ID res:${MODE% *}x${MODE#* }" >> "$D/displayplacer.txt" 2>&1) || true
     sleep 3; t 20 "$W/click" fit "$DHP" > "$D/fit.txt" 2>&1; sleep 3; cat "$D/fit.txt" >> "$D/timeline.txt"
+    # Device Hub: no sidebar, device zoomed to fit the window.
+    zoomfit() { t 20 "$W/click" pressany "$DHP" "hide sidebar" >> "$D/zoom.txt" 2>&1
+      t 30 "$W/click" menus "$DHP" > "$D/menus.txt" 2>&1
+      for m in "zoom to fit" "fit to window" "fit screen" "scale to fit" "fit"; do
+        t 20 "$W/click" menu "$DHP" "$m" >> "$D/zoom.txt" 2>&1; tail -1 "$D/zoom.txt" | grep -q "NOT FOUND" || break; done
+      tail -1 "$D/zoom.txt" | grep -q "NOT FOUND" && t 20 "$W/click" pressany "$DHP" "fit" >> "$D/zoom.txt" 2>&1
+      sleep 2; t 30 "$W/click" ax "$DHP" > "$D/ax-after-zoom.txt" 2>&1; note "zoom: $(tr '\n' ' ' < "$D/zoom.txt" | tail -c 300)"; }
+    zoomfit
     DISP="--display=1"
     home; fshot 01-closed-home
     sess; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
     # The unfold, recorded from the Mac screen with Device Hub visible.
-    screencapture -v -V 7 -x "$F/03-unfold.mov" > "$D/screencapture.txt" 2>&1 &
-    SC=$!; sleep 1.5; press Open; wait $SC; note "unfold recorded rc=$?"
+    ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$D/avf-devices.txt" 2>&1
+    SCR=$(grep -m1 "Capture screen 0" "$D/avf-devices.txt" | sed -E 's/.*\[([0-9]+)\] Capture screen.*/\1/')
+    note "avfoundation screen index [$SCR]"
+    ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 7 -pix_fmt yuv420p "$F/03-unfold.mp4" > "$D/ffmpeg-unfold.txt" 2>&1 &
+    SC=$!; sleep 2; press Open; wait $SC; note "unfold recorded rc=$? $(stat -f%z "$F/03-unfold.mp4" 2> /dev/null)"
+    [ -s "$F/03-unfold.mp4" ] || note "ffmpeg capture failed (see ffmpeg-unfold.txt)"
+    t 20 "$W/click" win "$DHP" | grep WIN > "$F/03-unfold-win.txt"; zoomfit
     w=$(winw); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(winw); }
     t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; sleep 2
     DISP="--display=3"; page_ok N || { note "open session blank, relaunch"; stop; session_ok N; }
@@ -159,7 +174,7 @@ case $PROFILE in
     clean; MACSHOT=09-kb-landscape-files-docked clip kb-final-open-landscape-files N composer
     tools_off; clean; MACSHOT=10-kb-landscape-no-panel clip kb-final-open-landscape-nopanel N composer
     home; fshot 04-open-home
-    press "Rotate Right"; t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; sess
+    press "Rotate Right"; t 20 "$W/click" fit "$DHP" >> "$D/fit.txt" 2>&1; zoomfit; sess
     files; fshot 07-portrait-files-docked
     clean; MACSHOT=11-kb-portrait-files-docked clip kb-final-portrait-files N composer
     tools_off; clean; MACSHOT=12-kb-portrait-no-panel clip kb-final-portrait-nopanel N composer
