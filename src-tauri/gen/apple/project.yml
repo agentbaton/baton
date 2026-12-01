@@ -117,6 +117,11 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+    # Xcode 27 renders AppIcon.icon 2.8 MB larger; ship the catalog Xcode 26.6 compiles (CLAUDE.md).
+    postBuildScripts:
+      - script: cp "${SRCROOT}/Assets.xcode26.car" "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Assets.car"
+        name: Use Xcode 26 Assets.car
+        basedOnDependencyAnalysis: false
   # Resolves each ID-only push against the user's own server before it is shown.
   NotificationService:
     type: app-extension

@@ -21,7 +21,7 @@ xcrun -sdk iphonesimulator clang -dynamiclib -fobjc-arc -target arm64-apple-ios1
   "$LAB/rotprobe.m" -o "$W/rotprobe.dylib" > "$D/dylib-build.txt" 2>&1; note "dylib rc=$?"; codesign -f -s - "$W/rotprobe.dylib"
 t 300 xcrun swiftc -O "$LAB/click.swift" -o "$W/click" > "$D/click-build.txt" 2>&1; note "click rc=$?"
 
-case $PROFILE in ipad11) DEV='iPad Pro 11-inch (M5)';; ipad13) DEV='iPad Pro 13-inch (M5)';; duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
+case $PROFILE in final) DEV='iPhone Duo';; ipad11) DEV='iPad Pro 11-inch (M5)';; ipad13) DEV='iPad Pro 13-inch (M5)';; duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
 TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if t['name']==sys.argv[1]][0])" "$DEV")
 RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])" "$TYPE")
 U=$(xcrun simctl create lab "$TYPE" "$RT"); note "device $DEV $RT $U"
@@ -117,6 +117,33 @@ files() { tools_off; js "window.openProjectFiles()"; sleep 4; cmd "dump-files"; 
 terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dump-terminal"; }
 
 case $PROFILE in
+  final)
+    # Release shots on the Duo: closed (outer), the unfold (whole Mac screen), open landscape, open portrait, keyboards.
+    F="$OUT/final"; mkdir -p "$F"
+    fshot() { local n=$1; t 20 xcrun simctl io "$U" screenshot $DISP "$F/$n.png" > /dev/null 2>&1; note "final $n"; }
+    route() { js "location.hash='$1'"; sleep 5; }
+    S='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11'
+    install N; session_ok N; hub
+    DISP="--display=1"
+    route '#/'; fshot 01-closed-home
+    route "$S"; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
+    # The unfold, recorded from the Mac screen with Device Hub visible.
+    screencapture -v -V 7 -x "$F/unfold.mov" > "$D/screencapture.txt" 2>&1 &
+    SC=$!; sleep 1.5; press Open; wait $SC; note "unfold recorded rc=$?"
+    w=$(winw); [ "${w%.*}" -lt 700 ] 2> /dev/null && { note "still outer ($w), pressing Open again"; press Open; w=$(winw); }
+    DISP="--display=3"; page_ok N || { note "open session blank, relaunch"; stop; session_ok N; }
+    fshot 04-open-session
+    files; fshot 05-open-session-files
+    clip kb-final-open-landscape-files N composer
+    tools_off; clip kb-final-open-landscape-nopanel N composer
+    route '#/'; fshot 03-open-home
+    press "Rotate Right"; route "$S"
+    files; fshot 06-portrait-session-files
+    clip kb-final-portrait-files N composer
+    tools_off; clip kb-final-portrait-nopanel N composer
+    route '#/'; fshot 07-portrait-home
+    screencapture -x "$F/mac-final.png"
+    ;;
   ipad11)
     install A; session_ok A; clip kb-1-ipad11-A-portrait-fullscreen-composer A composer ORIENT=1; stop
     install N; session_ok N

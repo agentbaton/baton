@@ -270,6 +270,8 @@ export function attachEdgeBackGesture(navigateUp, preparePrevious, options) {
   function hasOpenOverlay() {
     var overlays = document.querySelectorAll('.modal-overlay, .mermaid-fs-overlay, .file-overlay, .img-overlay');
     for (var i = 0; i < overlays.length; i++) {
+      // A docked file viewer belongs to the docked tool, not over the chat.
+      if (overlays[i].id === 'fileOverlay' && window.sideDockPanel?.('#fileOverlay')) continue;
       if (getComputedStyle(overlays[i]).display !== 'none') return true;
     }
     return false;

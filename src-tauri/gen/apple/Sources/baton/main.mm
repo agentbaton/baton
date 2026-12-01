@@ -706,7 +706,9 @@ static NSArray *baton_window_regions(UIWindow *window) {
 @implementation BatonPageLoadObserver
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
                         change:(NSDictionary *)change context:(void *)context {
-    if (![(WKWebView *)object isLoading]) baton_request_viewport_refresh();
+    // A new document starts without a split layout until it reports one (batonSplit).
+    if ([(WKWebView *)object isLoading]) _baton_split = NO;
+    else baton_request_viewport_refresh();
 }
 @end
 
