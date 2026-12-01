@@ -779,6 +779,24 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
 - `src-tauri/` at project root (sibling to web/, bridge/, server/)
 - `frontendDist: "../web"` — directly serves static HTML/CSS/JS
 - `withGlobalTauri: true` — JS accesses native API via `window.__TAURI__`
+- iOS 27 SDK (iPhone Duo): one-scene life cycle — `UIApplicationSupportsMultipleScenes` false, so iPad and
+  Duo never offer a second window; `BatonSceneDelegate` (main.mm) runs Tao's deferred didFinishLaunching once
+  the scene connects (a window created before its scene never follows its rotation or size), hands the
+  launching notification tap to the push plugin and forwards resign/foreground/background to Tao. A window-sized `BatonLayoutSentinel` and
+  every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` + `--vbar-top`/`--vbar-mid` (edge where system bars go vertical, where its status area ends
+  and how far from that edge the status items' centre is: 7 pt inside the column's); Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
+  ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
+  Split layouts (a docked tool, tabletop) report `batonSplit`; while one is up the keyboard never pans the
+  page (`BatonScrollLock`), and `ws.js` `__batonKeyboard(overlap, duration)` ends the chat column on the
+  keyboard so the docked tool stays put. Each page load resets it.
+  `Assets.xcode26.car` replaces the asset catalog Xcode 27 compiles (it renders `AppIcon.icon` 2.8 MB
+  larger) in a build phase; CI checks the archive ships it byte for byte. After changing `AppIcon.icon` or
+  `Assets.xcassets`, recompile it with Xcode 26.6: `xcrun actool --compile <dir> --platform iphoneos
+  --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon AppIcon
+  --include-all-app-icons NO --standalone-icon-behavior default --output-partial-info-plist <dir>/p.plist
+  Assets.xcassets AppIcon.icon` (in `src-tauri/gen/apple`).
+  `[patch.crates-io]` pins swift-rs to `agentbaton/swift-rs` (1.0.7 + `--build-system native`) for SwiftPM's
+  Swift Build backend; drop it once swift-rs/Tauri fix it.
 - Bundle identifier: `com.batonai.app`
 - Built-in dev server (no http-server needed), hot-reload
 - Android system Back: each page registers Tauri's `onBackButtonPress` (listeners survive page
@@ -825,8 +843,8 @@ The local macOS release script reads signing values from `.env.local`
 pushed-commit requirement, and platform-specific outputs.
 
 Xcode Cloud (iOS from Linux): product "Baton" is connected to `github.com/agentbaton/baton`;
-workflow "Default" is manual-start only, pinned to Xcode 26.6 (Xcode 27 rejects the iOS 14.0
-deployment target), and archives `baton_iOS` for TestFlight. `src-tauri/gen/apple/ci_scripts/ci_post_clone.sh`
+workflow "Default" is manual-start only, pinned to Xcode 27.1 (iOS 27.1 SDK: full screen on
+iPhone Duo; deployment target iOS 15.0, the lowest Xcode 27 accepts), and archives `baton_iOS` for TestFlight. `src-tauri/gen/apple/ci_scripts/ci_post_clone.sh`
 installs Node + Rust, builds `dist/`, and patches the Rust build phase PATH in the CI checkout.
 `tauri-options.mjs` supplies the `tauri/custom-protocol` feature and `--lib`
 argument that `tauri ios build` adds on macOS; without the feature, the archived
