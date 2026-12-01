@@ -12,7 +12,7 @@ const CHUNK_BYTES: number = 16 * 1024;
 const WINDOW_BYTES: number = 128 * 1024;
 const MAX_PENDING_BYTES: number = 512 * 1024;
 const MAX_STREAMS: number = 24;
-const MAX_TUNNELS: number = 4;
+const MAX_TUNNELS: number = 8;
 const MAX_PORT_ATTEMPTS: number = 16;
 const UUID: RegExp = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
