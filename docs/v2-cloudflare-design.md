@@ -27,7 +27,7 @@ AccountObject  (one per account, SQLite storage, WebSocket Hibernation API)
    ├─ account rows: META, devices, tokens (hashes), push devices        → "store" port
    ├─ relay: forwards frames between this account's sockets only        → "sockets" port
    └─ alerts: sealed alert → push devices → relay binding (no storage)  → "push" port
-IndexObject    (sharded by key prefix, SQLite): pairing codes, JOIN# recovery, per-IP rate limits, registration
+IndexObject    (sharded by key prefix, SQLite): pairing codes, JOIN# recovery, per-account rate limits, registration
 R2 bucket      attachments (t/<accountId>/…), Bridge package; prefix-scoped temporary credentials
 PushRelay      Worker with the APNs key (secret), reached only through a service binding
 ```
@@ -66,6 +66,8 @@ request) and requests; idle hibernated sockets and auto-answered pings cost noth
   still replaces its old socket. `monthly_limit` uses the same code (no App reconnect until restart).
 - **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host:
   over 200 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
+  Sign-in, recovery and pairing starts are also limited per address by the Worker's `RATE_LIMIT` binding (3 per minute per
+  Cloudflare location, `--rate-limit-namespace`; a failing binding lets the request through); self-hosted AWS keeps hourly `RATE#` rows.
 - **Code updates**: hibernated connections survive deploys; requests may reach the old version for ~20 s after a
   deploy (measured), so the protocol stays backward compatible within a release.
 
@@ -244,54 +246,15 @@ These override the sections above where they differ.
 11. **CPU**: server-side lists are already small and bounded (devices, push devices, feed `Limit=100`); Session,
     project and history lists come from the Bridge over the socket, not from the server.
 
-## 14. Monitoring and the monthly cost cap (hosted service)
+## 14. The monthly cost cap (hosted service)
 
-- **Monitor Worker** (`server/cloudflare/monitor.mjs` + `monitor.html`, `deploy.mjs --monitor <host> --admin-email <address>`):
-  its own custom domain behind Cloudflare Access (email one-time PIN, only `--admin-email`). The Worker also checks the
-  `Cf-Access-Jwt-Assertion` (audience + issuer + signature), so the page and `/api/data` are never served without Access.
-  The one exception is `<monitor>-report.<zone>`: only `POST /relay/report`, with the `RELAY_REPORT_KEY` bearer key, takes the
-  mainland-China relays' 5-minute traffic reports (docs/v2-cn-relay.md).
-  The workers.dev route stays off. State lives in one SQLite object, `MonitorStore`: 35 days of 5-minute snapshots, alert
-  state, blocked accounts.
-- **Every 5 minutes**:
-  - Probes: `/api/version`, REST through the probe account's object, and a WebSocket `realtime_ping` → `realtime_pong`.
-    The probe account is registered by the deploy, and its token is a secret.
-  - One GraphQL query covers the account objects and the service totals.
-  - The cap is enforced, a snapshot is written, and alerts are evaluated.
-- **Plan** (`--plan free|paid`, default free): quotas are the Free plan's limits (mostly per day) or Workers Paid's
-  monthly included usage. The headline cost is list-price usage on Free and the bill on Paid ($5 + usage beyond the
-  included amounts, account-wide). Prices and quotas are in `cost.mjs`, with the source pages.
-- **Alerts**: one email per run (Email Routing `send_email`) to the verified `--admin-email`. Each alert is keyed so it
-  fires once. Triggers: two failed probes in a row (and recovery), error rate > 5 % over 15 min, any Free quota > 80 %,
-  an account blocked, monthly usage over `--cost-alert`. `support@<zone>` forwards to the same address.
-- **Measured (2026-11-19)**:
-  - Messages on hibernatable sockets appear as `hibernation` invocations of `durableObjectsInvocationsAdaptiveGroups`;
-    `inboundWebsocketMsgCount` stays 0 for them. Auto-answered pings appear in neither.
-  - The `alarm` invocation type gives "accounts with an App open" (alarm every 60 s while Apps are attached). Accounts
-    with any invocation in 5 min approximate Bridges online (heartbeat every 4 min).
-  - ASN / carrier is not available from the Free zone's `httpRequestsAdaptiveGroups`, so it comes from the
-    usage points' `request.cf.asOrganization`.
-  - An unknown script name empties a `scriptName_in` filter, and a null variable drops a filter entirely. The deploy
-    lists only existing Workers, and the monitor refuses to run without its namespace ids.
-- **Usage points** (Workers Analytics Engine, `USAGE`, dataset `<name>_usage`; `usage.mjs`). Server side only: no content,
-  and accounts appear only as `sha256(accountId)[:16]`. Points:
-  - `active`: once per account and UTC day, at the first App. Carries platform from the User-Agent, country, network,
-    and whether the account is new.
-  - `bridge`: once per device and day. Carries version and OS.
-  - `summary`: when the last App leaves, at most hourly, or at the next day's first connect. Carries today's App seconds
-    and the App count.
-  - `conn` / `reject`: 1 in 10, with weight 10.
-  Usage state costs one SQLite write per App socket close. Use time is App connection seconds, summed over that day's connections.
-- **Cost cap**:
-  - Per account object, month to date at list price: Worker request per HTTP invocation + DO requests (non-hibernation
-    invocations + WebSocket messages / 20) + GB-s + SQLite rows. This is the union of the top 100 by duration, by
-    messages and by calls.
-  - The cap leaves out calls (`capCost`): refused upgrades with a guessed account id are cheap to send and priced as
-    requests. The duration and rows such a refusal adds are about a thousand times below its request price, and the per-IP
-    rate limit bounds them.
-  - The block covers the relay; REST stays open. The dashboard can lift a block, and two failed usage runs in a row
-    alert, because the cap is off while they fail.
-  - An object over `--cost-cap` (default $1) gets `AccountObject.monthlyLimit(until 1st of next month UTC)` through the
-    monitor's binding to the service's namespace (`script_name`; no public route reaches it). That closes every socket
-    with **4429 `monthly_limit`**, refuses new upgrades with the same close, and persists the block in the object's
-    storage. The block lapses by itself when the month changes.
+- The hosted service records no usage statistics: no analytics dataset, no per-day or per-device records, Worker logs
+  are not persisted (live tail only), token rows carry no `lastSeen` (`LAST_SEEN: 'off'`), and per-address limits use
+  the `RATE_LIMIT` binding instead of stored rows.
+- Operations monitoring of the hosted service (probes, alerts, the cap below) is not part of this repository. Besides probing the
+  public API, it reaches the service only through Cloudflare's account-level analytics and the `AccountObject` methods below, over a Durable
+  Object binding (`script_name`); no public route reaches those methods.
+- **Cost cap**: an account object over the monthly cap gets `AccountObject.monthlyLimit(until 1st of next month UTC)`. That
+  closes every socket with **4429 `monthly_limit`**, refuses new upgrades with the same close, and persists the block time in the
+  object's storage (key `cap`; an older `usage` record is replaced on the next upgrade); the block covers the relay, REST stays open, and it lapses by itself when the month changes
+  (`monthlyLimit(0)` lifts it). `purge(account)` empties a test account's object; `appCount(account)` counts its Apps with a token.

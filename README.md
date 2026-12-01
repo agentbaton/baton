@@ -8,7 +8,7 @@ Pick up your [Claude Code](https://github.com/anthropics/claude-code), [Codex](h
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, Pi, Hermes, OpenCode, Kiro and DeepSeek Harness sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
+Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 
 ## Quick Start
@@ -34,10 +34,10 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. Get the App and connect
 
-| iOS | Android | HarmonyOS | macOS | Windows | Linux |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/assets/baton_ios.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
-| [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Build & install](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+| iOS | iOS Beta | Android | HarmonyOS | macOS | Windows | Linux |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
+| [App Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Build & install](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
 
 Scan the QR code shown by Bridge, or paste its **Start URL**.
 
@@ -74,7 +74,7 @@ Then get the App above and scan the QR code or input the Start URL.
 
 ### Core
 
-- **Popular agents** — Claude Code, Codex, Pi, Hermes, OpenCode, Kiro and DeepSeek Harness, all in one list
+- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi, all in one list
 - **Two-way handoff** — sessions on your computer stream live to your phone, with running / needs input / done status; start projects and sessions on your phone and carry on at your computer
 - **Approvals and questions** — approve or deny tool calls, answer questions and review plans from your phone
 - **Notifications** — get an alert when a session finishes or needs you; tap to open it

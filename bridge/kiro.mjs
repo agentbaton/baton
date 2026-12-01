@@ -7,7 +7,7 @@ import path from 'node:path';
 import { LineIndex } from './history-line-index.mjs';
 import { readPage } from './history-page.mjs';
 import { previewText } from './session.mjs';
-import { procStart } from './turn-process.mjs';
+import { startedMs } from './turn-process.mjs';
 
 export const HOME = process.env.KIRO_HOME || path.join(os.homedir(), '.kiro');
 export const ROOT = path.join(HOME, 'sessions');
@@ -162,18 +162,6 @@ function view(rec, index) {
   const name = renamed(rec.id);
   return { project: index.cwdProject(st.cwd), preview: name ? titleText(name) : PLACEHOLDERS.has(st.title) ? st.first || '(no title)' : st.title,
     agentCount: 0 };
-}
-
-let bootMs;
-// Process start in ms since the epoch, null when the process is gone (Windows: only liveness).
-function startedMs(pid) {
-  const start = procStart(pid);
-  if (process.platform === 'darwin') return start && Date.parse(start);
-  if (process.platform === 'linux') {
-    bootMs ??= Number(/btime (\d+)/.exec(fs.readFileSync('/proc/stat', 'utf8'))[1]) * 1000;
-    return start && bootMs + Number(start) * 10;
-  }
-  try { process.kill(pid, 0); return 0; } catch { return null; }
 }
 
 // A lease is held while its pid runs; a pid reused since started after the lease was taken.

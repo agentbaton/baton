@@ -26,13 +26,14 @@ const KINDS = { '/api/auth/start-token': ['key'], '/api/install': ['key', 'bridg
  *   rpcInfo(account, bridges): direct-channel addresses and credentials for /devices,
  *   presign(): the Bridge package URL or null, relayPost(url, body, timeoutSec): one push relay POST,
  *   web?(context): the web app's files, place?(account, hint): creates the account's object near hint, its colo (Cloudflare),
+ *   limit?(key): false once a per-address limit is reached (Cloudflare's rate limiter; without it, RATE# rows),
  * }
  */
 export function createServer(ports) {
   const { env, table, sockets, log } = ports;
   const auth = createAuth(ports);
   const devices = createDevices(table);
-  const accounts = createAccounts({ env, table, auth, devices, sockets, log, place: ports.place });
+  const accounts = createAccounts({ env, table, auth, devices, sockets, log, place: ports.place, limit: ports.limit });
   const notifications = createNotifications(ports);
 
   async function authenticate(context) {

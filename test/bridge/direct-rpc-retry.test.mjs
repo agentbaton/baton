@@ -61,7 +61,7 @@ test('resends keep their requestId: the Bridge computes once and replies once', 
 test('receipts, a dead socket and expiring credentials', async () => {
   const [slow, lost, dead, appCredentials, bridgeCredentials] = await Promise.all([
     run({ ack: true, computeMs: 14000 }),
-    run({ ack: true, dropRequests: 1 }),
+    run({ ack: true, dropRequests: 1, computeMs: 500 }), // the reply after the receipt: the two are signed concurrently
     run({ deadSockets: [1] }),
     run({ appExpiresIn: 2 }),
     run({ bridgeExpiresIn: 2 }),

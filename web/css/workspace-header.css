@@ -43,12 +43,6 @@ html.native-mobile .workspace-switch svg.git-branch-icon {
   width: 22px;
   height: 22px;
 }
-html.native-mobile .project-files-page-breadcrumb,
-html.native-mobile .git-status-header,
-html.native-mobile .project-terminal-header {
-  padding-left: 2px;
-  padding-right: 2px;
-}
 html.native-mobile .project-files-page-breadcrumb > .back-button,
 html.native-mobile .git-status-header > .back-button,
 html.native-mobile .project-terminal-header > .back-button {
@@ -67,13 +61,11 @@ html.native-mobile .git-status-header > .back-button svg,
 html.native-mobile .project-terminal-header > .back-button svg {
   transform: translateX(2px);
 }
-@media (orientation: landscape) {
-  html.native-mobile .project-files-page-breadcrumb,
-  html.native-mobile .git-status-header,
-  html.native-mobile .project-terminal-header {
-    padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 2px);
-    padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 2px);
-  }
+html.native-mobile .project-files-page-breadcrumb,
+html.native-mobile .git-status-header,
+html.native-mobile .project-terminal-header {
+  padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 2px);
+  padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 2px);
 }
 html.native-mobile .project-terminal-header {
   padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 12px);

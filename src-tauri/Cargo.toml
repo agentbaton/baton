@@ -55,3 +55,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graph
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSView", "NSResponder", "NSWindow", "NSColor"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSGeometry"] }
 objc2 = "0.6"
+
+# Xcode 27: swift-rs 1.0.7 + SwiftPM's native build system (remove once upstream swift-rs does).
+[patch.crates-io]
+swift-rs = { git = "https://github.com/agentbaton/swift-rs", rev = "7a186a87f8e993430bb77ef601576f0cff8cd74e" }

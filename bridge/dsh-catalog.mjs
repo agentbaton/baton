@@ -28,12 +28,27 @@ export function normalizeTitle(text, max = 80, words = undefined) {
 }
 const fallbackTitle = (text) => normalizeTitle(text, 40, 5);
 
+// DSH's own model names (`- id: … name: …` in its profile patches), so a Bedrock profile ARN reads as its name.
+let names = { sig: '', map: new Map() };
+export function modelName(id, home = DSH_HOME) {
+  const files = ['web', 'acp', 'headless'].map((p) => path.join(home, 'profiles', p, 'cordis.patch.yml'));
+  const sig = home + files.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }).join();
+  if (sig !== names.sig) {
+    const map = new Map();
+    for (const f of files) {
+      try { for (const m of fs.readFileSync(f, 'utf8').matchAll(/-[ \t]*id:[ \t]*(['"]?)(\S+?)\1[ \t]*\r?\n[ \t]*name:[ \t]*(?:'([^'\r\n]*)'|"([^"\r\n]*)"|([^\r\n]*?))(?:[ \t]+#[^\r\n]*)?[ \t]*(?=\r?\n|$)/g)) map.set(m[2], m[3] ?? m[4] ?? m[5]); } catch {}
+    }
+    names = { sig, map };
+  }
+  return names.map.get(id) || id;
+}
+
 function apply(st, e) {
   const d = e.data || {};
   switch (e.type) {
     case 'session': Object.assign(st, { v: e.version, cwd: e.cwd || '', parent: e.origin === 'subagent' ? e.parentSession || '' : '' }); break;
     case 'session/title': st.title = d.title || ''; break;
-    case 'model/selection': case 'request/context': st.model = d.model || st.model; break;
+    case 'model/selection': case 'request/context': st.model = d.model ? modelName(d.model) : st.model; break;
     case 'user/message':
       if (!st.first && d.source?.kind === 'user') st.first = fallbackTitle((d.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n'));
       break;

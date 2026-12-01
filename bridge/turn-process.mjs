@@ -22,6 +22,18 @@ export function procStart(pid) {
   return null;
 }
 
+let bootMs;
+// Process start in ms since the epoch, null when the process is gone (Windows: only liveness).
+export function startedMs(pid) {
+  const start = procStart(pid);
+  if (process.platform === 'darwin') return start && Date.parse(start);
+  if (process.platform === 'linux') {
+    bootMs ??= Number(/btime (\d+)/.exec(fs.readFileSync('/proc/stat', 'utf8'))[1]) * 1000;
+    return start && bootMs + Number(start) * 10;
+  }
+  try { process.kill(pid, 0); return 0; } catch { return null; }
+}
+
 function record(pid, start) {
   ledger ??= readLedger();
   if (start) ledger[pid] = start;
