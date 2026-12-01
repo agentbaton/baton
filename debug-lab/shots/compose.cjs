@@ -41,9 +41,9 @@ function page(scene, lang, form) {
   .island{position:absolute;top:34px;left:50%;transform:translateX(-50%);width:330px;height:96px;border-radius:60px;background:#000;display:${phone ? 'block' : 'none'}}
   .home-ind{display:${phone ? 'block' : 'none'};height:77px;background:#0d1117;position:relative}
   .home-ind:after{content:'';position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:320px;height:12px;border-radius:6px;background:#f0f6fc}
-  .logos{position:absolute;left:0;right:0;top:${phone ? 520 : 560}px;display:flex;justify-content:center;gap:24px}
-  .logos span{display:flex;align-items:center;justify-content:center;width:120px;height:120px;border-radius:33px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
-  .logos img{width:76px;height:76px}
+  .logos{position:absolute;left:0;right:0;top:${phone ? 528 : 560}px;display:flex;justify-content:center;gap:20px}
+  .logos span{display:flex;align-items:center;justify-content:center;width:112px;height:112px;border-radius:31px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+  .logos img{width:72px;height:72px}
   .notes{position:absolute;left:50%;transform:translateX(-50%);top:${phone ? 990 : 900}px;width:${devW - 80}px;display:flex;flex-direction:column;gap:30px;z-index:3}
   .logos img.mono{filter:brightness(0) invert(.92)}
   .note{display:flex;gap:30px;align-items:center;padding:38px 40px;border-radius:56px;background:rgba(40,44,52,.82);backdrop-filter:blur(30px);
