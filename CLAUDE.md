@@ -784,7 +784,7 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
   the scene connects (a window created before its scene never follows its rotation or size), hands the
   launching notification tap to the push plugin and forwards resign/foreground/background to Tao. A window-sized `BatonLayoutSentinel` and
   every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` + `--vbar-top`/`--vbar-mid` (edge where system bars go vertical, where its status area ends
-  and how far the camera's centre is from that edge; Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
+  and how far from that edge the status items' centre is: 7 pt inside the column's); Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
   ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
   Split layouts (a docked tool, tabletop) report `batonSplit`; while one is up the keyboard never pans the
   page (`BatonScrollLock`), and `ws.js` `__batonKeyboard(overlap, duration)` ends the chat column on the
