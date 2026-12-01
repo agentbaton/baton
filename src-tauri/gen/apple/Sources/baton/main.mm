@@ -532,9 +532,12 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
         NSString *bootstrap = [NSString stringWithFormat:
             @"(function(){try{"
              "var v=localStorage.getItem('__baton_safe_area');"
-             "var b='%@';if(b&&(!v||v.split(',')[7]!=='%@'))v=b;"
+             "var o=v,b='%@';if(b&&(!v||v.split(',')[7]!=='%@'))v=b;"
              "if(!v)return;"
              "var a=v.split(',');"
+             // Reserved regions (the rail top) can arrive after the bake: reuse the stored top
+             // for the same bar edge.
+             "if(a[4]&&a[5]==='0'&&o){var p=o.split(',');if(p[4]===a[4])a[5]=p[5];}"
              "var d=document.documentElement,s=d.style;"
              "s.setProperty('--sat',a[0]+'px');"
              "s.setProperty('--sab',a[1]+'px');"
