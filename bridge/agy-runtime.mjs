@@ -83,7 +83,6 @@ const choices = new SessionGrants(path.join(BRIDGE_HOME, 'agy-config.json'));
 const chosen = (key) => choices.grants[key] || {};
 const configs = new Map();
 const CONFIG = { model: 'model', effort: 'thought_level' };
-const choose = (key, choice) => { choices.grants[key] = choice; choices.save(); };
 const configure = async (c, key) => { for (const configId of Object.values(CONFIG)) if (chosen(key)[configId]) await call(c, 'session/set_config_option', { sessionId: c.id, configId, value: chosen(key)[configId] }).catch((error) => console.error(`[agy] ${configId}: ${error.message}`)); };
 let probe = null; // one at a time; a send waits for it
 // Nothing cached: one prompt-less process resumes the newest CLI conversation nothing holds, sets the chosen model and
@@ -233,7 +232,7 @@ const agyInteraction = defineInteractionAdapter({
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve() });
       await configure(c, `new:${cwd}`);
-      if (choices.grants[`new:${cwd}`]) choose(sid(c.id), chosen(`new:${cwd}`));
+      if (choices.grants[`new:${cwd}`]) { choices.grants[sid(c.id)] = chosen(`new:${cwd}`); choices.save(); }
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
@@ -280,12 +279,13 @@ const agyInteraction = defineInteractionAdapter({
   },
 
   // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions) and set from its
-  // next process on; a model choice drops the thinking level (each model offers its own).
+  // next process on; a model choice drops the thinking level (each model offers its own); a value agy does not offer is refused.
   async localCommand({ nativeSessionId: id, cwd, text }) {
     const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
     if (!commandName) return null;
-    const key = id ? sid(id) : `new:${cwd}`;
-    choose(key, commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value });
+    const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
+    if (offered.length && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName} "${value}" here.`);
+    choices.grants[key] = commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value }; choices.save();
     return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;
   },
 

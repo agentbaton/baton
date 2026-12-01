@@ -324,7 +324,8 @@ Done:
   options until a turn. A choice is kept per Session in `~/.baton-bridge/agy-config.json` (dropped on delete; on the
   New Session page per folder, copied to each new Session, dropped with the project) and applied with
   `session/set_config_option` after every resume/new, before the prompt (agy keeps it only in the process), so a
-  choice during a turn applies from the next one. A model choice drops the stored thinking level.
+  choice during a turn applies from the next one. A model choice drops the stored thinking level; a value missing
+  from the options (when there are any) is refused.
 - Writer conflict: a TUI holding the presence lock → `agy_active_writer` takeover (SIGTERM that pid). The desktop app or
   IDE is never stopped: its writer carries `sendAnyway`, the App asks "Send anyway", and the send goes ahead (the app
   shows the new messages once the conversation is reopened). The resume command (`agy --conversation`) is offered for
