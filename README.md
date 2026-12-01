@@ -107,6 +107,7 @@ Then get the App above and scan the QR code or input the Start URL.
 - **Native-like App** — the native splash hands off seamlessly to matching skeleton screens at every stage with no white flash, and edge-swipe back reveals the previous page underneath
 - **Light and dark themes** — choose System, Light, or Dark in Settings; the interface, code, diagrams, and native app appearance update together
 - **Adjustable page size** — change font size on mobile or use desktop zoom shortcuts; your choice persists across pages and app restarts
+- **Large screens and folds** — on desktops, iPads and iPhone Duo, Terminal, Files, Git and previews dock beside the chat; an open fold splits the two along the hinge
 - **Instant loading** — lists, history, and project data open from local page caches, then refresh in the background
 - **Real-time streaming** — responses, thinking, and tool calls appear as they are generated
 - **Stable delivery** — ordered streaming, automatic reconnect, and queued sends keep sessions intact on flaky mobile networks and after backgrounding the App
