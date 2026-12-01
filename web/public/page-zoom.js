@@ -23,14 +23,16 @@
   var current = standard;
   var queue = Promise.resolve();
   var root = document.documentElement;
+  var GEOMETRY = ['fold-x', 'fold-y', 'fold-w', 'fold-h', 'vbar-top', 'vbar-mid'];
 
   if (enabled) {
-    // Keep raw insets on html for native updates. Normalize inherited values once
-    // for body and root-level overlays, so existing safe-area CSS stays unchanged.
+    // Keep raw insets (and the fold / vertical-bar geometry) on html for native updates. Normalize
+    // inherited values once for body and root-level overlays, so existing safe-area CSS stays unchanged.
     var insets = document.createElement('style');
     insets.textContent = 'html[data-page-zoom] > :not(head){'
       + '--sat:var(--page-safe-top);--sab:var(--page-safe-bottom);'
-      + '--sal:var(--page-safe-left);--sar:var(--page-safe-right)}';
+      + '--sal:var(--page-safe-left);--sar:var(--page-safe-right);'
+      + GEOMETRY.map(function (name) { return '--' + name + ':var(--page-' + name + ')'; }).join(';') + '}';
     document.head.appendChild(insets);
   }
 
@@ -43,6 +45,9 @@
       var inset = ['sat', 'sab', 'sal', 'sar'][index];
       root.style.setProperty('--page-safe-' + side,
         'calc(var(--' + inset + ', env(safe-area-inset-' + side + ', 0px)) / ' + current.scale + ')');
+    });
+    GEOMETRY.forEach(function (name) {
+      root.style.setProperty('--page-' + name, 'calc(var(--' + name + ', 0px) / ' + current.scale + ')');
     });
   }
 

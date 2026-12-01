@@ -16,7 +16,7 @@ Only REST and `/ws` go through it; R2 transfers, `dl.`, the homepage and the Web
 
 - **The relay** (`server/cloudflare/relay/`): nginx `stream` passes TLS through unopened, so certificates stay
   Cloudflare's and nothing is decrypted. It reads only the SNI and drops every other name, so it is no open proxy to
-  other Cloudflare sites. No access log.
+  other Cloudflare sites. No access or error log: nothing about who connected is kept.
 - **Choosing the entry** (`bridge/entry.mjs`, shared): `/api/version` on `api.` returns `entries` and the caller's
   `country` as Cloudflare sees it (behind a VPN or proxy, the exit's). A caller in `CN` uses the first entry that
   answers; everyone else, and every failure, uses `api.`. The Bridge chooses at start and again whenever reconnecting keeps
@@ -24,19 +24,19 @@ Only REST and `/ws` go through it; R2 transfers, `dl.`, the homepage and the Web
   failing through the relay. The stored server stays `api.`; the entry is never saved.
 - **The Worker** treats the entry hosts as the API host. A WAF custom rule refuses the entry host from any address but
   the relays', so nobody bypasses the relay's limits.
-- **Account placement**: a new account's object is created at registration, near its first computer (the pairing
-  code's `pair/start` entry), else the App's: the relay or Asia → `apac` (west of 60°E → `me`), North America →
+- **Account placement**: a new account's object is created at registration, near the registering App's entry (the
+  pairing code keeps no location): the relay or Asia → `apac` (west of 60°E → `me`), North America →
   `wnam`/`enam` by longitude, Europe → `weur`/`eeur`, and so on. Through the relay it must land in Japan (`NRT`/`KIX`): otherwise register answers
   425 and the App retries with a new key (a new account id), up to twice, then accepts. Objects never move: existing
-  accounts keep theirs; re-pair to move (first computer first).
+  accounts keep theirs; re-pair to move (the App that registers decides).
 - **Addresses**: Cloudflare sees every relayed caller as the relay (`RELAY_IPS`). So `/api/version`, always asked on
-  `api.` directly, also returns `ipToken`: the caller's address, country and ASN as Cloudflare saw them, with an expiry
-  (a week; every start fetches a new one) and a truncated HMAC-SHA256 keyed by the Worker secret `IP_TOKEN_KEY` (`ip|country|asn|expiry.signature`,
-  ~80 chars). The deploy script takes it from `--secrets`, else keeps the live one, else creates one.
-  Through the relay, pairing, registration and recovery send it as `x-baton-ip`, and the App's socket as `ipt` (in
-  the upgrade only, not in any frame); the per-address limits and the usage statistics then use the signed address.
+  `api.` directly, also returns `ipToken`: the caller's address as Cloudflare saw it, with an expiry
+  (a week; every start fetches a new one) and a truncated HMAC-SHA256 keyed by the Worker secret `IP_TOKEN_KEY` (`ip|||expiry.signature`;
+  older tokens also carry country and ASN, ~80 chars). The deploy script takes it from `--secrets`, else keeps the live one, else creates one.
+  Through the relay, pairing, registration and recovery send it as `x-baton-ip` (the App's socket also sends it as
+  `ipt`, now unused); the per-address limits then use the signed address.
   Registration through the relay gets 3× the limit (a sign-in may take three attempts, see placement).
-  A caller without a valid token counts as the relay's one address (statistics: `relay`), and a 429 through the relay
+  A caller without a valid token counts as the relay's one address, and a 429 through the relay
   is retried on `api.` from the caller's own address. The per-account limits and the monthly cost cap still apply.
   The rate-limiting rule covers `api.` only (on the Free plan it cannot exempt an address); the relay limits its
   callers itself.
@@ -46,19 +46,18 @@ Only REST and `/ws` go through it; R2 transfers, `dl.`, the homepage and the Web
 | Limit | Value |
 |---|---|
 | Connections per address | 100 (nginx `limit_conn`) |
-| New connections per address (IPv6: per /64) | 20/s, burst 40 (nftables) |
+| New connections per address (IPv6: per /64) | 20/s, burst 40 (nftables; an address is held for one minute) |
 | Rate per connection | 1 MB/s each way |
-| Bytes per address (IPv6: per /64) per day | 1 GiB, then dropped for a day (`relay-guard`, every 5 min); clients time out and use `api.` |
 | Bytes per month, both directions | 1.8 TB, then relaying stops until the month ends; clients fall back to `api.` |
 | Security updates | installed daily (`unattended-upgrades`); one that needs a reboot (a kernel) reboots at 19:02 UTC (03:02 Beijing, between relay-guard runs), about a minute in which clients use `api.` |
-| Report and alerts | every 5 min `relay-guard` posts today's and this month's bytes, the cap, `stopped` and the 24 h address count (no addresses) to `https://monitor-report.<zone>/relay/report` (`REPORT_KEY` = the monitor's `RELAY_REPORT_KEY`). The monitor shows them with the accounts through the relay (usage `relay` points) and mails when a relay is silent for 20 min (and back), passes ⅔ of its cap, or stops. A relay taken down for good: post `{"name":…,"retire":true}` with the key (records silent a week also go) |
+| Report and alerts | every 5 min `relay-guard` posts today's and this month's bytes, the cap and `stopped` (nothing per address) to `REPORT_URL` with the bearer `REPORT_KEY` (the operations monitor, outside this repository) |
 
 ## Deploy
 
 1. Create the relay in the relay AWS account (Lightsail micro, $7/month, 2 TB both ways):
    `AWS_PROFILE=relay REPORT_URL=https://monitor-report.agentbaton.app/relay/report REPORT_KEY=<key> server/cloudflare/relay/create.sh baton-relay-1 api-jp.agentbaton.app <admin-ip>/32`
-   It prints the static IPv4 and the IPv6 address. The monitor needs the same key: `RELAY_REPORT_KEY=<key> deploy.mjs --monitor …`
-   (a relay already running gets it by running `REPORT_URL=… REPORT_KEY=… setup.sh <hosts>` again).
+   It prints the static IPv4 and the IPv6 address.
+   A relay already running gets the report settings by running `REPORT_URL=… REPORT_KEY=… setup.sh <hosts>` again.
 2. Check that the static IP is reachable from mainland China (TCP 443 from several CN probes, e.g. Globalping): some
    AWS ranges are not (a Hong Kong `95.40.x` address was unreachable).
 3. Deploy with the entry: `deploy.mjs … --relay-domain api-jp.agentbaton.app --relay-ips <ipv4>,<ipv6> --zero-rtt`.

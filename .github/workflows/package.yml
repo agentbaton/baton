@@ -159,19 +159,19 @@ jobs:
     name: iOS unsigned IPA
     if: ${{ inputs.package == 'dev-ios' }}
     needs: source
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-      - run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
       - uses: ./.github/actions/rust-build-cache
         with:
           platform: ios
           targets: aarch64-apple-ios
-          sdk: xcode-26.6
+          sdk: xcode-27.1
       - run: npm ci
       - run: mkdir -p src-tauri/gen/apple/assets
       - run: npm run tauri -- ios build --ci --no-sign --archive-only

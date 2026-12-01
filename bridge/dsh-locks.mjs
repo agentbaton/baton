@@ -1,13 +1,13 @@
-// Who holds each DSH session.lock (a flock; the file names no pid). Linux reads /proc/locks, macOS
-// asks lsof. Reading /proc/locks can stall 30–130 ms, so answers use the last snapshot and a stale one
-// is refreshed off the event loop; callers that must be exact await refreshLocks().
+// Who holds each DSH session.lock (or Antigravity presence lock: a flock; the file names no pid). Linux reads
+// /proc/locks, macOS asks lsof. Reading /proc/locks can stall 30–130 ms, so answers use the last snapshot and a
+// stale one is refreshed off the event loop; callers that must be exact await refreshLocks().
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 
 const TTL_MS = 2000;
-let snapshot = { at: 0, locks: new Map() };
-let pending = null;
+const snapshots = new Map(); // DSH sessions dir, or a function listing the lock files (Linux: one for all) → { at, locks, pending }
+const snap = (source, key = process.platform === 'linux' ? '' : source) => snapshots.get(key) || snapshots.set(key, { at: 0, locks: new Map() }).get(key);
 
 // /proc/locks names a file by "major:minor:inode" (hex device numbers).
 function linuxKey(st) {
@@ -15,7 +15,7 @@ function linuxKey(st) {
   return `${hex((st.dev >> 8) & 0xfff)}:${hex((st.dev & 0xff) | ((st.dev >> 12) & 0xfff00))}:${st.ino}`;
 }
 
-async function read(sessionsDir) {
+async function read(source) {
   const locks = new Map();
   if (process.platform === 'linux') {
     for (const line of (await fs.promises.readFile('/proc/locks', 'utf8')).split('\n')) {
@@ -23,9 +23,9 @@ async function read(sessionsDir) {
       if (f[1] === 'FLOCK' && f[3] === 'WRITE' && f[2] !== '->') locks.set(f[5], { pid: Number(f[4]) });
     }
   } else if (process.platform === 'darwin') {
-    const files = [];
-    for (const p of await fs.promises.readdir(sessionsDir).catch(() => [])) {
-      for (const id of await fs.promises.readdir(path.join(sessionsDir, p)).catch(() => [])) files.push(path.join(sessionsDir, p, id, 'session.lock'));
+    const files = typeof source === 'function' ? source() : [];
+    for (const p of typeof source === 'function' ? [] : await fs.promises.readdir(source).catch(() => [])) {
+      for (const id of await fs.promises.readdir(path.join(source, p)).catch(() => [])) files.push(path.join(source, p, id, 'session.lock'));
     }
     const out = files.length ? await new Promise((resolve) => execFile('lsof', ['-F', 'pn', ...files], (_e, stdout) => resolve(stdout || ''))) : '';
     let pid = 0;
@@ -37,19 +37,20 @@ async function read(sessionsDir) {
   return locks;
 }
 
-export function refreshLocks(sessionsDir) {
-  pending ||= read(sessionsDir).then((locks) => { snapshot = { at: Date.now(), locks }; }, () => {})
-    .finally(() => { pending = null; });
-  return pending;
+export function refreshLocks(source) {
+  const s = snap(source);
+  s.pending ||= read(source).then((locks) => Object.assign(s, { at: Date.now(), locks }), () => {})
+    .finally(() => { s.pending = null; });
+  return s.pending;
 }
 
-export function lockHolders(sessionsDir) {
-  if (Date.now() - snapshot.at > TTL_MS) void refreshLocks(sessionsDir);
-  return snapshot.locks;
+export function lockHolders(source) {
+  if (Date.now() - snap(source).at > TTL_MS) void refreshLocks(source);
+  return snap(source).locks;
 }
 
 // The live holder of a session's lock: { pid } or null.
-export function lockHolder(lockFile, locks = snapshot.locks) {
+export function lockHolder(lockFile, locks) {
   if (process.platform !== 'linux') return locks.get(lockFile) || null;
   try { return locks.get(linuxKey(fs.statSync(lockFile))) || null; } catch { return null; }
 }

@@ -8,7 +8,7 @@ Continúa en tu teléfono las tareas de [Claude Code](https://github.com/anthrop
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de Claude Code, Codex, Pi, Hermes, OpenCode, Kiro y DeepSeek Harness en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
+Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro y Pi en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
 
 ## Inicio rápido
@@ -34,10 +34,10 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. Descarga la App y conéctate
 
-| iOS | Android | HarmonyOS | macOS | Windows | Linux |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/assets/baton_ios.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
-| [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Compilar e instalar](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+| iOS | iOS Beta | Android | HarmonyOS | macOS | Windows | Linux |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
+| [App Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Compilar e instalar](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
 
 Escanea el código QR que muestra el Bridge o pega su **Start URL**.
 
@@ -74,7 +74,7 @@ Después, descarga la App indicada arriba y escanea el código QR o introduce la
 
 ### Funciones principales
 
-- **Agentes populares** — Claude Code, Codex, Pi, Hermes, OpenCode, Kiro y DeepSeek Harness, en una sola lista.
+- **Agentes populares** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro y Pi, en una sola lista.
 - **Relevo en ambos sentidos** — las Sessions de tu ordenador llegan en directo al móvil, con su estado (en curso, necesita respuesta, terminada); crea proyectos y Sessions en el móvil y continúa en el ordenador.
 - **Aprobaciones y preguntas** — aprueba o rechaza llamadas a herramientas, responde preguntas y revisa planes desde el móvil.
 - **Notificaciones** — recibe un aviso cuando una Session termina o te necesita; tócalo para abrirla.

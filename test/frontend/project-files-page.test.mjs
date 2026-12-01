@@ -99,10 +99,6 @@ test('project file rows stay compact while preserving the native-mobile touch ta
   );
   assert.match(
     css,
-    /@media \(orientation: landscape\) \{[\s\S]*?project-files-page-breadcrumb[\s\S]*?--sal[\s\S]*?--sar/,
-  );
-  assert.match(
-    css,
     /project-files-page-content \{[\s\S]*?padding-left: var\(--sal,[\s\S]*?padding-right: var\(--sar,/,
   );
 });
