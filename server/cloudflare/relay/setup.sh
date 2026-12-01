@@ -18,6 +18,7 @@ user www-data;
 worker_processes auto;
 worker_rlimit_nofile 65536;
 pid /run/nginx.pid;
+error_log /dev/null emerg; # no connection logs at all
 events { worker_connections 16384; }
 
 stream {
@@ -28,6 +29,7 @@ $ALLOW
   }
   map \$allowed \$target { 1 $UPSTREAM:443; default 127.0.0.1:9; }
   access_log off; # no record of who connected
+  error_log /dev/null emerg;
   limit_conn_zone \$binary_remote_addr zone=perip:10m;
 
   server {
@@ -44,51 +46,28 @@ $ALLOW
 }
 CONF
 
-# Per address (IPv6: per /64): new connections rate-limited, bytes both ways counted for a day; blocked addresses dropped.
+# Per address (IPv6: per /64), held for a minute only: new connections rate-limited.
 cat >/etc/nftables.conf <<'NFT'
 #!/usr/sbin/nft -f
 flush ruleset
 table inet relay {
   set new4 { type ipv4_addr; flags dynamic, timeout; timeout 1m; }
   set new6 { type ipv6_addr; flags dynamic, timeout; timeout 1m; }
-  set use4 { type ipv4_addr; flags dynamic, timeout; timeout 1d; size 262144; }
-  set use6 { type ipv6_addr; flags dynamic, timeout; timeout 1d; size 262144; }
-  set block4 { type ipv4_addr; flags timeout; }
-  set block6 { type ipv6_addr; flags interval, timeout; }
   chain input {
     type filter hook input priority 0; policy accept;
-    tcp dport 443 ip saddr @block4 drop
-    tcp dport 443 ip6 saddr @block6 drop
     tcp dport 443 ct state new update @new4 { ip saddr limit rate over 20/second burst 40 packets } drop
     tcp dport 443 ct state new update @new6 { ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 20/second burst 40 packets } drop
-    tcp dport 443 add @use4 { ip saddr counter }
-    tcp dport 443 add @use6 { ip6 saddr and ffff:ffff:ffff:ffff:: counter }
-  }
-  chain output {
-    type filter hook output priority 0; policy accept;
-    tcp sport 443 add @use4 { ip daddr counter }
-    tcp sport 443 add @use6 { ip6 daddr and ffff:ffff:ffff:ffff:: counter }
   }
 }
 NFT
 
-# Every 5 minutes: an address past 1 GiB in its day is blocked for a day; past CAP bytes this month (both directions, as
-# Lightsail counts its allowance) relaying stops until the next month. Clients then use the API host directly.
+# Every 5 minutes: past CAP bytes this month (both directions, as Lightsail counts its allowance) relaying stops until
+# the next month. Clients then use the API host directly.
 cat >/usr/local/bin/relay-guard <<'PY'
 #!/usr/bin/python3
 import glob, json, os, subprocess, time
-DAILY, CAP = int(os.environ.get('DAILY', 1 << 30)), int(os.environ.get('CAP', 1_800_000_000_000))
+CAP = int(os.environ.get('CAP', 1_800_000_000_000))
 STATE = '/var/lib/relay-guard.json'
-nft = lambda *a: subprocess.run(['nft', *a], check=True, capture_output=True, text=True).stdout
-
-addrs = 0  # addresses (IPv6: /64s) seen in the last 24 h
-for name, block, prefix in (('use4', 'block4', ''), ('use6', 'block6', '/64')):
-    for item in json.loads(nft('-j', 'list', 'set', 'inet', 'relay', name))['nftables']:
-        for e in item.get('set', {}).get('elem', []):
-            e = e.get('elem', {}) if isinstance(e, dict) else {}
-            addrs += bool(e)
-            if e.get('counter', {}).get('bytes', 0) > DAILY:
-                nft('add', 'element', 'inet', 'relay', block, '{ %s%s timeout 1d }' % (e['val'], prefix))
 
 raw = sum(int(open(f).read()) for d in glob.glob('/sys/class/net/*') if not d.endswith('/lo')
           for f in (d + '/statistics/rx_bytes', d + '/statistics/tx_bytes'))
@@ -114,7 +93,7 @@ json.dump(state, open(STATE, 'w'))
 if os.environ.get('REPORT_URL'):
     import urllib.request
     body = json.dumps({'name': os.environ.get('RELAY_NAME', ''), 'day': day, 'dayBytes': state['dayTotal'], 'month': month,
-                       'monthBytes': state['total'], 'cap': CAP, 'stopped': bool(state.get('stopped')), 'addrs': addrs}).encode()
+                       'monthBytes': state['total'], 'cap': CAP, 'stopped': bool(state.get('stopped'))}).encode()
     headers = {'content-type': 'application/json', 'authorization': 'Bearer ' + os.environ.get('REPORT_KEY', ''),
                'user-agent': 'baton-relay-guard'}  # Cloudflare refuses Python-urllib's (error 1010)
     try: urllib.request.urlopen(urllib.request.Request(os.environ['REPORT_URL'], body, headers), timeout=10)
@@ -140,4 +119,5 @@ systemctl enable -q --now nftables relay-guard.timer
 systemctl restart nftables
 systemctl enable -q nginx
 systemctl restart nginx
+rm -f /var/log/nginx/error.log* /var/log/nginx/access.log* # left by earlier versions
 echo "relay ready: ${HOSTS} -> ${UPSTREAM}"
