@@ -178,6 +178,9 @@ Done:
   images are uploaded on the main thread (`withImages`, called by `history-service` and the watcher). Live turns
   get no rows of their own: the log watcher hands the new rows to the running turn (`deliver`), tagging the
   first prompt row after a send `live:user:<turnId>`; other Sessions' rows go to subscribers.
+- dsh: the newest npm `@deepseek-ai/dsh`, run by a Node ≥ 24.9; else (macOS) the desktop app's own command
+  `DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, spawned directly (its `exec` keeps fd 3; a Node
+  `process.execve` wrapper loses it). Its acp profile still defaults to `deepseek-official` (API key).
 - Interaction: one `dsh --profile acp --patch ~/.baton-bridge/dsh-baton.patch.yml` per Session; sends queue in
   it (ACP admits one prompt), and when the queue empties: `session/close` → EOF → the log is read to its end →
   `stream_end`. The overlay pins approval to ask and adds ask_user_question with `dsh-ask.mjs`, which asks
@@ -245,6 +248,9 @@ Done:
   private unregistered `opencode serve` (resumes nothing) lists it once per directory and exits, cached by file signature for 5 min.
 
 ### Kiro (H5, kiro-cli 3.x v3 engine): `bridge/kiro.mjs`, `bridge/kiro-runtime.mjs`
+- `acp-session.mjs` is the ACP turn both Kiro and Antigravity run (connect + initialize, prompt with image
+  blocks, stream blocks, permission/ask replies, drain of stored rows into the turn, `session/close` → EOF, watch
+  re-arm); each runtime passes its own updates, requests, row hooks and result.
 - `kiro.mjs` (also loaded by the workers; top-level files because the Bridge package and its updater carry only
   root `*.mjs` and `project/`): catalog of `$KIRO_HOME/sessions/<hash16>/<id>/messages.jsonl`
   (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read), titles as the
@@ -267,6 +273,38 @@ Done:
   `/sessions` dashboard title in `dashboard-meta.json` as kiro-cli's TUI writes it (its `.lock` dir protocol); refused
   while Baton's turn or another client holds the Session; returns the title the catalog then shows (re-read at once:
   Node's recursive watch misses a file replaced twice).
+
+### Antigravity (agy ≥ 1.5): `bridge/agy.mjs`, `bridge/agy-runtime.mjs` (on `acp-session.mjs`)
+- Registered when `~/.gemini/antigravity-cli` (CLI) or `~/.gemini/antigravity` (desktop app) exists; `antigravity-ide`
+  is read too. Storage id `agy:<id>`; an id in several dirs shows its newest copy, and Baton writes to that dir
+  (`agy acp --app-data-dir <dir>`).
+- Catalog (`kind:'file'`): `<dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl` (the compact transcript
+  truncates); title, cwd, parent and status from the dir's `conversation_summaries.db` (read-only). Folderless desktop
+  conversations are in the virtual project `agy:app`. Model = the last PLANNER_RESPONSE `model`.
+- History: one row per step, by line (`<id>:L<line>`; two writers repeat step numbers). GENERIC steps answer the
+  preceding planner's calls in order (no call ids); `Command exited with code N≠0` = error. Tools → Bash/Read/Write/
+  Edit/WebSearch/Agent/AskUserQuestion/TodoWrite, others `mcp__agy__*`; ERROR_MESSAGE → `system_event`, SYSTEM_MESSAGE
+  hidden. Quota errors, denials, cancels and partial replies never reach the transcript: open calls of a turn the next
+  prompt (or idle) ended get error results + `[Request interrupted by user for tool use]`; background tasks stay open
+  until agy reports them.
+- Status: a summary row stays RUNNING after a kill, so it counts only while a holder (TUI/app flock
+  `presence/<id>.lock`, read via `dsh-locks.mjs`) or a Baton turn exists; any `agy acp` start rewrites its dir's
+  RUNNING rows, which the watcher tells apart from a real IDLE. No waiting state: needs_input only from Baton's requests.
+- Interaction: one `agy acp` per turn (`session/resume` without replay, or `session/new` in the CLI dir); a send
+  mid-turn is another `session/prompt` (steers); exit by `session/close` → EOF. Sign-in: the dir's stored method, else
+  `GEMINI_API_KEY`, else a stored OAuth login (checked with `agy models` first: `oauth-personal` without one opens a
+  browser), else the App shows `agy acp [--app-data-dir <dir>] --login`. Approvals are allow_once / reject_once only;
+  `elicitation/create` → AskUserQuestion; interrupt = `session/cancel`.
+- Baton's `/model` and `/effort`: options from agy's `configOptions` (cached per dir; else one prompt-less probe that
+  resumes an unheld CLI conversation and leaves by EOF, since `session/close` adds a notice; else `agy models`). The
+  choice is kept per Session in `~/.baton-bridge/agy-config.json` (New Session: per folder) and applied with
+  `session/set_config_option` on every spawn; values agy does not offer are refused.
+- Writer conflict: a TUI holding the lock → `agy_active_writer` takeover; the desktop app / IDE is never stopped
+  (`sendAnyway` → "Send anyway"; reopen the conversation there to see it). Resume command only for CLI-dir conversations.
+- Rename / delete write agy's own files as the app does (ACP has neither), refused while held: rename = the
+  `annotations/<id>.pbtxt` title + summary/FTS rows (`last_modified_time` kept); delete = the conversation and its
+  subagents from both summary caches (else agy restores them), DB rows and files, refused in the app/IDE dir while its
+  `language_server` runs. `agy conversations clean` leaves residue, so it is not used.
 
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.
@@ -624,7 +662,7 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 - **No duplicate/stuck bubbles.** Each optimistic bubble carries a monotonic send `seq`. `reconcileEchoedPending()` (end of `updateLastTurn`) retires a pending when (1) its echo is present (covers echoes that arrived inside a history load, which `tryDedup` skips), or (2) `seq < lastDeliveredSeq` — a later send was already confirmed, so this earlier one was swallowed by a busy-CC send and never reached jsonl (echo never comes). `lastDeliveredSeq` is a persistent watermark bumped in `tryDedup`/`resolvePending(ok)`/echo-match, so orphan detection survives the confirmed pending being removed; reset with `pendingSentMessages` on every session switch. `isImage` bubbles are never auto-orphaned (attachments, no matchable text). Without this an orphan has no `data-ts` and sticks to the bottom forever. New-session banner: `body.new-session #content` is flex-centered, so `.ws-banner` is pinned `position:absolute; top:0` instead of being pulled to the middle.
 
 ### Scroll-to-bottom on session open (no flash / no "stopping short of the bottom")
-- **Order matters: clamp BEFORE scroll.** `clampOverflow` collapses long messages (adds `.clamped` → max-height 4.5em), shrinking total height. Initial render clamps before scrolling. `state.stickBottom` is follow intent, not a near-bottom measurement: a real drag/wheel sequence clears it when the sequence starts. After the bottom button has been visible, its first visible→hidden transition immediately restores follow and scrolls to the physical bottom; later movement in that same gesture keeps following unless it leaves the hidden-button range again. Detect the transition inside the shared button updater because touch `pointermove` may observe the new `scrollTop` before `scroll`. A `ResizeObserver` on the current `.messages` container keeps real OUT/markdown/diff/image height changes pinned only while follow intent remains active, so deliberate upward scrolling is not overridden. Streaming never uses smooth scrolling because continuously arriving frames would compete with the animation.
+- **Order matters: clamp BEFORE scroll.** `clampOverflow` collapses long messages (adds `.clamped` → max-height 4.5em), shrinking total height. Initial render clamps before scrolling. `state.stickBottom` is follow intent, not a near-bottom measurement: a real drag/wheel sequence clears it when the sequence starts. After the bottom button has been visible, its first visible→hidden transition immediately restores follow and scrolls to the physical bottom; later movement in that same gesture keeps following unless it leaves the hidden-button range again. Detect the transition inside the shared button updater because touch `pointermove` may observe the new `scrollTop` before `scroll`. A `ResizeObserver` on the current `.messages` container keeps real OUT/markdown/diff/image height changes pinned only while follow intent remains active, so deliberate upward scrolling is not overridden; one on `#content` itself does the same for window, safe-area and fold changes (rotation, unfolding) — WebKit has no scroll anchoring, so a resize otherwise leaves the chat short of the bottom. Streaming never uses smooth scrolling because continuously arriving frames would compete with the animation.
 - **diff2html is committed atomically.** `tool.js` renders and highlights each diff inside a detached staging element, then replaces the visible `.diff-container` children in one synchronous commit. The loading placeholder remains stable while the viewer module loads; users never see the zero-height/partially drawn diff, and no estimated height or resize observer is needed. After the commit and clamp, the view scrolls once only when `state.stickBottom` still records follow intent, so a user who scrolled upward during loading is not pulled back.
 
 ### Permission Detection + User Interaction (headless, bridge-driven)
@@ -710,13 +748,20 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 
 ## Desktop Side Panel
 
-- On `(min-width: 768px) and (hover: hover) and (pointer: fine)` inside a device (project list, Session list,
+- On `(min-width: 768px) and (hover: hover) and (pointer: fine)`, or a touch window ≥ 620 × 500 (iPad, iPhone Duo
+  inner display; phones and the Duo outer display stay full screen), inside a device (project list, Session list,
   Session; not New Session), Terminal / Files / Git / internal browser / file viewer dock to the right instead of
   covering the page; a docked Terminal / Files stays open across every page of the same device until closed by hand
   and keeps the folder it opened in (also across a refresh), while Git closes when the project changes because it
   shows the page's project (`web/js/side-panel.js`, CSS only
-  re-positions the existing full-screen pages; narrow and touch layouts are unchanged). Default width 40% clamped
-  400–720px (panel ≥ 320, chat ≥ 380), drag handle persists a ratio, header toggle maximizes to full screen.
+  re-positions the existing full-screen pages). Default width 40% clamped 400–720px (panel ≥ 320, chat ≥ 380);
+  below 800px wide 50/50 (panel ≥ 300, chat ≥ 320). The drag handle (24pt with a grip on touch) persists a ratio,
+  the header toggle maximizes to full screen. While docked, a left-edge swipe goes back in the chat, not the tool.
+- Folds (`html[data-fold]` + `--fold-x/y/w/h` from main.mm): book pose splits the dock on the fold and, on a Session
+  without a tool, opens the device's last-used tool (default Files; it closes as soon as the fold ends unless
+  the user touched it, after which it is an ordinary tool); lists show one card column per half. Tabletop keeps the composer below
+  the band. Vertical system bars (`html[data-vbar]`, Duo outer display) turn the top bar into a rail in the inset
+  column below `--vbar-top`; tool page headers stay in the content area.
 - Files can leave the project: Bridge `list` resolves relative paths against the project folder and absolute paths
   as-is and returns `root`; inside the root the browser keeps relative paths, outside it absolute ones. The
   breadcrumb shows the full path from `/`, scrolled so the project item starts the row.
@@ -755,7 +800,8 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   pixel: `env(safe-area-inset-top)` rounds up to whole CSS px, the stable scrollbar gutter is `floor(6 × dpr)`
   device px, text is unhinted at subpixel positions with baselines rounded to device px, and active cards keep
   their 135° gradient. Keep it in step with `renderSkeleton` in `index.html`. Only the phone portrait layout
-  (≤ 480 CSS px) is drawn; landscape and wide windows lay home out differently and keep a plain canvas cover. The
+  (≤ 480 CSS px) is drawn; landscape and wide windows lay home out differently and keep a plain canvas cover. iOS does the same on a foldable (iPhone Duo: vertical system bars or a hinge, `baton_is_foldable` in
+  main.mm): its launch cover hides the phone-portrait LaunchScreen skeleton, so the page's own skeleton shows first. The
   content view is padded by min(tappable element, navigation bars) so three-button navigation does not cover the
   page (gesture navigation stays edge to edge), and before Android 11 also by the keyboard: an edge-to-edge window is
   not resized there, and only `adjustResize` reports the keyboard (with the navigation bar) in the system window insets.
@@ -776,6 +822,24 @@ Tauri v2 wraps web/ static frontend as native app, zero web code changes.
 - `src-tauri/` at project root (sibling to web/, bridge/, server/)
 - `frontendDist: "../web"` — directly serves static HTML/CSS/JS
 - `withGlobalTauri: true` — JS accesses native API via `window.__TAURI__`
+- iOS 27 SDK (iPhone Duo): one-scene life cycle — `UIApplicationSupportsMultipleScenes` false, so iPad and
+  Duo never offer a second window; `BatonSceneDelegate` (main.mm) runs Tao's deferred didFinishLaunching once
+  the scene connects (a window created before its scene never follows its rotation or size), hands the
+  launching notification tap to the push plugin and forwards resign/foreground/background to Tao. A window-sized `BatonLayoutSentinel` and
+  every page load refresh `--sat/--sab/--sal/--sar` plus `data-vbar` + `--vbar-top`/`--vbar-mid` (edge where system bars go vertical, where its status area ends
+  and how far from that edge the status items' centre is: 7 pt inside the column's); Duo outer display) and `data-fold` + `--fold-x/y/w/h` (an active fold spanning the page). Xcode 27's
+  ibtool no longer relocates a constraint installed on the wrong view (LaunchScreen once crashed so).
+  Split layouts (a docked tool, tabletop) report `batonSplit`; while one is up the keyboard never pans the
+  page (`BatonScrollLock`), and `ws.js` `__batonKeyboard(overlap, duration)` ends the chat column on the
+  keyboard so the docked tool stays put. Each page load resets it.
+  `Assets.xcode26.car` replaces the asset catalog Xcode 27 compiles (it renders `AppIcon.icon` 2.8 MB
+  larger) in a build phase; CI checks the archive ships it byte for byte. After changing `AppIcon.icon` or
+  `Assets.xcassets`, recompile it with Xcode 26.6: `xcrun actool --compile <dir> --platform iphoneos
+  --minimum-deployment-target 15.0 --target-device iphone --target-device ipad --app-icon AppIcon
+  --include-all-app-icons NO --standalone-icon-behavior default --output-partial-info-plist <dir>/p.plist
+  Assets.xcassets AppIcon.icon` (in `src-tauri/gen/apple`).
+  `[patch.crates-io]` pins swift-rs to `agentbaton/swift-rs` (1.0.7 + `--build-system native`) for SwiftPM's
+  Swift Build backend; drop it once swift-rs/Tauri fix it.
 - Bundle identifier: `com.batonai.app`
 - Built-in dev server (no http-server needed), hot-reload
 - Android system Back: each page registers Tauri's `onBackButtonPress` (listeners survive page
@@ -822,8 +886,8 @@ The local macOS release script reads signing values from `.env.local`
 pushed-commit requirement, and platform-specific outputs.
 
 Xcode Cloud (iOS from Linux): product "Baton" is connected to `github.com/agentbaton/baton`;
-workflow "Default" is manual-start only, pinned to Xcode 26.6 (Xcode 27 rejects the iOS 14.0
-deployment target), and archives `baton_iOS` for TestFlight. `src-tauri/gen/apple/ci_scripts/ci_post_clone.sh`
+workflow "Default" is manual-start only, pinned to Xcode 27.1 (iOS 27.1 SDK: full screen on
+iPhone Duo; deployment target iOS 15.0, the lowest Xcode 27 accepts), and archives `baton_iOS` for TestFlight. `src-tauri/gen/apple/ci_scripts/ci_post_clone.sh`
 installs Node + Rust, builds `dist/`, and patches the Rust build phase PATH in the CI checkout.
 `tauri-options.mjs` supplies the `tauri/custom-protocol` feature and `--lib`
 argument that `tauri ios build` adds on macOS; without the feature, the archived

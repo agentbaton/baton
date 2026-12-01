@@ -37,7 +37,7 @@ function scenario({ devicesDelayMs = 0, online = true, dropRequests = 0, dropChu
     },
   };
   const accountKey = randomBytes(32);
-  void saveAccountKey(state.SERVER, accountKey); // the App and Bridge share K (e2ee.mjs)
+  const keyReady = saveAccountKey(state.SERVER, accountKey); // the App and Bridge share K (e2ee.mjs)
   const bridge = new DirectRpcBridge({ key: 'key', accountKey, handlers: {
     work: async (params) => { log.computed++; await new Promise((r) => setTimeout(r, computeMs)); return params.text ? { length: params.text.length } : result; },
     subscribe: (params, caller) => {
@@ -83,11 +83,12 @@ function scenario({ devicesDelayMs = 0, online = true, dropRequests = 0, dropChu
   globalThis.fetch = async (url) => String(url).endsWith('/api/version') ? { json: async () => ({ version: 'test' }) } : (await new Promise((r) => setTimeout(r, devicesDelayMs)), { ok: true, status: 200, json: async () => ({ protocol: 2, devices: [],
     rpc: { endpoint: ENDPOINT, bridges: online ? [{ device: 'dev', dataId: 'bridge=', pub: bridge.keys.pub, fp: bridge.keys.fp }] : [],
       credentials: { ...credentials(), sessionToken: 'TOKEN' + log.fetches, expiresAt: Math.floor(Date.now() / 1000) + (log.fetches++ ? 3600 : appExpiresIn) } } }) });
-  return { log, bridge, reconnect: () => appSocket.close(), restart: () => { epoch = 'b'; } };
+  return { log, bridge, keyReady, reconnect: () => appSocket.close(), restart: () => { epoch = 'b'; } };
 }
 
 async function run(options) {
   const env = scenario(options);
+  await env.keyReady; // without K the App first asks the Bridge for it, and that request is the one dropped
   const transport = await import('../../../web/js/v2/direct-transport.js');
   if (!options.coldStart) await transport.devices(); // a cold start learns routes from the request itself
   const started = performance.now();

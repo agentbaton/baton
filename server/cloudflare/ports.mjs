@@ -15,7 +15,7 @@ export function coreEnv(env) {
       BRIDGE_VERSION: env.BRIDGE_VERSION, ACCOUNT_ID: env.ACCOUNT_ID, API_KEY_NAME: env.API_KEY_NAME, ORIGIN_SECRET: env.ORIGIN_SECRET,
       WS_API_ENDPOINT: `${env.API_URL}/ws`, CONNECTIONS_TABLE: 'relay', PUSH_RELAY_URL: env.PUSH ? 'https://push/' : '',
       NOTIFICATION_FEED: 'off', TOKENS_BY_ACCOUNT: '1', API_ENTRIES: env.API_ENTRIES, RELAY_IPS: env.RELAY_IPS,
-      IP_TOKEN_KEY: env.IP_TOKEN_KEY });
+      IP_TOKEN_KEY: env.IP_TOKEN_KEY, LAST_SEEN: 'off' });
   }
   return envs.get(env);
 }
@@ -27,12 +27,23 @@ async function relayPost(env, body, timeoutSec) {
   return { status: reply.status, data: await reply.text() };
 }
 
+// A failing limiter lets the request through (no key or address logged).
+async function rateLimit(env, key) {
+  try {
+    return (await env.RATE_LIMIT.limit({ key })).success;
+  } catch (error) {
+    console.log(`rate limit unavailable: ${error.name}`);
+    return true;
+  }
+}
+
 // ports: table, sockets, rpcInfo (the caller's).
 // Also core's auth, device rows and notifications, for sockets and alerts.
 export function server(env, ports) {
   const all = { env: coreEnv(env), log: console.log, currentKey: async () => env.API_KEY ?? '',
     presign: async () => (env.FILES ? `${env.API_URL}/bridge.tar.gz` : null),
-    relayPost: (url, body, timeoutSec) => relayPost(env, body, timeoutSec), ...ports };
+    relayPost: (url, body, timeoutSec) => relayPost(env, body, timeoutSec),
+    limit: env.RATE_LIMIT ? (key) => rateLimit(env, key) : undefined, ...ports };
   return { ...createServer(all), auth: createAuth(all), devices: createDevices(all.table), notifications: createNotifications(all) };
 }
 

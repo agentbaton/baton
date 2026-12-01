@@ -123,30 +123,32 @@ jobs:
 
   ios:
     name: iOS archive
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-      - run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
       - uses: ./.github/actions/rust-build-cache
         with:
           platform: ios
           targets: aarch64-apple-ios
           flavor: pr
-          sdk: xcode-26.6
+          sdk: xcode-27.1
       - run: npm ci
       - run: mkdir -p src-tauri/gen/apple/assets
       - run: npm run tauri -- ios build --ci --no-sign --archive-only
+      - name: The archive ships the Xcode 26 Assets.car
+        run: cmp src-tauri/gen/apple/Assets.xcode26.car src-tauri/gen/apple/build/baton_iOS.xcarchive/Products/Applications/Baton.app/Assets.car
       - name: Restore production Rust cache on main
         if: github.event_name == 'push'
         uses: ./.github/actions/rust-build-cache
         with:
           platform: ios
           targets: aarch64-apple-ios
-          sdk: xcode-26.6
+          sdk: xcode-27.1
       - name: Warm production iOS build on main
         if: github.event_name == 'push'
         run: npm run tauri -- ios build --ci --no-sign --archive-only
