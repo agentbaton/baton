@@ -21,7 +21,7 @@ xcrun -sdk iphonesimulator clang -dynamiclib -fobjc-arc -target arm64-apple-ios1
   "$LAB/rotprobe.m" -o "$W/rotprobe.dylib" > "$D/dylib-build.txt" 2>&1; note "dylib rc=$?"; codesign -f -s - "$W/rotprobe.dylib"
 t 300 xcrun swiftc -O "$LAB/click.swift" -o "$W/click" > "$D/click-build.txt" 2>&1; note "click rc=$?"
 
-case $PROFILE in final) DEV='iPhone Duo';; ipad11) DEV='iPad Pro 11-inch (M5)';; ipad13) DEV='iPad Pro 13-inch (M5)';; duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
+case $PROFILE in final|unfold) DEV='iPhone Duo';; ipad11) DEV='iPad Pro 11-inch (M5)';; ipad13) DEV='iPad Pro 13-inch (M5)';; duo) DEV='iPhone Duo';; iphone) DEV='iPhone 17 Pro Max';; esac
 TYPE=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);print([t['identifier'] for t in d['devicetypes'] if t['name']==sys.argv[1]][0])" "$DEV")
 RT=$(xcrun simctl list -j | python3 -c "import json,sys;d=json.load(sys.stdin);r=[x for x in d['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and any(t['identifier']==sys.argv[1] for t in x.get('supportedDeviceTypes',[]))];print(sorted(r,key=lambda x:[int(p) for p in x['version'].split('.')])[-1]['identifier'])" "$TYPE")
 U=$(xcrun simctl create lab "$TYPE" "$RT"); note "device $DEV $RT $U"
@@ -120,6 +120,42 @@ files() { tools_off; js "window.openProjectFiles()"; sleep 4; cmd "dump-files"; 
 terminal() { tools_off; js "window.openProjectTerminalPage()"; sleep 6; cmd "dump-terminal"; }
 
 case $PROFILE in
+  unfold)
+    # Fold/unfold investigation: simulator-side (simctl, display 3 / 1) and Mac-screen (ffmpeg) recordings at once,
+    # for Baton (N), Settings, Safari and A, plus N in light; press times in timeline.txt, window/canvas trace in the log.
+    U2="$OUT/unfold"; mkdir -p "$U2"
+    defaults write com.apple.CrashReporter DialogType -string none; defaults write com.apple.CrashReporter UseUNC 1
+    (brew install ffmpeg > "$D/brew-ffmpeg.txt" 2>&1; echo "brew ffmpeg rc=$?" >> "$D/brew-ffmpeg.txt") &
+    install N; session_ok N; hub
+    t 20 "$W/click" fit "$DHP" > "$D/fit.txt" 2>&1; t 20 "$W/click" pressany "$DHP" "hide sidebar" >> "$D/fit.txt" 2>&1
+    t 20 "$W/click" menu "$DHP" "zoom to fit" >> "$D/fit.txt" 2>&1
+    for _ in $(seq 150); do grep -q "brew ffmpeg rc" "$D/brew-ffmpeg.txt" 2> /dev/null && break; sleep 2; done; note "$(tail -1 "$D/brew-ffmpeg.txt")"
+    ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$D/avf-devices.txt" 2>&1
+    SCR=$(grep -m1 "Capture screen 0" "$D/avf-devices.txt" | sed -E 's/.*\[([0-9]+)\] Capture screen.*/\1/'); note "screen index [$SCR]"
+    fold() { # fold <tag> <Open|Closed>: both recordings around one press
+      local tag=$1 pose=$2 disp=3; [ $pose = Closed ] && disp=1
+      xcrun simctl io "$U" recordVideo --codec=h264 --display=$disp --force "$U2/$tag-sim.mp4" 2> "$D/rec-$tag.txt" &
+      local R1=$!
+      for _ in $(seq 50); do grep -q "Recording started" "$D/rec-$tag.txt" && break; sleep 0.1; done; note "sim-rec-start $tag"
+      if command -v ffmpeg > /dev/null; then
+        ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 9 -pix_fmt yuv420p "$U2/$tag-mac.mp4" > "$D/ff-$tag.txt" 2>&1 &
+      else screencapture -v -V 9 -x "$U2/$tag-mac.mov" > "$D/sc-$tag.txt" 2>&1 & fi
+      local R2=$!; note "mac-rec-start $tag"
+      [ -n "${TRACE:-}" ] && echo "trace:9" > "$W/rot.cmd"
+      sleep 1; note "press $tag $pose"; t 30 "$W/click" press "$DHP" "$pose" >> "$D/clicks.txt" 2>&1; note "pressed $tag"
+      wait $R2; kill -INT $R1; for _ in $(seq 60); do kill -0 $R1 2> /dev/null || break; sleep 0.2; done; note "rec-stop $tag"
+      sleep 3
+    }
+    app() { xcrun simctl launch "$U" "$1" > /dev/null 2>&1; sleep 8; }
+    TRACE=1 fold N-open Open; TRACE=1 fold N-close Closed
+    app com.apple.Preferences; fold Settings-open Open; fold Settings-close Closed
+    app com.apple.mobilesafari; fold Safari-open Open; fold Safari-close Closed
+    # N in light (web theme + system appearance): is the gap white (our canvas) or black (system)?
+    launch N-relaunch; sleep 10; js "window.batonTheme&&batonTheme.set('light')"; xcrun simctl ui "$U" appearance light; sleep 4
+    TRACE=1 fold N-light-open Open; TRACE=1 fold N-light-close Closed
+    xcrun simctl ui "$U" appearance dark
+    install A; session A; sleep 4; fold A-open Open; fold A-close Closed
+    ;;
   final)
     # Release shots on the Duo: closed (outer), the unfold (whole Mac screen), open landscape, open portrait, keyboards.
     F="$OUT/final"; mkdir -p "$F"

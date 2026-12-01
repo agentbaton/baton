@@ -126,6 +126,10 @@ static void trace_for(NSInteger secs) {
     __block dispatch_source_t keep = t;
     dispatch_source_set_event_handler(t, ^{
         if (left-- <= 0) { dispatch_source_cancel(keep); keep = nil; return; }
+        WKWebView *wv = main_wv();
+        UIColor *bg = wv.backgroundColor ?: UIColor.clearColor; CGFloat r = 0, g = 0, b = 0, al = 0; [bg getRed:&r green:&g blue:&b alpha:&al];
+        LOG(@"wsize win=%@ wv=%@ scene=%ld bg=#%02x%02x%02x/%.2f", NSStringFromCGRect(wv.window.bounds), NSStringFromCGRect(wv.frame),
+            (long)wv.window.windowScene.activationState, (int)(r * 255), (int)(g * 255), (int)(b * 255), al);
         [main_wv() evaluateJavaScript:TJS completionHandler:^(id r, NSError *e) { LOG(@"trace %@", r ?: e.localizedDescription); }];
     });
     dispatch_resume(t);
