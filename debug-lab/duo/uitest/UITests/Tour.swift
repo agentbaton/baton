@@ -41,6 +41,12 @@ final class Tour: XCTestCase {
 
     func testHome() { rotate() }
 
+    // Sets the simulated device orientation (ORIENT = UIDeviceOrientation raw) without touching Baton.
+    func testTurn() {
+        if let o = env["ORIENT"], let v = Int(o), let d = UIDeviceOrientation(rawValue: v) { XCUIDevice.shared.orientation = d; sleep(2) }
+        log("turned orient=\(XCUIDevice.shared.orientation.rawValue)")
+    }
+
     // Keyboard clip: TARGET composer|terminal, optional ORIENT (UIDeviceOrientation raw), FLOAT=1 (pinch to the floating
     // keyboard), TAPX/TAPY (points, fallback when the target is not hittable). MARK lines carry epoch times for trimming.
     func mark(_ m: String) { log("MARK \(m) \(String(format: "%.3f", Date().timeIntervalSince1970))") }

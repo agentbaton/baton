@@ -514,13 +514,25 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
     if (!wv) return;
     baton_install_appearance_bridge(wv);
 
+    BatonLayoutHints h = baton_layout_hints(wv);
+    // Values stored by an earlier launch may belong to another fold posture: page loads use this
+    // launch's values (baked in at install) until this launch stores newer ones.
+    static NSString *launch;
+    if (!launch) launch = [[NSUUID UUID].UUIDString substringToIndex:8];
+    NSString *values = [NSString stringWithFormat:@"%.0f,%.0f,%.0f,%.0f,%@,%.0f,%.1f,%@",
+        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop, h.vbarMid, launch];
+
     // Install one reload-safe bootstrap. The immediate update below stores the
     // latest values, and future page loads restore them before first paint
     // without accumulating one WKUserScript per change.
     if (!objc_getAssociatedObject(wv, &_baton_safe_area_script_installed_key)) {
-        NSString *bootstrap =
+        // Insets read before the window settled would be worse than an earlier launch's values.
+        BOOL settled = sa.top > 0 || sa.left > 0 || sa.bottom > 0 || sa.right > 0;
+        NSString *baked = settled ? values : @"";
+        NSString *bootstrap = [NSString stringWithFormat:
             @"(function(){try{"
              "var v=localStorage.getItem('__baton_safe_area');"
+             "var b='%@';if(b&&(!v||v.split(',')[7]!=='%@'))v=b;"
              "if(!v)return;"
              "var a=v.split(',');"
              "var d=document.documentElement,s=d.style;"
@@ -529,22 +541,26 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
              "s.setProperty('--sal',a[2]+'px');"
              "s.setProperty('--sar',a[3]+'px');"
              "if(a[4]){s.setProperty('--vbar-top',a[5]+'px');s.setProperty('--vbar-mid',(a[6]||0)+'px');d.setAttribute('data-vbar',a[4]);}"
-             "}catch(e){}})()";
+             "}catch(e){}})()", baked, launch];
         WKUserScript *script = [[WKUserScript alloc]
             initWithSource:bootstrap
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart
             forMainFrameOnly:YES];
         [wv.configuration.userContentController addUserScript:script];
+        // LAB (debug/duo-coldstart only)
+        NSLog(@"SKELLAB %.3f boot baked=[%@] vbar=[%@] vbarTop=%.1f vbarMid=%.1f regions=%lu sa=%@ win=%@ wvLoading=%d url=%@",
+            [NSDate date].timeIntervalSince1970, baked, h.vbar, h.vbarTop, h.vbarMid,
+            (unsigned long)baton_window_regions(wv.window).count, NSStringFromUIEdgeInsets(sa),
+            NSStringFromCGSize(wv.window.bounds.size), wv.isLoading, wv.URL.absoluteString);
         objc_setAssociatedObject(
             wv, &_baton_safe_area_script_installed_key, @YES,
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    BatonLayoutHints h = baton_layout_hints(wv);
     CGRect f = h.foldFrame;
     NSString *js = [NSString stringWithFormat:
         @"(function(){"
-         "var v='%.0f,%.0f,%.0f,%.0f,%@,%.0f,%.1f';"
+         "var v='%@';"
          "try{localStorage.setItem('__baton_safe_area',v);}catch(e){}"
          "var a=v.split(',');"
          "var d=document.documentElement,s=d.style;"
@@ -558,9 +574,11 @@ static void baton_inject_safe_area(WKWebView *wv, UIEdgeInsets sa) {
          "[%.1f,%.1f,%.1f,%.1f].forEach(function(n,i){s.setProperty('--fold-'+'xywh'[i],n+'px');});"
          "'%@'?d.setAttribute('data-fold','%@'):d.removeAttribute('data-fold');"
          "})()",
-        sa.top, sa.bottom, sa.left, sa.right, h.vbar, h.vbarTop, h.vbarMid,
-        f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
+        values, f.origin.x, f.origin.y, f.size.width, f.size.height, h.fold, h.fold];
     [wv evaluateJavaScript:js completionHandler:nil];
+    static NSString *lastLab; // LAB (debug/duo-coldstart only)
+    if (![values isEqualToString:lastLab]) { lastLab = values;
+        NSLog(@"SKELLAB %.3f inject values=%@ fold=%@", [NSDate date].timeIntervalSince1970, values, h.fold); }
 }
 
 static void baton_fix_viewport(void) {

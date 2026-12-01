@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>/* LAB (debug/duo-coldstart only): layout inputs at the first JS run and at the first frames with the skeleton */(function(){var d=document.documentElement,s=d.style,P=window.__p=[],n=0,sk=0;function q(k){var v=null;try{v=localStorage.getItem('__baton_safe_area');}catch(e){}var tb=document.querySelector('.top-bar'),r=tb&&tb.getBoundingClientRect(),c=document.getElementById('content'),cr=c&&c.getBoundingClientRect();P.push(k+'@'+Date.now()+' vbar='+(d.getAttribute('data-vbar')||'-')+' sat='+(s.getPropertyValue('--sat')||'-')+' sar='+(s.getPropertyValue('--sar')||'-')+' vtop='+(s.getPropertyValue('--vbar-top')||'-')+' vmid='+(s.getPropertyValue('--vbar-mid')||'-')+' tb='+(r?Math.round(r.left)+','+Math.round(r.top)+','+Math.round(r.width)+'x'+Math.round(r.height):'-')+' content='+(cr?Math.round(cr.left)+','+Math.round(cr.width):'-')+' skel='+document.querySelectorAll('.skeleton-card').length+' ls='+(v||'-'));}q('head');var lv=null;function f(){n++;var has=document.querySelectorAll('.skeleton-card').length>0,vb=d.getAttribute('data-vbar');if(has&&sk<2){sk++;q('skel'+sk);}else if(vb!==lv&&n>1){q('vbarchg');}lv=vb;if(n<600)requestAnimationFrame(f);}requestAnimationFrame(f);})();</script>
 <meta name="baton-api" content="">
 <script src="/theme-init.js"></script>
 <link rel="stylesheet" href="css/themes/dark.css">

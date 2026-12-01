@@ -20,10 +20,10 @@ jobs:
     needs: [build]
     if: ${{ always() }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
-      matrix: { include: [{profile: duo, app: appN}, {profile: iphone, app: appN}, {profile: iphone, app: appOld}, {profile: iphone-rel, app: app26}] }
+      matrix: { include: [{profile: duo, app: appN}, {profile: iphone, app: appN}, {profile: iphone, app: appOld}] }
     env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v5
