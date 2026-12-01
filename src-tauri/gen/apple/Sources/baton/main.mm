@@ -479,7 +479,6 @@ static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
         else if (edge == UIVerticalBarEdgeLeading) h.vbar = rtl ? @"right" : @"left";
         CGSize size = wv.bounds.size;
         CGRect column = CGRectNull;
-        NSMutableArray<NSValue *> *inner = [NSMutableArray array];
         for (NSArray *entry in baton_window_regions(wv.window)) {
             BOOL division = [entry[0] boolValue];
             CGRect r = [wv convertRect:[entry[1] CGRectValue] fromView:nil];
@@ -488,25 +487,17 @@ static BatonLayoutHints baton_layout_hints(WKWebView *wv) {
             if (onBarEdge && CGRectGetHeight(r) < size.height - 1) {
                 h.vbarTop = MAX(h.vbarTop, CGRectGetMaxY(r));
                 column = CGRectUnion(column, r);
-            } else if (!division) {
-                [inner addObject:[NSValue valueWithCGRect:r]];
             }
             if (h.fold.length || !division) continue;
             if (CGRectGetHeight(r) >= size.height - 1) h.fold = @"book";
             else if (CGRectGetWidth(r) >= size.width - 1) h.fold = @"tabletop";
             if (h.fold.length) h.foldFrame = r;
         }
-        // The system centres the status items and its vertical bars on the camera inside that column.
-        if (!CGRectIsNull(column)) {
-            CGFloat mid = CGRectGetMidX(column);
-            for (NSValue *value in inner) {
-                if (CGRectContainsRect(column, value.CGRectValue)) mid = CGRectGetMidX(value.CGRectValue);
-            }
-            h.vbarMid = [h.vbar isEqual:@"right"] ? size.width - mid : mid;
-        } else if (h.vbar.length) {
-            UIEdgeInsets insets = wv.window.safeAreaInsets;
-            h.vbarMid = ([h.vbar isEqual:@"right"] ? insets.right : insets.left) / 2;
-        }
+        // The status items above it sit 7 pt inside the column's centre (both Duo displays measured).
+        UIEdgeInsets insets = wv.window.safeAreaInsets;
+        CGFloat width = !CGRectIsNull(column) ? CGRectGetWidth(column)
+            : [h.vbar isEqual:@"right"] ? insets.right : insets.left;
+        if (h.vbar.length) h.vbarMid = width / 2 + 7;
     }
 #endif
     return h;

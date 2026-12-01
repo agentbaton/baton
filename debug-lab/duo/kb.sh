@@ -144,6 +144,7 @@ case $PROFILE in
     sess() { js "sessionStorage.setItem('duoScene','session');location.hash='#/pc-mac/-Users-alex-code-storefront/6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';location.reload()"; sleep 9; }
     # No crash-reporter dialogs over the desktop (a simulator app crashing must not cover the shots).
     defaults write com.apple.CrashReporter DialogType -string none; defaults write com.apple.CrashReporter UseUNC 1
+    (brew install ffmpeg > "$D/brew-ffmpeg.txt" 2>&1; echo "brew ffmpeg rc=$?" >> "$D/brew-ffmpeg.txt") &
     install N; session_ok N; hub
     # A larger desktop if the virtual display offers one, then Device Hub fills it.
     (brew install jakehilborn/jakehilborn/displayplacer > "$D/displayplacer.txt" 2>&1 && displayplacer list >> "$D/displayplacer.txt" 2>&1
@@ -157,20 +158,22 @@ case $PROFILE in
       for m in "zoom to fit" "fit to window" "fit screen" "scale to fit" "fit"; do
         t 20 "$W/click" menu "$DHP" "$m" >> "$D/zoom.txt" 2>&1; tail -1 "$D/zoom.txt" | grep -q "NOT FOUND" || break; done
       tail -1 "$D/zoom.txt" | grep -q "NOT FOUND" && t 20 "$W/click" pressany "$DHP" "fit" >> "$D/zoom.txt" 2>&1
+      t 20 "$W/click" menu "$DHP" "zoom in" >> "$D/zoom.txt" 2>&1
       sleep 2; t 30 "$W/click" ax "$DHP" > "$D/ax-after-zoom.txt" 2>&1; note "zoom: $(tr '\n' ' ' < "$D/zoom.txt" | tail -c 300)"; }
     zoomfit
     DISP="--display=1"
     home; fshot 01-closed-home
     sess; page_ok N || { note "closed session blank, relaunch"; stop; session_ok N; }; fshot 02-closed-session
     # The unfold, recorded from the Mac screen with Device Hub visible.
+    for _ in $(seq 90); do grep -q "brew ffmpeg rc" "$D/brew-ffmpeg.txt" 2> /dev/null && break; sleep 2; done; note "$(tail -1 "$D/brew-ffmpeg.txt")"
     ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$D/avf-devices.txt" 2>&1
     SCR=$(grep -m1 "Capture screen 0" "$D/avf-devices.txt" | sed -E 's/.*\[([0-9]+)\] Capture screen.*/\1/')
     note "avfoundation screen index [$SCR]"
     nodialogs
     if command -v ffmpeg > /dev/null; then
-      ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 7 -pix_fmt yuv420p "$F/03-unfold.mp4" > "$D/ffmpeg-unfold.txt" 2>&1 &
+      ffmpeg -hide_banner -y -f avfoundation -framerate 30 -capture_cursor 0 -i "${SCR:-1}:none" -t 11 -pix_fmt yuv420p "$F/03-unfold.mp4" > "$D/ffmpeg-unfold.txt" 2>&1 &
     else
-      screencapture -v -V 7 -x "$F/03-unfold.mov" > "$D/screencapture-v.txt" 2>&1 &
+      screencapture -v -V 11 -x "$F/03-unfold.mov" > "$D/screencapture-v.txt" 2>&1 &
     fi
     SC=$!; sleep 2; press Open; wait $SC; note "unfold recorded rc=$? $(ls -la "$F"/03-unfold.* 2> /dev/null | awk '{print $5, $9}')"
     t 20 "$W/click" win "$DHP" | grep WIN > "$F/03-unfold-win.txt"; zoomfit
