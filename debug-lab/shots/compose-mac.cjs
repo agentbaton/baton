@@ -9,7 +9,8 @@ const ASSETS = path.join(WEB, 'public/assets');
 const [W, H] = [2880, 1800];
 const WIN_W = 2200; // window width on the canvas; the App is 1280 CSS px wide
 const K = WIN_W / 1280;
-const icons = ['claude-code', 'codex', 'runtime-opencode', 'runtime-kiro', 'runtime-pi', 'runtime-hermes', 'runtime-dsh'];
+// The App's runtime order (web/js/runtimes.js).
+const icons = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi'];
 const img = (file) => 'data:image/' + (file.endsWith('.svg') ? 'svg+xml' : 'png') + ';base64,' + fs.readFileSync(file).toString('base64');
 // Mono runtime marks (mono: true in web/js/runtimes.js) are recoloured light, as the App does on dark.
 const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
