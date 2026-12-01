@@ -23,7 +23,7 @@ const FRAMES = [
   { id: 'home', d: 'inner', shot: 'home', en: ['Your agents, <em>in your pocket</em>', copy.en.home.sub], zh: ['你的 Agent <em>随身带着</em>', copy.zh.home.sub] },
   { id: 'approve', d: 'inner', shot: 'approve', en: ['Approve from <em>anywhere</em>', copy.en.approve.sub], zh: ['随时随地<em>审批</em>', '不用走回电脑前，点一下就行'] },
   { id: 'terminal', d: 'inner', shot: 'terminal', en: ['Your terminal, <em>beside the chat</em>', copy.en.terminal.sub], zh: ['终端就在<em>对话旁边</em>', copy.zh.terminal.sub] },
-  { id: 'git', d: 'inner', shot: 'git', en: ['Review, commit <em>and push</em>', copy.en.git.sub], zh: ['查看改动、<em>提交和推送</em>', copy.zh.git.sub] },
+  { id: 'git', d: 'inner', shot: 'git', en: ['Review, commit <em>and push</em>', copy.en.git.sub], zh: ['查看改动 <em>提交和推送</em>', copy.zh.git.sub] },
   { id: 'files', d: 'inner', shot: 'files', en: ['Preview <em>anything</em>', copy.en.files.sub], zh: ['什么文件<em>都能预览</em>', copy.zh.files.sub] },
   { id: 'agents', d: 'inner', shot: 'home', logos: true, en: ['Works with the agents <em>you already use</em>'], zh: ['支持你正在用的<em>各种 Agent</em>'] },
   { id: 'outer-home', d: 'outer', shot: 'home', en: ['Folded or open,<br><em>always at hand</em>', 'Every session on the outer display too'], zh: ['合上或展开<br><em>都在手边</em>', '外屏也能看所有 Session'] },

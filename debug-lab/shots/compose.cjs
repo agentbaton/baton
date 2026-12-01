@@ -22,6 +22,8 @@ const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === '
   <svg width="68" height="33" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 // Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here.
 const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+// iPad: every runtime in the App's order (web/js/runtimes.js).
+const IPAD_ICONS = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi'];
 // iPad wording: no phone, and no Chinese line ending in punctuation.
 const IPAD_COPY = {
   en: { terminal: { title: 'Your terminal,<br><em>on your iPad</em>' }, live: { title: 'Watch your agents<br><em>work, live</em>' } },
@@ -45,7 +47,7 @@ function ipadPage(scene, lang) {
   const notify = scene.id === 'notify';
   const icon = img(path.join(__dirname, 'appicon.png'));
   const notes = notify ? `<div class="notes">${copy[lang].notifications.map((n) => `<div class="note"><img src="${icon}"><div class="nt"><b><i>${n.project}</i><span>${n.time}</span></b><b><i>${n.session}</i></b><div>${n.body}</div></div></div>`).join('')}</div>` : '';
-  const logos = scene.id === 'agents' ? `<div class="logos">${icons.map((i) => `<img class="${MONO.includes(i) ? 'mono' : ''}" src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
+  const logos = scene.id === 'agents' ? `<div class="logos">${IPAD_ICONS.map((i) => `<img class="${MONO.includes(i) ? 'mono' : ''}" src="${img(path.join(ASSETS, i + '.svg'))}">`).join('')}</div>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   *{box-sizing:border-box;margin:0}
   body{width:${W}px;height:${H}px;overflow:hidden;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC","Noto Sans",sans-serif;color:#f0f6fc;

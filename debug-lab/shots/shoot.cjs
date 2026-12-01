@@ -17,13 +17,13 @@ const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebK
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone' || !!duo, hasTouch: true,
     userAgent: duo ? IOS_UA : devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'UTC', locale: 'en-US' });
   if (duo) await ctx.addInitScript((d) => {
-    localStorage.setItem('baton-side-panel-ratio', '0.5');
+    localStorage.setItem('baton-side-panel-ratio', String(d.ratio || 0.5));
     window.__TAURI_INTERNALS__ = { invoke: () => Promise.resolve(null), transformCallback: () => 0, metadata: {} };
     const apply = () => { const r = document.documentElement, s = r.style;
       ['sat', 'sab', 'sal', 'sar'].forEach((k, i) => s.setProperty('--' + k, d.sa[i] + 'px'));
       s.setProperty('--vbar-top', d.vbarTop + 'px'); s.setProperty('--vbar-mid', d.vbarMid + 'px'); r.dataset.vbar = d.vbar; };
     if (document.documentElement) apply(); else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); apply(); } }).observe(document, { childList: true });
-  }, duo);
+  }, { ...duo, ratio: scene.ratio });
   // The fixtures' "now" (status bar 9:41); the clock keeps running so animations and timers behave.
   await ctx.addInitScript(() => { const shift = Date.parse('2026-11-29T09:41:30Z') - Date.now(); const R = Date;
     class D extends R { constructor(...a) { super(...(a.length ? a : [R.now() + shift])); } static now() { return R.now() + shift; } }
@@ -50,6 +50,7 @@ const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebK
     document.querySelectorAll('.si-track').forEach((n) => n.remove()); });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `out/${process.env.SHOT_LANG || 'en'}/${name}-${form}.png` });
+  if (process.env.PROBE) console.log(await page.evaluate(process.env.PROBE));
   if (logs.length) console.log(logs.join('\n'));
   await browser.close();
 })();

@@ -113,7 +113,7 @@ async function terminalMock(page, text = TERM) {
     };
   }, text);
 }
-module.exports.terminal = { route: S, run: async (page, form) => {
+module.exports.terminal = { route: S, ratio: 0.56, run: async (page, form) => {
   await terminalMock(page, form === 'ipad' ? TERM_IPAD : form.startsWith('duo') ? realHashes(TERM) : TERM);
   await page.click('[title*="erminal" i]');
   await page.waitForTimeout(2500);
@@ -140,5 +140,10 @@ module.exports.files = { route: S, run: async (page, form) => {
   if (form === 'duo-inner') { // the diagram was laid out before the panel took its width: draw it again
     await page.getByText('Code', { exact: true }).last().click(); await page.waitForTimeout(800);
     await page.getByText('Preview', { exact: true }).last().click(); await page.waitForTimeout(3000);
+    // The App keeps a fixed 460 px diagram box on large screens; in the narrow dock fit it to the diagram.
+    await page.addStyleTag({ content: '#fileOverlay .mermaid-svg{height:auto!important;contain:none!important}' });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { const el = [...document.querySelectorAll('#fileOverlay *')].find((n) => n.scrollHeight > n.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(n).overflowY)); if (el) el.scrollTop = 72; });
+    await page.waitForTimeout(300);
   }
 } };
