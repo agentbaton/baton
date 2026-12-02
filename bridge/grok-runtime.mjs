@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, recordFile } from './grok.mjs';
+import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, recordFile, toolId } from './grok.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { acpPrompt, acpSessions } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
@@ -86,7 +86,8 @@ const acp = acpSessions('grok', {
     if (row.type === 'assistant') acp.stopBlock(turn);
   },
   result: (stop) => ({ is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' }),
-  report: (id) => reportStatus(recOf(id)),
+  // The lock snapshot may predate the exit of the turn's own host.
+  report: (id) => refreshLocks(leaseFiles).then(() => reportStatus(recOf(id))),
 });
 const { conns, close } = acp;
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { tags: [], blocks: 0 });
@@ -116,14 +117,14 @@ async function withSession(id, fn) {
 async function requested(c, method, p) {
   if (method.endsWith('ask_user_question')) {
     const qs = p.questions || [];
-    return acp.ask(c, p.toolCallId, { tool_name: 'AskUserQuestion', requires_user_interaction: true, input: { questions: qs.map((q) => ({ question: q.question, multiSelect: !!q.multiSelect,
+    return acp.ask(c, toolId(p.toolCallId), { tool_name: 'AskUserQuestion', requires_user_interaction: true, input: { questions: qs.map((q) => ({ question: q.question, multiSelect: !!q.multiSelect,
       options: (q.options || []).map((o) => ({ label: o.label, description: o.description || '' })) })) } }, {
       answer: ({ decision, answers }) => (decision === 'answer' && answers
         ? { outcome: 'accepted', answers: Object.fromEntries(qs.map((q) => [q.question, q.multiSelect ? answers[q.question] || [] : answers[q.question]?.[0] ?? ''])) } : { outcome: 'cancelled' }),
       cancelled: { outcome: 'cancelled' } });
   }
   if (method.endsWith('exit_plan_mode')) {
-    return acp.ask(c, p.toolCallId, { tool_name: 'ExitPlanMode', requires_user_interaction: true, input: { plan: String(p.planContent || '').replace(/^---\n[\s\S]*?\n---\n+/, '') } }, {
+    return acp.ask(c, toolId(p.toolCallId), { tool_name: 'ExitPlanMode', requires_user_interaction: true, input: { plan: String(p.planContent || '').replace(/^---\n[\s\S]*?\n---\n+/, '') } }, {
       answer: ({ decision, answerText }) => (decision === 'allow' ? { outcome: 'approved' } : decision === 'answer' && answerText ? { outcome: 'request_changes', feedback: answerText } : { outcome: 'abandoned' }),
       cancelled: { outcome: 'abandoned' } });
   }
@@ -140,7 +141,7 @@ async function requested(c, method, p) {
   if (grant && grants.get(sid(c.id)).includes(grant)) return pick('allow_always');
   // "Always allow" is Grok's lasting grant for the project; reject-always is not offered.
   const always = p.options.find((o) => o.optionId === 'always-allow');
-  return acp.ask(c, t.toolCallId, { tool_name: name, input, permission_suggestions: rule ? [{ type: 'addRules', behavior: 'allow', rules: [rule] }] : [],
+  return acp.ask(c, toolId(t.toolCallId), { tool_name: name, input, permission_suggestions: rule ? [{ type: 'addRules', behavior: 'allow', rules: [rule] }] : [],
     ...(always ? { always_scope: { label: always.name } } : {}) }, { pick, grant });
 }
 
@@ -184,8 +185,10 @@ const grokInteraction = defineInteractionAdapter({
     if (c?.turn) {
       // Grok lets the running tool finish and reads an interjection at its next step.
       await c.turn.sent;
-      if ((await call(c, '_x.ai/interject', { sessionId: id, text }))?.status !== 'queued') throw new Error('Grok Build did not take the message into the running turn.');
-      return void c.turn?.tags.push(streamId);
+      // Grok may answer only once the running tool ends; any answer but an error means taken.
+      const tags = c.turn.tags;
+      tags.push(streamId);
+      return void await call(c, '_x.ai/interject', { sessionId: id, text }, 0).catch((error) => { tags.splice(tags.indexOf(streamId), 1); throw error; });
     }
     if (!c) {
       conns.set(id, c = connect(rec.state.cwd));

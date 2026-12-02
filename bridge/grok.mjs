@@ -21,6 +21,8 @@ export const ls = (dir) => { try { return fs.readdirSync(dir); } catch { return 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
 const str = (v) => (typeof v === 'string' ? v : Buffer.from(v).toString());
 export const hostFile = (id) => path.join(SESSIONS, id, 'session.sqlite');
+// Grok's tool call ids hold a newline (`call-<uuid>-0\nfc_<uuid>_0`); the App uses ids in selectors.
+export const toolId = (id) => String(id).replace(/\s/g, '_');
 
 export function parse(file) {
   const p = path.relative(SESSIONS, file).split(path.sep);
@@ -61,13 +63,17 @@ function withStore(file, fn) {
     const item = (key) => { try { return legacy ? JSON.parse(Buffer.from(str(one('SELECT value v FROM meta WHERE key = ?', key)), 'hex')) : JSON.parse(str(one('SELECT value v FROM ItemTable WHERE key = ?', key))); } catch { return {}; } };
     const head = item(legacy ? '0' : 'agentHost:sessionManifest'), model = legacy ? '' : item('agentHost:turnModel').modelId || '';
     const msg = (id) => { try { return JSON.parse(blob(id)); } catch { return null; } };
-    const root = head.latestRootBlobIdHex || head.latestRootBlobId;
-    return fn({ ids: root ? rootIds(blob(root)) : [], msg, name: head.name, model });
+    const root = head.latestRootBlobIdHex || head.latestRootBlobId, ids = root ? rootIds(blob(root)) : [];
+    // Entries before the first prompt (system prompt, <user_info>) are context Grok rewrites in place between processes.
+    let start = 0;
+    while (start < Math.min(ids.length, 8) && !(isPrompt.get(ids[start]) ?? isPrompt.set(ids[start], promptOf(msg(ids[start])) != null).get(ids[start]))) start++;
+    return fn({ ids, start, msg, name: head.name, model });
   } finally {
     db.close();
   }
 }
 
+const isPrompt = new Map(); // message id (a content hash) → is a prompt
 const parts = (content) => (typeof content === 'string' ? [{ type: 'text', text: content }] : content || []);
 // A prompt is the text inside <user_query>; context rows (user_info, plan-mode reminders) have none.
 const promptOf = (m) => (m?.role === 'user' ? parts(m.content).map((p) => /<user_query>\n?([\s\S]*?)\n?<\/user_query>/.exec(p.text || '')?.[1]).find((t) => t != null) : null) ?? null;
@@ -135,33 +141,34 @@ export function messageRow(m, sid, i) {
   }
   if (m?.role === 'assistant') {
     const content = parts(m.content).flatMap((b) => (b.type === 'text' && b.text ? [{ type: 'text', text: b.text }] : b.type === 'reasoning' && b.text ? [{ type: 'thinking', thinking: b.text }]
-      : b.type === 'tool-call' ? [(([name, input]) => ({ type: 'tool_use', id: b.toolCallId, name, input }))(mapTool(b.toolName, b.args))] : []));
+      : b.type === 'tool-call' ? [(([name, input]) => ({ type: 'tool_use', id: toolId(b.toolCallId), name, input }))(mapTool(b.toolName, b.args))] : []));
     return content.length > 0 && { ...base, type: 'assistant', content, stopReason: content.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn' };
   }
   if (m?.role === 'tool') {
     const r = m.providerOptions?.cursor?.highLevelToolCallResult;
-    return { ...base, type: 'user', content: parts(m.content).filter((b) => b.type === 'tool-result').map((b) => ({ type: 'tool_result', tool_use_id: b.toolCallId,
-      content: String(b.result ?? ''), is_error: !!r?.isError || /^(Error|Rejected):/.test(String(b.result)) })) };
+    return { ...base, type: 'user', content: parts(m.content).filter((b) => b.type === 'tool-result').map((b) => ({ type: 'tool_result', tool_use_id: toolId(b.toolCallId),
+      content: String(b.result ?? ''), is_error: !!r?.isError || /^(Error|Rejected):|^exit: -?[1-9]/.test(String(b.result)) })) };
   }
   return null;
 }
 
-// The root list only grows while a session runs. A compaction rewrites its start, so the epoch is a function of the
-// first entries (system, context, first prompt): every reader agrees on it. Row ids carry it, so rows of a rewritten
-// list never take the place of earlier ones. `kept`: the entries a list that did not continue the last one kept.
-const epochOf = (file, ids) => crypto.createHash('sha1').update(`${file}|${ids.slice(0, 3).join()}`).digest('hex').slice(0, 12);
+// The root list only grows while a session runs, except its context (rewritten in place) and a compaction, which
+// rewrites the conversation from its first prompt: the epoch is a function of where and which that prompt is, so every
+// reader agrees on it. Row ids carry it. `kept`: the entries a list that did not continue the last one kept.
+const epochOf = (file, ids, start) => crypto.createHash('sha1').update(`${file}|${start}|${ids[start] || ''}`).digest('hex').slice(0, 12);
 export class GrokReader {
   constructor(file) {
-    Object.assign(this, { file, id: parse(file).id, ids: [] });
+    Object.assign(this, { file, id: parse(file).id, ids: [], start: 0 });
     this.index = { count: 0, provisional: false, epoch: '' };
   }
 
   update() {
-    const ids = withStore(this.file, (s) => s.ids), kept = this.ids.findIndex((id, i) => ids[i] !== id);
-    this.index.kept = kept < 0 ? undefined : kept;
-    this.ids = ids;
+    const { ids, start } = withStore(this.file, (s) => s);
+    const moved = this.ids.length ? (start !== this.start ? 0 : this.ids.slice(start).findIndex((id, i) => ids[start + i] !== id)) : -1;
+    this.index.kept = moved < 0 ? undefined : Math.min(start, this.start) + moved;
+    Object.assign(this, { ids, start });
     this.index.count = ids.length;
-    this.index.epoch = epochOf(this.file, ids);
+    this.index.epoch = epochOf(this.file, ids, start);
   }
 
   get epoch() { return this.index.epoch; }
@@ -179,7 +186,7 @@ export class GrokReader {
 
 function messages(file) {
   const { id } = parse(file);
-  return withStore(file, ({ ids, msg }) => ids.map((x, i) => messageRow(msg(x), `${id}:${epochOf(file, ids)}`, i)).filter(Boolean));
+  return withStore(file, ({ ids, start, msg }) => ids.map((x, i) => messageRow(msg(x), `${id}:${epochOf(file, ids, start)}`, i)).filter(Boolean));
 }
 
 export default {
