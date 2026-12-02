@@ -316,16 +316,19 @@ Done:
   message blobs (`cursorDiskKV agentKv:blob:<sha256>` / `blobs`), each JSON `{role, content}`. Records keep `offset:0`, so
   every change re-reads the head (the database grows in its `-wal`; the list time is the newest of -wal mtime / `updatedAtMs`).
   Sessions without a prompt or title (a bare `session/new`) and archived ones are hidden.
-- History: one row per root entry, by position (`<id>:<epoch>:<i>`); the epoch is a hash of the first three entries, which a
-  compaction rewrites, so every reader agrees on it; a drain re-reads from what a rewritten list kept (`index.kept`). User rows show only the `<user_query>` text (`<user_info>`, plan-mode reminders and system rows hide); assistant
+- History: one row per root entry, by position (`<id>:<epoch>:<i>`). Grok rewrites the context before the first prompt
+  (system prompt, `<user_info>`) in place between processes, so the epoch is a hash of where and which the first prompt is (a
+  compaction changes it) and continuation is checked from there; a drain re-reads from what a rewritten list kept
+  (`index.kept`). Tool call ids (`call-…-0\nfc_…_0`) lose their newline (`toolId`): the App builds selectors from them. User rows show only the `<user_query>` text (`<user_info>`, plan-mode reminders and system rows hide); assistant
   text + tool calls (Shell→Bash, Read, Write, StrReplace→Edit, Grep, Glob, TodoWrite, Task→Agent, AskQuestion→AskUserQuestion,
-  CreatePlan→ExitPlanMode, WebSearch, WebFetch, others `mcp__grok__*`); tool messages are results (ids = ACP toolCallIds).
+  CreatePlan→ExitPlanMode, WebSearch, WebFetch, others `mcp__grok__*`); tool messages are results (`exit: N≠0` = error).
   Grok stores the assistant message of a tool call together with its result, and reasoning only as signatures.
 - Status: a host (TUI or ACP) flocks `session-leases/<id>.lock` while it holds the Session (`dsh-locks.mjs`); running = held +
-  the last message is a user/tool one. No external needs_input (not stored). Baton's own hosts hold the lease too (`mine`).
+  the last message is a user/tool one (a Baton turn's report re-reads the locks). No external needs_input (not stored). Baton's own hosts hold the lease too (`mine`).
 - Interaction: one `agent-host agent --no-leader stdio` per Baton turn: `session/resume` (no replay; a legacy chat is migrated
   under the same id, its rows continue in the agent-host copy) or `session/new`, then `session/prompt` with
-  `_meta {promptId, requestId: turnId}`; a send during the turn is `_x.ai/interject` (`{status:'queued'}`); interrupt =
+  `_meta {promptId, requestId: turnId}`; a send during the turn is `_x.ai/interject` (taken unless
+  it errors; no timeout, Grok may answer only after the running tool); interrupt =
   `session/cancel`; Done → `session/close` → EOF (≈ 0.6 s; its daemon and node worker exit with it). Text streams through
   `StreamFramer`; rows and tool cards come from the store drain; prompt rows get `live:user:<turnId>` in order. Not signed in →
   "Grok Build is not signed in: run `~/.grok/bin/agent-host login` on the computer."
