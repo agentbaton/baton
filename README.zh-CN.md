@@ -8,7 +8,7 @@
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton 以无侵入的方式，在多个设备上实时同步和渲染 Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro 和 Pi 的 Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
+Baton 以无侵入的方式，在多个设备上实时同步和渲染 Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro、Pi 和 Grok Build 的 Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 
 
 ## 快速开始
@@ -74,7 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 ### 核心功能
 
-- **主流 Agent** — Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro、Pi，统一在一个列表里。
+- **主流 Agent** — Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro、Pi、Grok Build，统一在一个列表里。
 - **双向接力** — 电脑上的 Session 实时同步到手机，并显示运行中、等待输入、已完成状态；在手机上新建项目和 Session，回到电脑也能接着用。
 - **审批与回答** — 在手机上批准或拒绝工具调用、回答问题、审阅计划。
 - **通知提醒** — Session 完成或需要你处理时提醒你，点一下就能打开。
@@ -107,6 +107,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 - **接近原生的 App 体验** — 原生启动画面与各阶段的骨架屏无缝衔接，无白屏闪烁；从屏幕边缘滑动返回时，可看到下层页面。
 - **浅色与深色主题** — 在设置中选择跟随系统、浅色或深色，界面、代码、图表和原生 App 外观同步切换。
 - **页面大小调节** — 移动端可调整字号，桌面端可使用缩放快捷键；设置在切换页面和重启 App 后保留。
+- **大屏与折叠屏** — 在桌面、iPad 和 iPhone Duo 上，终端、项目文件、Git 和预览停靠在对话旁；展开折叠屏时两者沿折痕分屏。
 - **即时加载** — 列表、历史记录和项目数据先从本地页面缓存加载，再在后台刷新。
 - **实时输出** — 回复、思考过程和工具调用随生成过程实时显示。
 - **稳定传输** — 有序传输、自动重连和消息发送队列，让 Session 在移动网络不稳定或 App 切换到后台后仍能保持连贯。

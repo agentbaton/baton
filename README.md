@@ -8,7 +8,7 @@ Pick up your [Claude Code](https://github.com/anthropics/claude-code), [Codex](h
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
+Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 
 ## Quick Start
@@ -74,7 +74,7 @@ Then get the App above and scan the QR code or input the Start URL.
 
 ### Core
 
-- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi, all in one list
+- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build, all in one list
 - **Two-way handoff** — sessions on your computer stream live to your phone, with running / needs input / done status; start projects and sessions on your phone and carry on at your computer
 - **Approvals and questions** — approve or deny tool calls, answer questions and review plans from your phone
 - **Notifications** — get an alert when a session finishes or needs you; tap to open it
@@ -107,6 +107,7 @@ Then get the App above and scan the QR code or input the Start URL.
 - **Native-like App** — the native splash hands off seamlessly to matching skeleton screens at every stage with no white flash, and edge-swipe back reveals the previous page underneath
 - **Light and dark themes** — choose System, Light, or Dark in Settings; the interface, code, diagrams, and native app appearance update together
 - **Adjustable page size** — change font size on mobile or use desktop zoom shortcuts; your choice persists across pages and app restarts
+- **Large screens and folds** — on desktops, iPads and iPhone Duo, Terminal, Files, Git and previews dock beside the chat; an open fold splits the two along the hinge
 - **Instant loading** — lists, history, and project data open from local page caches, then refresh in the background
 - **Real-time streaming** — responses, thinking, and tool calls appear as they are generated
 - **Stable delivery** — ordered streaming, automatic reconnect, and queued sends keep sessions intact on flaky mobile networks and after backgrounding the App

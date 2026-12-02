@@ -130,9 +130,10 @@ export function acpSessions(rt, o) {
     if (!ask) return false;
     turn.asks.delete(requestId);
     if (ask.answer) return (ask.resolve(ask.answer(reply)), true);
-    const always = decision === 'allow' && scope === 'session' && ask.grant;
-    if (always) grants.add(storageSessionId(rt, id), [ask.grant]);
-    ask.resolve(ask.pick(always ? 'allow_always' : decision === 'allow' ? 'allow_once' : 'reject_once'));
+    const session = decision === 'allow' && scope === 'session' && ask.grant;
+    if (session) grants.add(storageSessionId(rt, id), [ask.grant]);
+    // 'always': the harness's own lasting grant ("Always allow", offered with alwaysScope).
+    ask.resolve(ask.pick(decision !== 'allow' ? 'reject_once' : scope === 'always' ? 'always' : session ? 'allow_always' : 'allow_once'));
     return true;
   }
 
@@ -150,6 +151,7 @@ export function acpSessions(rt, o) {
         d.again = false;
         try { d.reader.update(); } catch { return; }
         const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
+        d.from = Math.min(d.from, d.reader.index.kept ?? Infinity); // a rewritten list (Grok compaction): from what it kept
         const { id } = o.parse(file);
         const rows = await d.reader.rows(d.from, end);
         o.rows?.(id, rows, end, d);
