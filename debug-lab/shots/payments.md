@@ -31,7 +31,10 @@ A failed charge is retried with exponential backoff:
 export const retry = async (fn, tries = 3) => {
   for (let i = 0; ; i++) {
     try { return await fn(); }
-    catch (e) { if (i + 1 === tries) throw e; await sleep(2 ** i * 500); }
+    catch (e) {
+      if (i + 1 === tries) throw e;
+      await sleep(2 ** i * 500);
+    }
   }
 };
 ```

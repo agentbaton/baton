@@ -40,7 +40,9 @@ const IPAD_COPY = {
 function ipadPage(scene, lang) {
   const [W, H] = SIZE.ipad;
   const t = { ...copy[lang][scene.id], ...IPAD_COPY[lang][scene.id] };
-  const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-ipad.png`));
+  // Terminal, Git and Files dock beside the chat on iPad (touch window ≥ 620 × 500).
+  const form = ['terminal', 'git', 'files'].includes(scene.id) ? 'ipad-dock' : 'ipad';
+  const shot = img(path.join(__dirname, 'out', lang, `${scene.shot}-${form}.png`));
   const B = BEZEL, pt = 2; // screen drawn at 2 px/pt, then the whole device is scaled
   const screenTop = B.screenTop + (scene.id === 'agents' ? 150 : 0);
   const left = (W - B.w * B.scale) / 2, top = screenTop - B.y * B.scale;

@@ -114,7 +114,7 @@ async function terminalMock(page, text = TERM) {
   }, text);
 }
 module.exports.terminal = { route: S, ratio: 0.56, run: async (page, form) => {
-  await terminalMock(page, form === 'ipad' ? TERM_IPAD : form.startsWith('duo') ? realHashes(TERM) : TERM);
+  await terminalMock(page, form === 'ipad' || form === 'ipad-dock' ? TERM_IPAD : form.startsWith('duo') ? realHashes(TERM) : TERM);
   await page.click('[title*="erminal" i]');
   await page.waitForTimeout(2500);
 } };
@@ -125,7 +125,7 @@ module.exports.git = { route: S, run: async (page, form) => {
   await page.fill('input[placeholder^="Message (commit"], textarea[placeholder^="Message (commit"]', 'Wait for payment confirmation');
   await page.getByText('Graph', { exact: true }).first().click();
   await page.waitForTimeout(2000);
-  if (form === 'ipad' || form === 'duo-inner') for (const t of ['Add checkout test']) {
+  if (form === 'ipad' || form === 'ipad-dock' || form === 'duo-inner') for (const t of ['Add checkout test']) {
     await page.locator('.git-commit', { hasText: t }).first().click();
     await page.waitForTimeout(1200);
   }
@@ -137,7 +137,7 @@ module.exports.files = { route: S, run: async (page, form) => {
   await page.waitForTimeout(1200);
   await page.getByText('payments.md', { exact: true }).first().click();
   await page.waitForTimeout(4000);
-  if (form === 'duo-inner') { // the diagram was laid out before the panel took its width: draw it again
+  if (form === 'duo-inner' || form === 'ipad-dock') { // the diagram was laid out before the panel took its width: draw it again
     await page.getByText('Code', { exact: true }).last().click(); await page.waitForTimeout(800);
     await page.getByText('Preview', { exact: true }).last().click(); await page.waitForTimeout(3000);
     // The App keeps a fixed 460 px diagram box on large screens; in the narrow dock fit it to the diagram.
