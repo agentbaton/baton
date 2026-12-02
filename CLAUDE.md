@@ -330,7 +330,8 @@ Done:
   `_meta {promptId, requestId: turnId}`; a send during the turn is `_x.ai/interject` (taken unless
   it errors; no timeout, Grok may answer only after the running tool); interrupt =
   `session/cancel`; Done → `session/close` → EOF (≈ 0.6 s; its daemon and node worker exit with it). Text streams through
-  `StreamFramer`; rows and tool cards come from the store drain; prompt rows get `live:user:<turnId>` in order. Not signed in →
+  `StreamFramer`; rows and tool cards come from the store drain; prompt rows get `live:user:<turnId>` in order. A refused prompt
+  (`-32003 Rate limited`, …) gets a notice with Grok's message and `data`. Not signed in →
   "Grok Build is not signed in: run `~/.grok/bin/agent-host login` on the computer."
 - Approvals: allow-once = Yes; `allow-edits-session` = "Yes, for this session" (Grok's own; the grant `Edit` is kept and answered
   again in later processes); for a command "for this session" is a Bridge grant as DSH/Pi (`sessionRule`, never with shell
