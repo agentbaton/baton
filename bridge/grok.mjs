@@ -61,7 +61,8 @@ function withStore(file, fn) {
     const item = (key) => { try { return legacy ? JSON.parse(Buffer.from(str(one('SELECT value v FROM meta WHERE key = ?', key)), 'hex')) : JSON.parse(str(one('SELECT value v FROM ItemTable WHERE key = ?', key))); } catch { return {}; } };
     const head = item(legacy ? '0' : 'agentHost:sessionManifest'), model = legacy ? '' : item('agentHost:turnModel').modelId || '';
     const msg = (id) => { try { return JSON.parse(blob(id)); } catch { return null; } };
-    return fn({ ids: rootIds(blob(head.latestRootBlobIdHex || head.latestRootBlobId)), msg, name: head.name, model });
+    const root = head.latestRootBlobIdHex || head.latestRootBlobId;
+    return fn({ ids: root ? rootIds(blob(root)) : [], msg, name: head.name, model });
   } finally {
     db.close();
   }
@@ -74,10 +75,12 @@ const promptOf = (m) => (m?.role === 'user' ? parts(m.content).map((p) => /<user
 // Every change re-reads the head: titles and cwd from meta.json, the end of a turn from the last message.
 function advance(file, id, state) {
   const meta = readJson(path.join(path.dirname(file), 'meta.json'));
-  withStore(file, ({ ids, msg, name, model }) => {
-    for (let i = 0; state.prompt == null && i < Math.min(ids.length, 8); i++) state.prompt = promptOf(msg(ids[i]));
-    Object.assign(state, { lines: ids.length, open: ids.length > 0 && ['user', 'tool'].includes(msg(ids.at(-1))?.role), model, name: name === 'New Agent' ? '' : name });
-  });
+  try {
+    withStore(file, ({ ids, msg, name, model }) => {
+      for (let i = 0; state.prompt == null && i < Math.min(ids.length, 8); i++) state.prompt = promptOf(msg(ids[i]));
+      Object.assign(state, { lines: ids.length, open: ids.length > 0 && ['user', 'tool'].includes(msg(ids.at(-1))?.role), model, name: name === 'New Agent' ? '' : name });
+    });
+  } catch {} // busy or half-written: the next change reads it again
   let wal = 0;
   try { wal = fs.statSync(`${file}-wal`).mtimeMs; } catch {}
   return Object.assign(state, { title: meta.title || '', cwd: meta.workspacePaths?.[0] || meta.cwd || '', archived: !!meta.isArchived, ms: Math.max(wal, meta.updatedAtMs || 0) });
