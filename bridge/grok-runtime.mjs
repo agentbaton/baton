@@ -20,7 +20,7 @@ import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
 import { sessionRule } from './session-grants.mjs';
-import { _grants as grants } from './ws.mjs';
+import { _grants as grants, publishNotice } from './ws.mjs';
 
 const promptIds = recentKeys(); // prompt row → the App's turn id of a prompt Baton sent
 const mine = new Set(); // pids of Baton's own hosts: they hold the Session's lease too
@@ -100,7 +100,11 @@ function connect(cwd) {
 function prompt(c, turn, text, streamId) {
   turn.tags.push(streamId);
   call(c, 'session/prompt', { sessionId: c.id, prompt: acpPrompt(text), _meta: { promptId: streamId, requestId: streamId } }, 0)
-    .then((result) => acp.endTurn(c, turn, result.stopReason), (error) => acp.endTurn(c, turn, 'error', error.message));
+    .then((result) => acp.endTurn(c, turn, result.stopReason), (error) => {
+      // A refused turn (rate limit, …) says why in the Session; Grok's `data` is the reason for the user.
+      publishNotice(sid(c.id), `Grok Build: ${[error.message, typeof error.rpc?.data === 'string' && error.rpc.data].filter(Boolean).join(' — ')}`, turn.callbacks.liveTurn);
+      acp.endTurn(c, turn, 'error', error.message);
+    });
 }
 
 // A short process on an existing Session (no turn): reads its options or changes its settings.
