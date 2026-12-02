@@ -10,6 +10,11 @@ const PORT = process.env.PORT || 5196;
 const FPS = 30;
 const END = 18 * FPS; // app footage ends at 18 s (end card follows)
 const SIZES = { phone: [443, 790, 2, 'iPhone 15 Pro Max'], ipad: [800, 907, 1.5, 'iPad Pro 11'] };
+// iPhone Duo inner display, landscape (951×669 pt), as the native App sees it (debug/store-shots-ipad shoot.cjs):
+// insets, the vertical system bar on the right, where its status area ends and the rail centre.
+SIZES.duo = [951, 669, 1.5];
+const DUO = { sa: [0, 34, 0, 84], vbar: 'right', vbarTop: 124, vbarMid: 49, ratio: 0.56 };
+const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 const SID = '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';
 const PIPE = 'kiro:8f0b2d4e-1a3c-4e5d-c7f9-3a1b5d9f8e88';
 const T = {
@@ -23,8 +28,21 @@ const T = {
   fs.mkdirSync(outDir, { recursive: true });
   const [w, h, dpr, ua] = SIZES[form];
   const browser = await pw.chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone', hasTouch: true,
-    userAgent: pw.devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'America/Los_Angeles', locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+  const duo = form === 'duo';
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: form === 'phone' || duo, hasTouch: true,
+    userAgent: duo ? IOS_UA : pw.devices[ua].userAgent, colorScheme: 'dark', timezoneId: 'America/Los_Angeles', locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+  if (duo) await ctx.addInitScript((d) => {
+    localStorage.setItem('baton-side-panel-ratio', String(d.ratio));
+    window.__TAURI_INTERNALS__ = { invoke: () => Promise.resolve(null), transformCallback: () => 0, metadata: {} };
+    const apply = () => { const r = document.documentElement, st = r.style;
+      ['sat', 'sab', 'sal', 'sar'].forEach((k, i) => st.setProperty('--' + k, d.sa[i] + 'px'));
+      st.setProperty('--vbar-top', d.vbarTop + 'px'); st.setProperty('--vbar-mid', d.vbarMid + 'px'); r.dataset.vbar = d.vbar; };
+    if (document.documentElement) apply(); else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); apply(); } }).observe(document, { childList: true });
+    document.addEventListener('DOMContentLoaded', () => { const el = document.createElement('style');
+      el.textContent = '*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'
+        + '.runtime-mark-mono .runtime-icon{visibility:visible!important;filter:brightness(0) invert(.92)}.runtime-mark-mono::before{display:none!important}';
+      document.head.append(el); });
+  }, DUO);
   await ctx.addInitScript((l) => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
     localStorage.setItem('baton-theme', 'dark'); localStorage.setItem('shotsLang', l); }, lang);
   const page = await ctx.newPage();
@@ -176,11 +194,22 @@ const T = {
   await until(483, 25);
   mark('files');
   await page.evaluate(() => window.openFile('docs/payments.md', 'payments.md'));
+  if (duo) {
+    // The clock is paused between frames: let the read's timers run (a few ms, not recorded).
+    const settle = async (ms) => { for (let i = 0; i < 6; i++) { await page.clock.runFor(5); await page.waitForTimeout(ms / 6); } };
+    await settle(1500);
+    if (process.env.DEBUG_SHOT) await page.screenshot({ path: process.env.DEBUG_SHOT });
+    const toggle = (t) => page.locator('#fileOverlay').getByText(t, { exact: true }).first().click({ timeout: 3000 });
+    await toggle('Code'); await settle(600);
+    await toggle('Preview'); await settle(2500);
+    await page.addStyleTag({ content: '#fileOverlay .mermaid-svg{height:auto!important;contain:none!important}' });
+    await page.waitForTimeout(300);
+  }
   for (let i = 0; i < 6; i++) await frame(500);
   await until(513, 60);
   // Straight cut to Git: the viewer and terminal close in the same frame.
   mark('git');
-  await page.evaluate(() => { window.closeFileViewer({ refresh: false }); document.querySelector('.project-terminal-header button')?.click(); window.openGitStatusPage(); });
+  await page.evaluate((docked) => { window.closeFileViewer({ refresh: false }); if (!docked) document.querySelector('.project-terminal-header button')?.click(); window.openGitStatusPage(); }, duo);
   for (let i = 0; i < 4; i++) await frame(400);
   await until(END, 30);
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps, marks }));

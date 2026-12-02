@@ -21,8 +21,15 @@ export PORT=${PORT:-5196}
 (cd "$L" && PORT=$((PORT+1)) HOME="$PWD/h-mac" node live.mjs > "$OUT/live.log" 2>&1 &)
 for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /dev/null && break; sleep 1; done
 cd "$L/video"
+# iPhone Duo: Apple's official inner-landscape bezel (Apple Design Resources; used, never committed).
+if [[ " $FORMS " == *" duo "* ]] && [ -z "${BEZEL:-}" ]; then
+  B="$(cd "$OUT/.." && pwd)/duo-bezel"; mkdir -p "$B"; curl -sfL -o "$B/b.dmg" "https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-Duo.dmg"
+  { yes Y || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null
+  cp "$B/m/PNG/iPhone Duo - Night Sky - Inner Open Landscape.png" "$B/inner-l.png"; hdiutil detach "$B/m" > /dev/null
+  export BEZEL="$B/inner-l.png"
+fi
 for form in $FORMS; do for lang in ${LANGS:-en zh}; do
-  px=886x1920; [ $form = ipad ] && px=1200x1600
+  px=886x1920; [ $form = ipad ] && px=1200x1600; [ $form = duo ] && px=1920x886
   F="$OUT/frames-$lang-$form"; rm -rf "$F"
   node record.cjs $lang $form "$F"
   node compose.cjs $lang $form "$F" "$OUT/preview-$lang-$px.mp4"

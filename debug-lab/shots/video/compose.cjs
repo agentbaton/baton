@@ -6,7 +6,18 @@ const pw = require('../tools/node_modules/playwright');
 
 const [lang = 'en', form = 'phone', framesDir, outFile] = process.argv.slice(2);
 const FPS = 30, TOTAL = 600, APP_END = 540;
-const FORM = { phone: { W: 443, H: 960, dpr: 2, band: 170, px: [886, 1920] }, ipad: { W: 800, H: 1067, dpr: 1.5, band: 160, px: [1200, 1600] } }[form];
+const FORM = { phone: { W: 443, H: 960, dpr: 2, band: 170, px: [886, 1920] }, ipad: { W: 800, H: 1067, dpr: 1.5, band: 160, px: [1200, 1600] },
+  duo: { W: 1920, H: 886, dpr: 1, band: 0, px: [1920, 886] } }[form];
+// iPhone Duo: Apple's inner-landscape bezel (env BEZEL, never committed; screen opening 2853×2007 at 120,120) on the right,
+// captions in the column beside it. The App frames are 951×669 pt.
+const DUO = form === 'duo' && (() => {
+  const s = 820 / 2247, bw = 3093 * s, left = 1920 - 40 - bw, top = 33;
+  const sx = left + 120 * s, sy = top + 120 * s, sw = 2853 * s, sh = 2007 * s, k = sw / 951;
+  return { s, bw, bh: 820, left, top, sx, sy, sw, sh, k,
+    bezel: 'data:image/png;base64,' + fs.readFileSync(process.env.BEZEL).toString('base64'),
+    // iOS 27.2's ring/Wi-Fi/dots (a simulator crop, 160×150 @3x, ring centre 80,60) are added after the render.
+    glyph: { x: sx + 903 * k - 80 * k / 3, y: sy + 72.7 * k - 60 * k / 3, scale: k / 3 } };
+})();
 const SEG = [0, 3, 9, 12.5, 15, 18];
 const CAP = {
   en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git']],
@@ -20,7 +31,7 @@ const ICON = 'data:image/png;base64,' + fs.readFileSync(path.resolve(__dirname, 
 const ICONS = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['runtime-agy.svg'], ['runtime-opencode.svg', 1], ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg']];
 const { taps, marks } = JSON.parse(fs.readFileSync(path.join(framesDir, 'taps.json')));
 const { W, H, dpr, band } = FORM;
-const big = form === 'ipad' ? 40 : 34;
+const big = form === 'ipad' ? 40 : form === 'duo' ? 64 : 34;
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
 body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:#f0f6fc;
@@ -47,9 +58,21 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:#f0f6fc;
 .end .logos img.mono{filter:brightness(0) invert(.92)}
 .end p[lang=en]{font-family:system-ui,-apple-system,"SF Pro Text",sans-serif;white-space:nowrap}
 .end p{position:relative;margin-top:30px;font-size:${big * 0.66}px;font-weight:600;color:#79c0ff}
+${DUO ? `
+.cap{right:auto;width:${DUO.left}px;height:${H}px;padding:0 40px 0 60px}
+.dev,.bezel{position:absolute;left:${DUO.left}px;top:${DUO.top}px;width:${DUO.bw}px;height:${DUO.bh}px}
+.dev{left:${DUO.left + 24}px;top:${DUO.top + 24}px;width:${DUO.bw - 48}px;height:${DUO.bh - 48}px;border-radius:88px;box-shadow:0 24px 50px rgba(0,0,0,.5)}
+.bezel{z-index:2}.ring{z-index:3}.end{z-index:4}
+.app{z-index:1;left:${DUO.sx}px;top:${DUO.sy}px;width:${DUO.sw}px;height:${DUO.sh}px;border-radius:0;box-shadow:none}
+.app svg{position:absolute;left:0;top:0;font-family:-apple-system,"SF Pro Text",sans-serif}
+.end .icon{width:200px;height:200px}.end h1{margin-top:26px}
+.end .logos .t{width:88px;height:88px;padding:19px}.end .logos{gap:18px;margin-top:30px}
+.end p{font-size:36px;margin-top:30px}` : ''}
 </style></head><body>
 ${CAP.map(([a, b], i) => `<div class="cap" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
-<div class="app"><img id="app"></div>
+${DUO ? `<div class="dev"></div><img class="bezel" src="${DUO.bezel}">` : ''}
+<div class="app"><img id="app">${DUO ? `<svg width="${DUO.sw}" height="${DUO.sh}"><text x="${903 * DUO.k}" y="${45.3 * DUO.k}" text-anchor="middle"
+  font-size="${15.6 * DUO.k}" font-weight="600" fill="#fff">9:41</text></svg>` : ''}</div>
 ${taps.map((_, i) => `<div class="ring" id="r${i}"></div>`).join('')}
 <div class="end" id="end"><div class="glow"></div>
   <img class="icon e1" src="${ICON}"><h1 class="e2">${END[0]}</h1>
@@ -58,7 +81,7 @@ ${taps.map((_, i) => `<div class="ring" id="r${i}"></div>`).join('')}
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
 window.render = async (t, src) => {
-  const SEG = ${JSON.stringify(SEG)}, TAPS = ${JSON.stringify(taps)}, BAND = ${band};
+  const SEG = ${JSON.stringify(SEG)}, TAPS = ${JSON.stringify(taps)}, BAND = ${band}, D = ${JSON.stringify(DUO ? { x: DUO.sx, y: DUO.sy, k: DUO.k } : null)};
   SEG.slice(0, -1).forEach((s, i) => {
     const e = SEG[i + 1];
     const inn = i === 0 ? 1 : ease((t - (s - 0.12)) / 0.3), out = clamp((e + 0.1 - t) / 0.2);
@@ -70,7 +93,7 @@ window.render = async (t, src) => {
   if (img.getAttribute('src') !== src) { img.src = src; await img.decode(); }
   TAPS.forEach((tp, i) => {
     const k = (t * 30 - tp.frame + 4) / 16, r = document.getElementById('r' + i);
-    r.style.left = tp.x + 'px'; r.style.top = (tp.y + BAND) + 'px';
+    r.style.left = (D ? D.x + tp.x * D.k : tp.x) + 'px'; r.style.top = (D ? D.y + tp.y * D.k : tp.y + BAND) + 'px';
     r.style.opacity = k < 0 || k > 1 ? 0 : (k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75) * 0.9;
     r.style.transform = 'scale(' + (0.7 + 0.5 * clamp(k)) + ')';
   });
@@ -99,7 +122,7 @@ window.render = async (t, src) => {
   });
   const [PW, PH] = FORM.px;
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-    '-vf', `crop=${PW}:${PH}:0:0,format=yuv420p`, '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '18',
+    '-vf', `crop=${PW}:${PH}:0:0,format=yuv420p`, '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', DUO ? '12' : '18',
     '-r', String(FPS), '-frames:v', String(TOTAL), '-an', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
   const stillsAt = { 45: 'home', 220: 'live', 300: 'approve', 400: 'notify', 470: 'terminal', 500: 'files', 530: 'git', 585: 'end' };
   for (let f = 0; f < TOTAL; f++) {
@@ -113,7 +136,7 @@ window.render = async (t, src) => {
   const names = ['home', 'live', 'approve', 'notify', 'tools', 'endCard'];
   fs.writeFileSync(outFile.replace(/\.mp4$/, '-timeline.json'), JSON.stringify({ fps: FPS, duration: TOTAL / FPS,
     segments: names.map((name, i) => ({ name, start: SEG[i] ?? 18, end: SEG[i + 1] ?? TOTAL / FPS, caption: CAP[i] ? CAP[i].join(' ') : null })),
-    events: marks }, null, 1));
+    events: marks, ...(DUO ? { statusGlyph: DUO.glyph } : {}) }, null, 1));
   await new Promise((r) => ff.on('close', r));
   await browser.close();
   console.log(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration,size:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames', '-of', 'compact', outFile]).toString());

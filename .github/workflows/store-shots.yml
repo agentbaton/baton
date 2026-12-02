@@ -14,7 +14,7 @@ jobs:
       - run: npm ci --ignore-scripts && (cd bridge && npm ci)
       - run: cd debug-lab/shots && mkdir -p tools && cd tools && npm init -y > /dev/null && npm i playwright@1.65.1 && npx playwright install chromium
       - run: brew install ffmpeg > /dev/null && ffmpeg -version | head -1
-      - run: debug-lab/shots/video/run.sh "$RUNNER_TEMP/out"
+      - run: debug-lab/shots/video/run.sh "$RUNNER_TEMP/out" duo
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: store-shots, path: '${{ runner.temp }}/out' }
