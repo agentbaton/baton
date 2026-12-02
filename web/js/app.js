@@ -2228,7 +2228,8 @@ function scheduleScrollBtnPosition() {
       userScrollActive = false;
       if (state.stickBottom) {
         resumeBottomWhenSettled = false;
-      } else if (resumeBottomWhenSettled) {
+      } else if (resumeBottomWhenSettled || bottomDistance() <= 1) {
+        // Also a gesture that ends at the very bottom (e.g. wheel down while already there).
         resumeBottomWhenSettled = false;
         state.stickBottom = true;
       }
@@ -2308,9 +2309,9 @@ function scheduleScrollBtnPosition() {
     }, ms);
   }
 
-  // Tap top bar to scroll to top (skip Setup/Logout links)
+  // Tap top bar to scroll to top (skip its buttons and links)
   document.querySelector('.top-bar').addEventListener('click', function (e) {
-    if (e.target.closest('.top-action')) return;
+    if (e.target.closest('button, a, input, select, [role="button"], [onclick]')) return;
     if (!state.appState.session) return;
     state.stickBottom = false;
     _scrollingToTop = true;
