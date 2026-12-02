@@ -8,7 +8,7 @@ Continúa en tu teléfono las tareas de [Claude Code](https://github.com/anthrop
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro y Pi en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
+Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi y Grok Build en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
 
 ## Inicio rápido
@@ -74,7 +74,7 @@ Después, descarga la App indicada arriba y escanea el código QR o introduce la
 
 ### Funciones principales
 
-- **Agentes populares** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro y Pi, en una sola lista.
+- **Agentes populares** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi y Grok Build, en una sola lista.
 - **Relevo en ambos sentidos** — las Sessions de tu ordenador llegan en directo al móvil, con su estado (en curso, necesita respuesta, terminada); crea proyectos y Sessions en el móvil y continúa en el ordenador.
 - **Aprobaciones y preguntas** — aprueba o rechaza llamadas a herramientas, responde preguntas y revisa planes desde el móvil.
 - **Notificaciones** — recibe un aviso cuando una Session termina o te necesita; tócalo para abrirla.

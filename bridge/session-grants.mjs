@@ -34,3 +34,13 @@ export class SessionGrants {
     }
   }
 }
+
+// "Yes, for this session": the tool, and for a command its program and a plain lowercase subcommand
+// ("git status"), as Pi does. Shell syntax, a bare program, a flag/path second or a wrapper always asks.
+export function sessionRule(t) {
+  if (t.name !== 'Bash') return { toolName: t.name };
+  const command = String(t.input.command || '').trim();
+  const [program, sub] = command.split(/\s+/);
+  return /^[\w \t./:=@%+,-]+$/.test(command) && /^[a-z]+$/.test(sub ?? '')
+    && !/^(timeout|env|nice|nohup|sudo|doas|xargs|time|command|exec|eval|stdbuf|ionice|sh|bash|zsh)$/.test(program) ? { toolName: 'Bash', ruleContent: `${program} ${sub}:*` } : null;
+}

@@ -11,7 +11,7 @@ import { BRIDGE_HOME } from './config.mjs';
 import { RpcStdio } from './rpc-stdio.mjs';
 import { finishProcess, PREWARM_MS, sessionProcess } from './turn-process.mjs';
 import { commonDirs, pickNode } from './runtime-bin.mjs';
-import { SessionGrants } from './session-grants.mjs';
+import { SessionGrants, sessionRule } from './session-grants.mjs';
 import { StreamFramer } from './stream-framer.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { sessionIndex } from './session-index.mjs';
@@ -67,16 +67,6 @@ function promptBlocks(text, vision) {
     return '';
   }).trim();
   return rest ? [{ type: 'text', text: rest }, ...images] : images;
-}
-
-// "Yes, for this session": the tool, and for a command its program and a plain lowercase subcommand
-// ("git status"), as Pi does. Shell syntax, a bare program, a flag/path second or a wrapper always asks.
-function sessionRule(t) {
-  if (t.name !== 'Bash') return { toolName: t.name };
-  const command = String(t.input.command || '').trim();
-  const [program, sub] = command.split(/\s+/);
-  return /^[\w \t./:=@%+,-]+$/.test(command) && /^[a-z]+$/.test(sub ?? '')
-    && !/^(timeout|env|nice|nohup|sudo|doas|xargs|time|command|exec|eval|stdbuf|ionice|sh|bash|zsh)$/.test(program) ? { toolName: 'Bash', ruleContent: `${program} ${sub}:*` } : null;
 }
 
 const isPrompt = (row) => row.type === 'user' && !String(row.uuid).startsWith('dsh-interrupt')
