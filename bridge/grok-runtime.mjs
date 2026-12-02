@@ -52,7 +52,7 @@ function grokBin() {
 const signedOut = () => new Error('Grok Build is not signed in: run `~/.grok/bin/agent-host login` on the computer.');
 async function call(c, method, params, timeoutMs = 60_000) {
   await c.ready;
-  const result = await c.rpc.request(method, params, { timeoutMs }).catch((error) => { throw /auth/i.test(error.message) ? signedOut() : error; });
+  const result = await c.rpc.request(method, params, { timeoutMs }).catch((error) => { throw error.rpc && /auth/i.test(error.message) ? Object.assign(signedOut(), { rpc: error.rpc }) : error; });
   const key = result?.sessionId || params.sessionId;
   if (result?.configOptions) for (const k of [key, '']) configs.set(k, result.configOptions);
   if (result?.modes) modes.set(key, result.modes.currentModeId);
@@ -101,8 +101,9 @@ function prompt(c, turn, text, streamId) {
   turn.tags.push(streamId);
   call(c, 'session/prompt', { sessionId: c.id, prompt: acpPrompt(text), _meta: { promptId: streamId, requestId: streamId } }, 0)
     .then((result) => acp.endTurn(c, turn, result.stopReason), (error) => {
-      // A refused turn (rate limit, …) says why in the Session; Grok's `data` is the reason for the user.
-      publishNotice(sid(c.id), `Grok Build: ${[error.message, typeof error.rpc?.data === 'string' && error.rpc.data].filter(Boolean).join(' — ')}`, turn.callbacks.liveTurn);
+      // A turn Grok refused (rate limit, …), not cancelled, says why; Grok's `data` is the reason for the user.
+      const why = [/^Grok Build/.test(error.message) ? error.message : `Grok Build: ${error.message}`, typeof error.rpc?.data === 'string' && error.rpc.data];
+      if (error.rpc && !turn.cancelled) publishNotice(sid(c.id), why.filter(Boolean).join(' — ').slice(0, 300), turn.callbacks.liveTurn);
       acp.endTurn(c, turn, 'error', error.message);
     });
 }
@@ -225,6 +226,7 @@ const grokInteraction = defineInteractionAdapter({
     const c = conns.get(id);
     const turn = c?.turn;
     if (!turn) return;
+    turn.cancelled = true;
     acp.cancelAsks(turn);
     if (await turn.sent.then(() => false, () => true)) return;
     if (c.turn === turn) c.rpc.notify('session/cancel', { sessionId: id });
