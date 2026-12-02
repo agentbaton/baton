@@ -8,7 +8,7 @@ Pick up your [Claude Code](https://github.com/anthropics/claude-code), [Codex](h
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
+Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 
 ## Quick Start
@@ -74,7 +74,7 @@ Then get the App above and scan the QR code or input the Start URL.
 
 ### Core
 
-- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro and Pi, all in one list
+- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build, all in one list
 - **Two-way handoff** — sessions on your computer stream live to your phone, with running / needs input / done status; start projects and sessions on your phone and carry on at your computer
 - **Approvals and questions** — approve or deny tool calls, answer questions and review plans from your phone
 - **Notifications** — get an alert when a session finishes or needs you; tap to open it
