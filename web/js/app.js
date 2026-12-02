@@ -2309,9 +2309,9 @@ function scheduleScrollBtnPosition() {
     }, ms);
   }
 
-  // Tap top bar to scroll to top (skip its buttons and links)
+  // Tap top bar to scroll to top (skip Setup/Logout links)
   document.querySelector('.top-bar').addEventListener('click', function (e) {
-    if (e.target.closest('button, a, input, select, [role="button"], [onclick]')) return;
+    if (e.target.closest('.top-action')) return;
     if (!state.appState.session) return;
     state.stickBottom = false;
     _scrollingToTop = true;

@@ -132,12 +132,14 @@ function charRect(node, offset) {
   return range.getClientRects()[0] || null;
 }
 function bottomAnchor(content, bottom) {
+  // Backwards from the end: the bottom line is usually among the last text nodes.
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  for (let node; (node = walker.nextNode());) if (node.textContent.trim()) nodes.push(node);
+  let last = content;
+  while (last.lastChild) last = last.lastChild;
+  walker.currentNode = last;
   const range = document.createRange();
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const node = nodes[i];
+  for (let node = last.nodeType === Node.TEXT_NODE ? last : walker.previousNode(); node; node = walker.previousNode()) {
+    if (!node.textContent.trim()) continue;
     range.selectNodeContents(node);
     const box = range.getBoundingClientRect();
     if (!box.height || box.top >= bottom) continue;
