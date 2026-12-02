@@ -316,8 +316,8 @@ Done:
   message blobs (`cursorDiskKV agentKv:blob:<sha256>` / `blobs`), each JSON `{role, content}`. Records keep `offset:0`, so
   every change re-reads the head (the database grows in its `-wal`; the list time is the newest of -wal mtime / `updatedAtMs`).
   Sessions without a prompt or title (a bare `session/new`) and archived ones are hidden.
-- History: one row per root entry, by position (`<id>:<i>`); a root that does not continue the previous one (compaction) is a
-  new epoch. User rows show only the `<user_query>` text (`<user_info>`, plan-mode reminders and system rows hide); assistant
+- History: one row per root entry, by position (`<id>:<epoch>:<i>`); the epoch is a hash of the first three entries, which a
+  compaction rewrites, so every reader agrees on it; a drain re-reads from what a rewritten list kept (`index.kept`). User rows show only the `<user_query>` text (`<user_info>`, plan-mode reminders and system rows hide); assistant
   text + tool calls (Shell→Bash, Read, Write, StrReplace→Edit, Grep, Glob, TodoWrite, Task→Agent, AskQuestion→AskUserQuestion,
   CreatePlan→ExitPlanMode, WebSearch, WebFetch, others `mcp__grok__*`); tool messages are results (ids = ACP toolCallIds).
   Grok stores the assistant message of a tool call together with its result, and reasoning only as signatures.
@@ -338,7 +338,8 @@ Done:
 - Baton's `/mode` (Agent/Plan/Ask, `session/set_mode`), `/model`, `/effort` (`session/set_config_option`; effort only when
   Grok offers a `thought_level` option) pickers: Grok keeps them per Session, so an existing Session is changed at once (its
   running process, else a prompt-less resume); the New Session page keeps the choice per folder in memory and applies it after
-  `session/new`. Options: the Session's last `configOptions` (one prompt-less resume reads them), else the last seen. Grok's
+  `session/new`. Options: the Session's last `configOptions` (one prompt-less resume reads them and sets the choice; a refusal is the
+  command's error), else the last seen. Grok's
   own commands come from `available_commands_update` (statusline/feedback/memory hidden).
 - Writer conflict: another live host on the lease → `grok_active_writer` takeover (SIGTERM that host). Rename (refused while
   held) writes `meta.json` `title` and ItemTable `agentHost:listingProjection.title`; delete = `agent-host sessions delete

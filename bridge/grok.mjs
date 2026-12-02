@@ -146,19 +146,22 @@ export function messageRow(m, sid, i) {
   return null;
 }
 
-// The root list only grows while a session runs; a list that does not continue the last one (compaction) is a new epoch.
+// The root list only grows while a session runs. A compaction rewrites its start, so the epoch is a function of the
+// first entries (system, context, first prompt): every reader agrees on it. Row ids carry it, so rows of a rewritten
+// list never take the place of earlier ones. `kept`: the entries a list that did not continue the last one kept.
+const epochOf = (file, ids) => crypto.createHash('sha1').update(`${file}|${ids.slice(0, 3).join()}`).digest('hex').slice(0, 12);
 export class GrokReader {
   constructor(file) {
-    Object.assign(this, { file, id: parse(file).id, ids: [], generation: 0 });
+    Object.assign(this, { file, id: parse(file).id, ids: [] });
     this.index = { count: 0, provisional: false, epoch: '' };
   }
 
   update() {
-    const ids = withStore(this.file, (s) => s.ids);
-    if (this.ids.some((id, i) => ids[i] !== id)) this.generation++;
+    const ids = withStore(this.file, (s) => s.ids), kept = this.ids.findIndex((id, i) => ids[i] !== id);
+    this.index.kept = kept < 0 ? undefined : kept;
     this.ids = ids;
     this.index.count = ids.length;
-    this.index.epoch = `${crypto.createHash('sha1').update(`${this.file}|${ids[0] || ''}`).digest('hex').slice(0, 12)}.${this.generation}`;
+    this.index.epoch = epochOf(this.file, ids);
   }
 
   get epoch() { return this.index.epoch; }
@@ -167,7 +170,7 @@ export class GrokReader {
 
   async rows(lo, hi) {
     const { extractForApp, nativeOrderKey } = await import('./extract.mjs');
-    const rows = withStore(this.file, ({ msg }) => this.ids.slice(lo, hi).map((id, k) => messageRow(msg(id), this.id, lo + k)));
+    const rows = withStore(this.file, ({ msg }) => this.ids.slice(lo, hi).map((id, k) => messageRow(msg(id), `${this.id}:${this.epoch}`, lo + k)));
     const out = [];
     for (const [k, r] of rows.entries()) if (r) out.push({ ...(await extractForApp({ ...r, message: { content: r.content, stop_reason: r.stopReason } })), orderKey: nativeOrderKey(lo + k) });
     return out;
@@ -176,7 +179,7 @@ export class GrokReader {
 
 function messages(file) {
   const { id } = parse(file);
-  return withStore(file, ({ ids, msg }) => ids.map((x, i) => messageRow(msg(x), id, i)).filter(Boolean));
+  return withStore(file, ({ ids, msg }) => ids.map((x, i) => messageRow(msg(x), `${id}:${epochOf(file, ids)}`, i)).filter(Boolean));
 }
 
 export default {

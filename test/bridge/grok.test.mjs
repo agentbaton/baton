@@ -17,7 +17,8 @@ test('grok: Merkle root → rows (prompt unwrapped, Shell → Bash, results pair
   const root = (list) => { put('f'.repeat(64), Buffer.concat(list.flatMap((id) => [Buffer.from([10, 32]), Buffer.from(id, 'hex')]))); db.prepare('INSERT OR REPLACE INTO ItemTable VALUES (?, ?)').run('agentHost:sessionManifest', JSON.stringify({ latestRootBlobIdHex: 'f'.repeat(64) })); };
   root(ids);
   const reader = new GrokReader(hostFile('s')); reader.update();
-  assert.deepEqual((await reader.rows(0, 4)).map((r) => [r.uuid, r.type, r.content.map((b) => b.text ?? `${b.name ?? 'out'}:${b.id ?? b.tool_use_id}:${b.input?.command ?? b.content}`).join()]), [['s:1', 'user', 'hi'], ['s:2', 'assistant', 'ok,Bash:c1:ls'], ['s:3', 'user', 'out:c1:a']]);
+  assert.deepEqual((await reader.rows(0, 4)).map((r) => [r.uuid.replace(/:.*:/, ':'), r.type, r.content.map((b) => b.text ?? `${b.name ?? 'out'}:${b.id ?? b.tool_use_id}:${b.input?.command ?? b.content}`).join()]), [['s:1', 'user', 'hi'], ['s:2', 'assistant', 'ok,Bash:c1:ls'], ['s:3', 'user', 'out:c1:a']]);
   const epoch = reader.epoch; root([...ids, ids[2]]); reader.update(); assert.equal(reader.epoch, epoch);
-  root([ids[0], ids[3]]); reader.update(); assert.notEqual(reader.epoch, epoch);
+  root([ids[0], ids[3]]); reader.update(); const fresh = new GrokReader(hostFile('s')); fresh.update();
+  assert.deepEqual([fresh.epoch !== epoch, fresh.epoch === reader.epoch, reader.index.kept], [true, true, 1]);
 });

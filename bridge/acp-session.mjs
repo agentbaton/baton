@@ -151,6 +151,7 @@ export function acpSessions(rt, o) {
         d.again = false;
         try { d.reader.update(); } catch { return; }
         const end = d.reader.index.count - (d.reader.index.provisional ? 1 : 0);
+        d.from = Math.min(d.from, d.reader.index.kept ?? Infinity); // a rewritten list (Grok compaction): from what it kept
         const { id } = o.parse(file);
         const rows = await d.reader.rows(d.from, end);
         o.rows?.(id, rows, end, d);

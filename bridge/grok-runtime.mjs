@@ -45,8 +45,7 @@ function recOf(id) {
 function grokBin() {
   if (bin && fs.existsSync(bin)) return bin;
   const dirs = [process.env.GROK_BIN_DIR, path.join(os.homedir(), '.grok', 'bin')].filter(Boolean);
-  let found = null;
-  ['agent-host', 'grok', 'agent'].some((name) => /\[unified\]|^grok /.test((found = findRuntimeBin(name, [], '2.0.0', dirs))?.version));
+  const found = ['agent-host', 'grok', 'agent'].reduce((f, name) => f || [findRuntimeBin(name, [], '2.0.0', dirs)].find((r) => /\[unified\]|^grok /.test(r?.version)), null);
   return (bin = found?.bin || '') || Promise.reject(new Error('Grok Build (agent-host 2.x) was not found on this device.'));
 }
 
@@ -61,10 +60,12 @@ async function call(c, method, params, timeoutMs = 60_000) {
 }
 const optionOf = (options, name) => options?.find((o) => (name === 'model' ? o.id === 'model' : o.category === 'thought_level' || o.id === 'reasoning_effort'));
 // Grok keeps mode, model and effort per Session itself.
-async function configure(c, choice = {}) {
-  if (choice.mode) await call(c, 'session/set_mode', { sessionId: c.id, modeId: choice.mode }).then(() => modes.set(c.id, choice.mode), (e) => console.error(`[grok] mode: ${e.message}`));
+// `strict`: a refusal is the command's error (else it is logged and the new Session starts with Grok's default).
+async function configure(c, choice = {}, strict = false) {
+  const fail = (name) => (e) => { if (strict) throw e; console.error(`[grok] ${name}: ${e.message}`); };
+  if (choice.mode) await call(c, 'session/set_mode', { sessionId: c.id, modeId: choice.mode }).then(() => modes.set(c.id, choice.mode), fail('mode'));
   for (const name of ['model', 'effort']) {
-    if (choice[name]) await call(c, 'session/set_config_option', { sessionId: c.id, configId: optionOf(configs.get(c.id), name)?.id || name, value: choice[name] }).catch((e) => console.error(`[grok] ${name}: ${e.message}`));
+    if (choice[name]) await call(c, 'session/set_config_option', { sessionId: c.id, configId: optionOf(configs.get(c.id), name)?.id || name, value: choice[name] }).catch(fail(name));
   }
 }
 
@@ -249,14 +250,19 @@ const grokInteraction = defineInteractionAdapter({
   async localCommand({ nativeSessionId: id, cwd, text }) {
     const [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S+)\s*$/) || [];
     if (!name) return null;
-    const offered = (await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name })).find((o) => o.value === value);
-    if (!offered) throw new Error(`Grok Build offers no ${name} "${value}" here.`);
+    // Checked and set on one process: the running one, else one prompt-less resume (it also reads the options).
+    const apply = async (s) => {
+      const offered = (await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name })).find((o) => o.value === value);
+      if (!offered) throw new Error(`Grok Build offers no ${name} "${value}" here.`);
+      if (s) await configure(s, { [name]: value }, true);
+      else newChoices.set(cwd, { ...newChoices.get(cwd), [name]: value });
+      return `${name[0].toUpperCase()}${name.slice(1)}: **${offered.label}**`;
+    };
     const c = conns.get(id);
-    if (!id) newChoices.set(cwd, { ...newChoices.get(cwd), [name]: value });
-    else if (c) await c.loaded.then(() => configure(c, { [name]: value }));
-    else if (await this.heldElsewhere(id)) throw new Error('Grok Build has this session open elsewhere; change it there.');
-    else await withSession(id, (s) => configure(s, { [name]: value }));
-    return `${name[0].toUpperCase()}${name.slice(1)}: **${offered.label}**`;
+    if (!id) return apply();
+    if (c) return c.loaded.then(() => apply(c));
+    if (await this.heldElsewhere(id)) throw new Error('Grok Build has this session open elsewhere; change it there.');
+    return withSession(id, apply);
   },
 
   shutdown: () => Promise.all([...conns.values()].map(close)),
