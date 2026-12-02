@@ -40,7 +40,9 @@ const T = {
     if (document.documentElement) apply(); else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); apply(); } }).observe(document, { childList: true });
     document.addEventListener('DOMContentLoaded', () => { const el = document.createElement('style');
       el.textContent = '*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}'
-        + '.runtime-mark-mono .runtime-icon{visibility:visible!important;filter:brightness(0) invert(.92)}.runtime-mark-mono::before{display:none!important}';
+        + '.runtime-mark-mono .runtime-icon{visibility:visible!important;filter:brightness(0) invert(.92)}.runtime-mark-mono::before{display:none!important}'
+        // The wide-layout banner ignores the right rail (style.css .inapp-stack padding): keep it off the status column.
+        + 'html[data-vbar="right"] .inapp-stack{padding-right:calc(var(--sar) + 12px)!important}';
       document.head.append(el); });
   }, DUO);
   await ctx.addInitScript((l) => { localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
