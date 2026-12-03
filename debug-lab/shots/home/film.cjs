@@ -68,11 +68,11 @@ const TRACKS = PORTRAIT ? (() => {
   return {
     mac: [P(0, 'mac', 0, 756, 491, macW), P(0.35, 'mac', 1, 756, 491, macW), P(1.0, 'mac', 1, 756, 491, macW), A(1.8, 'mac', 1, MOPEN, 0.45),
       A(5.2, 'mac', 1, MOPEN, 0.45), A(5.75, 'mac', 0, MOPEN, 0.41, -200), A(30.4, 'mac', 0, whole('mac'), sw('mac'), 160), A(30.85, 'mac', 1, whole('mac'), sw('mac')), A(31.2, 'mac', 1, whole('mac'), sw('mac')),
-      A(31.9, 'mac', 1, MREL, 0.463), A(36.4, 'mac', 1, MREL, 0.463), A(36.85, 'mac', 0, MREL, 0.42)],
+      A(31.9, 'mac', 1, MREL, 0.463), A(36.6, 'mac', 1, MREL, 0.463), A(36.95, 'mac', 0, MREL, 0.42)],
     phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), P(7.9, 'phone', 1, 201, 614),
       P(20.2, 'phone', 1, 201, 614), P(20.7, 'phone', 0, 201, 614, 1, -200)],
-    ipad: [A(20.2, 'ipad', 0, whole('ipad'), sw('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), sw('ipad')), A(21.0, 'ipad', 1, whole('ipad'), sw('ipad')), A(21.35, 'ipad', 1, whole('ipad'), sw('ipad'), 0, IPC),
-      A(21.85, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.2, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.8, 'ipad', 1, MERM, 0.555, 0, IPC),
+    ipad: [A(20.2, 'ipad', 0, whole('ipad'), sw('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), sw('ipad')), A(21.0, 'ipad', 1, whole('ipad'), sw('ipad')),
+      A(21.6, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.2, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.8, 'ipad', 1, MERM, 0.555, 0, IPC),
       A(26.9, 'ipad', 1, MERM, 0.555, 0, IPC), A(27.2, 'ipad', 0, MERM, 0.555, -200, IPC)],
     duoOut: [A(26.9, 'duoOut', 0, whole('duoOut'), sw('duoOut'), 200), A(27.2, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
       ...fold(sw('duoIn'))],
@@ -80,8 +80,8 @@ const TRACKS = PORTRAIT ? (() => {
       A(29.0, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.4, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.8, 'duoIn', 0, DUO, 0.385, -200, DUC)],
   };
 })() : {
-  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), K(5.2, 'mac'), K(5.75, 'mac', 0, -260), K(30.4, 'mac', 0, 220), K(30.85, 'mac'), K(36.4, 'mac'),
-    { ...K(36.85, 'mac', 0, 80, BOTH, 0.98) }],
+  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), K(5.2, 'mac'), K(5.75, 'mac', 0, -260), K(30.4, 'mac', 0, 220), K(30.85, 'mac'), K(36.6, 'mac'),
+    { ...K(36.95, 'mac', 0, 80, BOTH, 0.98) }],
   phone: [K(5.2, 'phone', 0, 260), K(5.75, 'phone'), K(20.2, 'phone'), K(20.7, 'phone', 0, -260)],
   ipad: [K(20.2, 'ipad', 0, 260), K(20.7, 'ipad'), K(26.9, 'ipad'), K(27.2, 'ipad', 0, -220)],
   duoOut: [K(26.9, 'duoOut', 0, 260), K(27.2, 'duoOut'), K(27.4, 'duoOut'), ...fold(DEV.duoIn.s)],
@@ -91,7 +91,7 @@ const TRACKS = PORTRAIT ? (() => {
 const START = { phone: 7.6, ipad: 20.2, duoIn: 27.9, mac: 30.6 };
 const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: 'mac', duoOut: 'duo-outer' };
 const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.parse(fs.readFileSync(path.join(root, d, 'taps.json')))]));
-const SEG = [[0, 5.2], [5.2, 11.6], [11.6, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.4], [36.4, 40.15]];
+const SEG = [[0, 5.2], [5.2, 11.6], [11.6, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.95], [36.95, 40.15]];
 const CAP = {
   en: [['Start on', 'your computer'], ['Pick it up', 'on your phone'], ['Approve from', 'anywhere'], ['Live,', 'both ways'],
     ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'], ['Works with the agents', 'you already use']],
@@ -276,7 +276,7 @@ ${devHtml('duoOut', `<img class="app" id="duoOutapp"><svg class="clk" style="pos
 <div class="layer end" id="end"><img class="icon" src="${ICON}"><h2>Baton</h2><p${lang === 'en' ? ' lang="en"' : ''}>${L.tag}</p>
   <div class="plats">${[['p-apple', 'iOS'], ['p-android', 'Android'], ['p-mac', 'Mac'], ['p-win', 'Windows'], ['p-linux', 'Linux']].map(([s, n]) => `<div class="plat"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}</div>`).join('')}</div></div>
 <script>
-const WIN = ${JSON.stringify(WIN)}, DEV = ${JSON.stringify(DEV)}, TRACKS = ${JSON.stringify(TRACKS)}, START = ${JSON.stringify(START)}, META = ${JSON.stringify(Object.fromEntries(Object.entries(meta).map(([k, m]) => [k, { taps: m.taps, frames: m.frames, vh: m.vh, keys: m.keys, rowB: m.rowB }])))};
+const WIN = ${JSON.stringify(WIN)}, DEV = ${JSON.stringify(DEV)}, TRACKS = ${JSON.stringify(TRACKS)}, START = ${JSON.stringify(START)}, META = ${JSON.stringify(Object.fromEntries(Object.entries(meta).map(([k, m]) => [k, { taps: m.taps, frames: m.frames, vh: m.vh, keys: m.keys, rowB: m.rowB, marks: m.marks }])))};
 const PT = ${PORTRAIT}, UNFOLD = ${JSON.stringify(UNFOLD)}, DIRS = ${JSON.stringify(DIRS)}, SEG = ${JSON.stringify(SEG)}, OPEN = ${JSON.stringify(OPEN)}, RELAY = ${JSON.stringify(RELAY)}, PROMPT = ${JSON.stringify(PROMPT)};
 const TYPED1 = 'Yes, commit and push it.', RESUME = 'claude --resume ${SID}', DESK = ${JSON.stringify(L.desk)};
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -285,13 +285,14 @@ const lerp = (a, b, k) => a + (b - a) * k;
 function track(k, t) {
   const tr = TRACKS[k]; if (t <= tr[0].t) return tr[0]; if (t >= tr[tr.length - 1].t) return tr[tr.length - 1];
   for (let i = 0; i < tr.length - 1; i++) if (t <= tr[i + 1].t) { const a = tr[i], b = tr[i + 1], e = ease((t - a.t) / (b.t - a.t));
-    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e), c: b.c || a.c || 0, k: lerp(a.k || 0, b.k || 0, e) }; }
+    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e), c: b.c || a.c || 0, k: lerp(a.k || 0, b.k || 0, Math.min(1, e * 3)) }; }
 }
 const imgs = {};
 async function setImg(id, src) { const el = document.getElementById(id); if (el.getAttribute('src') !== src) { el.src = src; imgs[id] = el.decode().catch(() => {}); await imgs[id]; } }
 function frameOf(k, t) { const n = Math.max(0, Math.min(META[k].frames - 1, Math.round((t - (START[k] || 0)) * 30))); return DIRS[k] + '/f' + String(n).padStart(4, '0') + '.png'; }
 function ringsAt(k, t) { (META[k].taps || []).forEach((tp, i) => { const r = document.getElementById(k + '-r' + i); if (!r) return;
-  const q = ((t - START[k]) * 30 - tp.frame + 9) / 16, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
+  const mk = META[k].marks || {}, send = tp.frame === mk.send || tp.frame === mk.send2, closes = tp.frame === mk.takeover || tp.frame === mk.yes;
+  const lead = send ? 13 : 9, dur = closes ? lead + 1 : lead + 7, q = ((t - START[k]) * 30 - tp.frame + lead) / dur, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
   r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')'; }); }
 const kbPan = (top, n) => { const rb = META.phone.rowB && META.phone.rowB[n]; return !rb || top >= 873 ? 0 : Math.min(0, top - 6 - rb); };
 const phoneN = (t) => Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30)));
@@ -314,10 +315,10 @@ window.render = async (t) => {
     const hinge = (x, y, deg) => ' translate(' + x + 'px,' + y + 'px) perspective(9000px) rotateY(' + deg + 'deg) translate(' + -x + 'px,' + -y + 'px)';
     const open = a > -0.1 && a < 1, p1 = ease(clamp(a / .45)), p2 = ease(clamp((a - .45) / .55));
     inn.style.clipPath = open ? 'inset(0 0 0 ' + hx + 'px)' : 'none';
-    if (open && a < .45) { out.style.transform += hinge(O.body[0], O.body[1] + O.body[3] / 2, -90 * p1); out.style.filter = 'brightness(' + (1 - .55 * p1) + ')'; } else out.style.filter = '';
+    if (open && a < .45) { out.style.transform += hinge(O.body[0], O.body[1] + O.body[3] / 2, -90 * p1); out.style.filter = 'brightness(' + (1 - .55 * p1) + ')'; out.style.opacity = 1 - .75 * clamp((p1 - .75) / .25); } else out.style.filter = '';
     L.style.opacity = open && a >= .45 ? 1 : 0; L.style.visibility = open && a >= .45 ? 'visible' : 'hidden';
     if (open && a >= .45) { L.style.transform = inn.style.transform + hinge(hx, cy, 90 * (1 - p2)); L.style.clipPath = 'inset(0 ' + (D.w - hx) + 'px 0 0)';
-      L.style.filter = 'brightness(' + (.45 + .55 * p2) + ')'; waits.push(setImg('duoInLapp', frameOf('duoIn', t))); } }
+      L.style.filter = 'brightness(' + (.45 + .55 * p2) + ')'; L.style.opacity = .25 + .75 * clamp(p2 / .25); waits.push(setImg('duoInLapp', frameOf('duoIn', t))); } }
   // Phone keyboard: where the recorded viewport ended that frame; the key just typed lights up.
   { const n = Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30))), kb = document.getElementById('kbd');
     const top = META.phone.vh ? META.phone.vh[n] : 874; kb.style.top = top + 'px'; document.getElementById('phoneapp').style.transform = 'translateY(' + kbPan(top, n) + 'px)'; kb.style.display = t >= START.phone && top < 873 ? 'block' : 'none';
@@ -350,9 +351,9 @@ window.render = async (t) => {
   document.getElementById('mapp').textContent = relay && t >= 34.1 ? 'Baton' : 'Terminal';
   // The agents, then the end card.
   const ag = document.getElementById('agents'), en = document.getElementById('end');
-  ag.style.opacity = Math.min(ease((t - 36.5) / .45), 1 - ease((t - 39.85) / .35));
-  ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 36.6 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
-  ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 37.5 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
+  ag.style.opacity = Math.min(ease((t - 36.85) / .45), 1 - ease((t - 39.85) / .35));
+  ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 36.95 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
+  ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 37.8 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
   en.style.opacity = ease((t - 40.1) / .35);
   [...en.children].forEach((el, i) => { const k = ease((t - 40.15 - i * .1) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
   await Promise.all(waits);
