@@ -749,25 +749,29 @@ export function openFile(absPath, displayName, lineHint, matchId, options) {
   return true;
 }
 
-async function showAttachment(key, again) {
+async function showAttachment(key, again, uncached) {
   const token = ++_fileRequestToken;
   let pdfFallbackUrl = '';
   let cachedPdf = false;
+  let usedCache = false;
   try {
     if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error('Invalid file key');
     const office = officeKind(key);
     if (office) return await showOfficeAttachment(key, office, token);
-    const blob = await cachedAttachmentBlob(key);
+    // Media plays from the stored copy as before.
+    const blob = !uncached && !/^(video|audio)\//.test(previewType(key)) && await cachedAttachmentBlob(key);
     if (token !== _fileRequestToken) return;
+    usedCache = !!blob;
     const file = blob
-      ? { name: _view?.name || key, size: blob.size, previewType: previewType(key), blob }
+      ? { name: _view?.name || key, size: blob.size, contentType: blob.type, previewType: previewType(key), blob }
       : await transfer.fileInfo(key, _view?.name);
     if (token !== _fileRequestToken) return;
     document.getElementById('fileOverlayTitle').textContent = file.name;
     if (isTextAttachment(file)) {
       // Documents are read whole for their preview; other text only as far as the code view shows it.
       const shown = Math.min(file.size, SOURCE_LIMIT);
-      const content = isPreviewable(file.name) || file.blob ? { text: await attachmentText(key, file), truncated: false }
+      const content = file.blob ? { text: await file.blob.text(), truncated: false }
+        : isPreviewable(file.name) ? { text: await attachmentText(key, file), truncated: false }
         : file.url ? await readAttachmentText(file.url, SOURCE_LIMIT) : { truncated: file.size > shown,
           text: shown ? new TextDecoder().decode(await transfer.range(key, 0, shown, file.stored)) : '' };
       if (token !== _fileRequestToken) return;
@@ -823,17 +827,16 @@ async function showAttachment(key, again) {
       _objectUrl = objectUrl;
       return;
     } else if (/^(video|audio)\//.test(file.previewType)) {
-      const local = file.blob ? URL.createObjectURL(file.blob.slice(0, file.blob.size, file.previewType)) : '';
-      const src = escapeAttachment(local || await mediaUrl(file, { refresh: attachmentAgain(key) }));
-      if (token !== _fileRequestToken) { if (local) URL.revokeObjectURL(local); return; }
-      if (file.previewType.startsWith('video/')) showVideoBody(src);
-      else setBody('<audio controls preload="metadata" src="' + src + '"></audio>');
-      _objectUrl = local;
-      return;
+      const src = escapeAttachment(await mediaUrl(file, { refresh: attachmentAgain(key) }));
+      if (token !== _fileRequestToken) return;
+      if (file.previewType.startsWith('video/')) return showVideoBody(src);
+      preview = '<audio controls preload="metadata" src="' + src + '"></audio>';
     }
     setBody(preview);
   } catch (error) {
     if (token !== _fileRequestToken) return;
+    // A cached copy that no longer reads is a miss.
+    if (usedCache) return showAttachment(key, again, true);
     const next = !again && error.message === 'File not found' && uploadAgain(_downloadTarget, _view?.options.local);
     if (next) {
       return next.then(key => token === _fileRequestToken && showAttachment(key, true), retry => {
@@ -867,7 +870,9 @@ async function downloadAttachment(key, file) {
 // A stored file's whole text: a cached copy (this device's own upload included), else one download.
 async function attachmentText(key, file) {
   const blob = await cachedAttachmentBlob(key);
-  if (blob) return blob.text();
+  if (blob) {
+    try { return await blob.text(); } catch { /* unreadable: download it */ }
+  }
   file ||= await transfer.fileInfo(key, _view?.name);
   const bytes = file.size ? await transfer.bytes(key, file.sealed) : new Uint8Array();
   cacheAttachment(key, file.name, bytes);

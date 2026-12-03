@@ -40,13 +40,15 @@ async function store(mode) {
 
 const scoped = key => state.SERVER + '|' + state.KEY + '|' + key;
 
-// Files uploaded from this page: open at once, even before their IndexedDB write has finished.
+// Files uploaded from this page, until their IndexedDB copy is written (a picked File stops
+// reading once the original changes; the stored copy keeps the uploaded bytes).
 const uploads = new Map();
 
 export function rememberUpload(key, name, file) {
-  if (file.size > MAX_FILE_BYTES) return;
-  uploads.set(scoped(key), { name, data: file });
-  cacheAttachment(key, name, file);
+  if (file.size > MAX_FILE_BYTES || /^(video|audio)\//.test(file.type)) return;
+  const id = scoped(key);
+  uploads.set(id, { name, data: file });
+  cacheAttachment(key, name, file).finally(() => uploads.delete(id));
 }
 
 async function cachedEntry(key) {
@@ -81,8 +83,8 @@ export async function cachedAttachment(key) {
 // transfer (detach) it while the database opens.
 export function cacheAttachment(key, name, data) {
   const blob = data instanceof Blob ? data : new Blob([data]);
-  if (blob.size > MAX_FILE_BYTES) return;
-  (async () => {
+  if (blob.size > MAX_FILE_BYTES) return Promise.resolve();
+  return (async () => {
     const files = await store('readwrite');
     files.put({ key: scoped(key), name, size: blob.size, lastAccessAt: Date.now(), data: blob });
     // Newest first; everything past its kind's budget goes. The new entry is the newest, so it stays.
