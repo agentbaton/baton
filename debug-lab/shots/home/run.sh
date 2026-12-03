@@ -34,6 +34,7 @@ cd "$L/home"
 for lang in $LANGS; do
   F="$OUT/frames-$lang"; rm -rf "$F"
   for s in phone ipad duo duo-outer mac; do node record.cjs $lang $s "$F/$s"; done
-  for th in dark light; do THEME=$th node film.cjs $lang "$F" "$OUT/home-$lang-$th-master.mp4"; done
+  for th in ${THEMES:-dark light}; do for fm in ${FORMATS:-wide portrait}; do
+    FORMAT=$fm THEME=$th node film.cjs $lang "$F" "$OUT/home-$lang-$th-$fm-master.mp4"; done; done
   rm -rf "$F"
 done

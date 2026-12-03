@@ -120,7 +120,17 @@ const later = (pushId) => [
     if (realWait) await page.waitForTimeout(realWait);
     await syncAnims(vt);
     await page.screenshot({ path: path.join(outDir, `f${String(f).padStart(4, '0')}.png`) });
+    vhs.push(vh); keys.push(key); key = '';
     f++;
+  }
+  // iPhone: the on-screen keyboard. On iOS, WebKit pans the page up with the keyboard so the focused composer stays
+  // just above it (ws.js _webKitPans); Chromium has no keyboard, so the page keeps its full size and the film pans the
+  // frame and draws the keyboard. vh = where the keyboard's top edge is, per frame.
+  const KB = 336;
+  let vh = F.vh, key = '';
+  const vhs = [], keys = [];
+  async function keyboard(open) {
+    for (let i = 1; i <= 8; i++) { const k = 1 - Math.pow(1 - i / 8, 3); vh = Math.round(open ? F.vh - KB * k : F.vh - KB + KB * k); await frame(20); }
   }
   const until = async (n, realWait) => { while (f < n) await frame(realWait); };
   // Timers of a request that arrives between two frames (a few ms of clock, not recorded).
@@ -155,13 +165,15 @@ const later = (pushId) => [
   if (scene === 'phone') {
     const L = later(pushUse.content[0].id);
     const [commitUse, commitResult] = turn2;
-    const typeIn = async (text) => { for (const ch of text) { await page.keyboard.insertText(ch); await until(f + (/[一-鿿]/.test(ch) ? 2 : 1)); } };
+    const typeIn = async (text) => { for (const ch of text) { key = ch; await page.keyboard.insertText(ch); await until(f + (/[一-鿿]/.test(ch) ? 2 : 1)); } };
     await until(12, 25);
     mark('compose'); await tap(page.locator('#msg-input'));
-    await until(15); await typeIn(T.commit);
-    await until(48);
+    await keyboard(true);
+    await until(22); await typeIn(T.commit);
+    await until(Math.max(f + 2, 48));
     mark('send'); await tap(page.locator('#send-btn'));
-    await frame(60); await frame(40);
+    await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('input-bar')?.classList.remove('kb-up'); });
+    await keyboard(false);
     await until(81, 25);
     mark('takeover'); await tap(page.locator('#codexTakeoverConfirm'));
     await frame(60);
@@ -182,10 +194,12 @@ const later = (pushId) => [
     await until(216); await push('stream_end', { continued: false });
     await until(234);
     mark('compose2'); await tap(page.locator('#msg-input'));
-    await until(236); await typeIn(T.reply);
-    await until(258);
+    await keyboard(true);
+    await until(244); await typeIn(T.reply);
+    await until(Math.max(f + 2, 262));
     mark('send2'); await tap(page.locator('#send-btn'));
-    await frame(40);
+    await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('input-bar')?.classList.remove('kb-up'); });
+    await keyboard(false);
     turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
     seq = 0;
     await until(261);
@@ -226,6 +240,6 @@ const later = (pushId) => [
       name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use' })]);
     await until(180, 25);
   }
-  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f }));
+  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB }));
   await browser.close();
 })();

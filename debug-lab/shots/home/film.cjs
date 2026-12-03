@@ -32,7 +32,14 @@ const DEV = {
   duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.3561, r: 110 },
   duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.3929, r: 130 },
 };
-const CX = 1185, CY = 540;
+// FORMAT=wide (1920×1080: caption column left, device right) or portrait (1080×1350 phone cut: caption on top, one
+// device large below it, zoomed so App text is ≥ 1.75 video px per pt, i.e. ~9.5 CSS px for 15 pt text at 390 px wide).
+const PORTRAIT = process.env.FORMAT === 'portrait';
+const W = PORTRAIT ? 1080 : 1920, H = PORTRAIT ? 1350 : 1080;
+if (PORTRAIT) { const k = 1.75; for (const [d, b] of [['mac', 2], ['phone', 3], ['ipad', 2], ['duoIn', 3], ['duoOut', 3]]) DEV[d].s = k / b; }
+const CX = PORTRAIT ? 540 : 1185, CY = PORTRAIT ? 808 : 540;
+// The MacBook's windows (pt): the terminal at the start and in the relay, and the Baton window.
+const WIN = PORTRAIT ? { open: [40, 70, 540, 860], relay: [40, 70, 540, 860], baton: [330, 110] } : { open: [356, 76, 800, 800], relay: [24, 64, 660, 760], baton: [335, 88] };
 const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
 const ptAt = (d, x, y) => [d.hole[0] + x * d.hole[2] / d.pt[0], d.hole[1] + y * d.hole[3] / d.pt[1]];
 // Keyframes per device: t, focus point (bezel px), scale, canvas point, opacity.
@@ -40,7 +47,22 @@ const K = (t, d, o = 1, dx = 0, f = null, sm = 1) => ({ t, f: f || center(DEV[d]
 const TERM_C = ptAt(DEV.mac, 24 + 330, 64 + 380); // terminal window centre (relay layout)
 const TERM_O = ptAt(DEV.mac, 756, 470); // terminal window centre (opening layout)
 const BOTH = ptAt(DEV.mac, 760, 470); // the Baton window (relay layout)
-const TRACKS = {
+const TRACKS = PORTRAIT ? (() => {
+  const fit = (d, w) => w / DEV[d].body[2] / DEV[d].s; // scale multiplier that shows the whole body w px wide
+  const P = (t, d, o, x, y, sm = 1, dx = 0) => ({ t, f: ptAt(DEV[d], x, y), s: DEV[d].s * sm, x: CX + dx, y: CY, o });
+  const macW = fit('mac', 880), phW = 880 / DEV.phone.body[3] / DEV.phone.s;
+  const T = [300, 640], B = [330 + 225, 110 + 430]; // terminal lines near its prompt; the Baton window's chat column
+  return {
+    mac: [P(0, 'mac', 0, 756, 491, macW), P(0.35, 'mac', 1, 756, 491, macW), P(1.0, 'mac', 1, 756, 491, macW), P(1.8, 'mac', 1, ...T),
+      P(5.2, 'mac', 1, ...T), P(5.75, 'mac', 0, ...T, 0.9, -200), P(30.4, 'mac', 0, 756, 491, macW, 160), P(30.85, 'mac', 1, 756, 491, macW),
+      P(31.4, 'mac', 1, ...T), P(34.0, 'mac', 1, ...T), P(34.6, 'mac', 1, ...B), P(36.4, 'mac', 1, ...B), P(36.85, 'mac', 0, ...B, 0.9)],
+    phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), P(7.9, 'phone', 1, 201, 614),
+      P(20.2, 'phone', 1, 201, 614), P(20.7, 'phone', 0, 201, 614, 1, -200)],
+    ipad: [P(20.2, 'ipad', 0, 840, 420, 1, 200), P(20.7, 'ipad', 1, 840, 420), P(26.4, 'ipad', 1, 840, 420), P(26.8, 'ipad', 0, 840, 420, 1, -200)],
+    duoOut: [P(26.4, 'duoOut', 0, 233, 300), P(26.8, 'duoOut', 1, 233, 300), P(27.35, 'duoOut', 1, 233, 300), P(27.6, 'duoOut', 0, 233, 300)],
+    duoIn: [P(27.35, 'duoIn', 0, 662, 300), P(27.6, 'duoIn', 1, 662, 300), P(30.4, 'duoIn', 1, 662, 300), P(30.8, 'duoIn', 0, 662, 300)],
+  };
+})() : {
   mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), { ...K(4.6, 'mac', 1, 100, TERM_O, 1.1) }, { ...K(5.2, 'mac', 1, 100, TERM_O, 1.1) },
     { ...K(5.75, 'mac', 0, -260, TERM_O, 1.05) }, K(30.4, 'mac', 0, 220), K(30.85, 'mac'), { ...K(31.3, 'mac', 1, 0, TERM_C, 1.32) },
     { ...K(34.0, 'mac', 1, 0, TERM_C, 1.32) }, { ...K(34.65, 'mac', 1, 80, BOTH, 1.12) }, { ...K(36.4, 'mac', 1, 80, BOTH, 1.12) },
@@ -97,6 +119,13 @@ const RELAY = [
   [33.7, `<div class="cl">${L.deskReply}</div>`],
   [34.05, '<div class="cl ok"><b>Update</b>(CHANGELOG.md)</div><div class="cr">Updated CHANGELOG.md with 2 additions</div>'],
 ];
+const KEYS = [['QWERTYUIOP'], ['ASDFGHJKL'], ['⇧', 'ZXCVBNM', '⌫']];
+const KBD = `<div class="kbd" id="kbd"><div class="sug">${lang === 'zh' ? '<span id="cand"></span><span>的</span><span>了</span>' : '<span>“I”</span><span>The</span><span>I’m</span>'}</div>`
+  + `<div class="row">${[...'QWERTYUIOP'].map((c) => `<span class="k" data-k="${c}">${c.toLowerCase()}</span>`).join('')}</div>`
+  + `<div class="row">${[...'ASDFGHJKL'].map((c) => `<span class="k" data-k="${c}">${c.toLowerCase()}</span>`).join('')}</div>`
+  + `<div class="row"><span class="k s w">⇧</span>${[...'ZXCVBNM'].map((c) => `<span class="k" data-k="${c}">${c.toLowerCase()}</span>`).join('')}<span class="k s w">⌫</span></div>`
+  + `<div class="row"><span class="k s w">123</span><span class="k s w">${lang === 'zh' ? '中' : '🙂'}</span><span class="k sp" data-k=" ">${lang === 'zh' ? '空格' : 'space'}</span><span class="k s rt">${lang === 'zh' ? '换行' : 'return'}</span></div>`
+  + '<div class="bot"><span>🌐</span><span>🎙</span></div></div>';
 const status = (w, cls) => `<div class="sb ${cls}"><span class="tm">9:41</span><span class="ic">
   <svg width="19" height="12" viewBox="0 0 19 12"><rect x="0" y="7.5" width="3" height="4.5" rx=".7"/><rect x="5" y="5" width="3" height="7" rx=".7"/><rect x="10" y="2.5" width="3" height="9.5" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg>
   <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
@@ -109,17 +138,26 @@ const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="$
 const rings = (k) => meta[k].taps.map((_, i) => `<div class="ring" id="${k}-r${i}"></div>`).join('');
 const html = `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
-body{width:1920px;height:1080px;overflow:hidden;position:relative;color:${P.text};--bg:${P.bg};font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
+body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text};--bg:${P.bg};font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
   background:radial-gradient(1000px 560px at 50% 46%,${P.glow},transparent 70%),radial-gradient(700px 420px at 64% 52%,${P.glow2},transparent 70%),${P.bg}}
-#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%),linear-gradient(180deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%);-webkit-mask-composite:source-in;mask-composite:intersect}
+#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%),linear-gradient(180deg,transparent ${PORTRAIT ? '23%' : '8%'},#000 ${PORTRAIT ? '27%' : '10.5%'},#000 89.5%,transparent 92%);-webkit-mask-composite:source-in;mask-composite:intersect}
 .cap{position:absolute;left:170px;width:470px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
   font-weight:800;font-size:76px;line-height:1.1;letter-spacing:-.02em;opacity:0;z-index:5;white-space:nowrap}
-.cap.top{left:0;width:1920px;height:auto;top:150px}
+.cap.top{left:0;width:${W}px;height:auto;top:${PORTRAIT ? 120 : 150}px}
 .cap em,.end h2 em{font-style:normal;background:linear-gradient(100deg,${P.accent} 10%,${P.accent2} 90%);-webkit-background-clip:text;color:transparent}
 .dev{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;filter:drop-shadow(0 40px 60px ${P.shadow})}
 .dev .scr{position:absolute;overflow:hidden;background:#000}
 .dev .pt{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#0d1117}
 .dev .pt>img.app{position:absolute;left:0;top:0;width:100%;height:100%}
+/* iOS keyboard (dark), drawn where the App's shrunk viewport ends, like the lock screen */
+.kbd{position:absolute;left:0;width:402px;height:336px;background:#2b2b2d;z-index:7;padding:6px 3px 0;font:400 22px -apple-system,"SF Pro Text",sans-serif;color:#fff}
+.kbd .sug{display:flex;height:40px;margin:0 3px 6px;align-items:center;color:#e6e6e6;font-size:17px}
+.kbd .sug span{flex:1;text-align:center;border-right:1px solid #48484a}.kbd .sug span:last-child{border:0}
+.kbd .row{display:flex;justify-content:center;gap:6px;margin:0 0 11px}
+.kbd .k{width:33px;height:43px;border-radius:5px;background:#6b6b6e;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.kbd .k.s{background:#464649;font-size:16px}.kbd .k.w{width:45px}.kbd .k.sp{width:188px;font-size:16px}.kbd .k.rt{width:88px;font-size:16px}
+.kbd .k.on{background:#a6a6a9}
+.kbd .bot{display:flex;justify-content:space-between;padding:4px 24px 0;font-size:24px;color:#d0d0d0}
 .dev img.bz{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.38);box-shadow:0 0 0 2px rgba(255,255,255,.6);opacity:0;z-index:9}
 .sb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;color:#fff;fill:#fff;font-weight:600;z-index:8}
@@ -179,26 +217,26 @@ body{width:1920px;height:1080px;overflow:hidden;position:relative;color:${P.text
 .tabs .plus{color:#8b949e;font-size:18px;padding:0 10px 6px}
 .bwin img{display:block;width:850px;height:722px}
 .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:4}
-.tiles{display:flex;gap:22px;margin-top:150px}
-.tiles .t{width:120px;height:120px;padding:24px;border-radius:32px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border}}
+.tiles{display:flex;gap:${PORTRAIT ? 16 : 22}px;margin-top:150px}
+.tiles .t{width:${PORTRAIT ? 84 : 120}px;height:${PORTRAIT ? 84 : 120}px;padding:${PORTRAIT ? 17 : 24}px;border-radius:32px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border}}
 .tiles img{display:block;width:100%;height:100%;object-fit:contain}.tiles img.mono{filter:${P.mono}}
-.pcs{display:flex;gap:26px;margin-top:64px}
+.pcs{display:flex;gap:26px;margin-top:64px;flex-wrap:wrap;justify-content:center;max-width:${W - 200}px}
 .pc2{display:flex;align-items:center;gap:14px;padding:16px 26px;border-radius:18px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border};color:${P.text};font-size:26px;font-weight:600}
 .pc2 svg{width:34px;height:34px;color:${P.muted};fill:currentColor}.pc2 i{width:11px;height:11px;border-radius:50%;background:#3fb950;margin-left:4px}
 .end .icon{width:210px;height:210px;border-radius:48px;box-shadow:0 0 0 1px ${P.border},0 24px 60px ${P.shadow}}
 .end h2{margin-top:30px;font-size:96px;font-weight:800;letter-spacing:-.02em}
 .end p{margin-top:16px;font-size:36px;font-weight:600;color:${P.accent}}
-.plats{display:flex;gap:18px;margin-top:48px}
+.plats{display:flex;gap:18px;margin-top:48px;flex-wrap:wrap;justify-content:center;max-width:${W - 200}px}
 .plat{display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:14px;background:${P.bg};box-shadow:inset 0 0 0 1px ${P.border};font-size:24px;font-weight:600;color:${P.muted}}
 .plat svg{width:28px;height:28px;color:${P.text};fill:currentColor}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute">${SYMBOLS}</svg>
-${CAP.map(([a, b], i) => `<div class="cap${i === 6 ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
+${CAP.map(([a, b], i) => `<div class="cap${i === 6 || PORTRAIT ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
 <div id="stage">
 ${devHtml('mac', `<div class="mscr"></div>
   <div class="menubar"><svg viewBox="0 0 24 24"><use href="#p-apple"/></svg><b id="mapp">Terminal</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
     <span class="r"><span>${lang === 'zh' ? '12月3日 周三 9:41' : 'Wed Dec 3  9:41 AM'}</span></span></div>
-  <div class="win bwin" id="bwin" style="left:335px;top:88px;width:850px;height:763px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
+  <div class="win bwin" id="bwin" style="left:${WIN.baton[0]}px;top:${WIN.baton[1]}px;width:850px;height:763px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
     <div class="tab on"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>Fix the flaky checkout test</div><div class="tab"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>${L.tab2}</div><span class="plus">+</span></div>
     <img id="macapp"></div>
   <div class="win term" id="twin" style="left:356px;top:76px;width:800px;height:800px"><div class="bar"><i></i><i></i><i></i><span id="ttitle">storefront — claude</span></div>
@@ -206,7 +244,7 @@ ${devHtml('mac', `<div class="mscr"></div>
     <div class="tin"><b>&gt;</b><span id="ttype"></span><span class="cur"></span></div><div class="hint">? for shortcuts</div></div>
     <div class="shell" id="tshell" style="display:none"></div></div>
   <div class="dim" id="mdim"></div><div class="away" id="maway">${L.away}</div>`)}
-${devHtml('phone', `<img class="app" id="phoneapp">${status(402, 'ph')}<div class="home-ind"></div>
+${devHtml('phone', `<img class="app" id="phoneapp">${KBD}${status(402, 'ph')}<div class="home-ind"></div>
   <div class="lock" id="lock"><div class="date">${L.date}</div><div class="big">9:41</div>
     <div class="note" id="note"><img src="${ICON}"><div class="h">storefront<span>${L.now}</span></div><div><b>Fix the flaky checkout test</b></div>
     <div class="b">✅ Done · ${L.done1}</div></div></div>${rings('phone')}<div class="ring" id="note-r"></div>`)}
@@ -217,9 +255,9 @@ ${devHtml('duoIn', `<img class="app" id="duoInapp"><svg class="clk" style="posit
 <div class="layer" id="agents"><div class="tiles">${RUNTIMES.map(([f, m]) => `<span class="t"><img class="${m ? 'mono' : ''}" src="${A(f)}"></span>`).join('')}</div>
   <div class="pcs">${[['p-mac', L.computers[0]], ['p-linux', L.computers[1]], ['p-win', L.computers[2]]].map(([s, n]) => `<div class="pc2"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}<i></i></div>`).join('')}</div></div>
 <div class="layer end" id="end"><img class="icon" src="${ICON}"><h2>Baton</h2><p${lang === 'en' ? ' lang="en"' : ''}>${L.tag}</p>
-  <div class="plats">${[['p-apple', 'App Store'], ['p-android', 'Android'], ['p-mac', 'Mac'], ['p-win', 'Windows'], ['p-linux', 'Linux']].map(([s, n]) => `<div class="plat"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}</div>`).join('')}</div></div>
+  <div class="plats">${[['p-apple', 'iOS'], ['p-android', 'Android'], ['p-mac', 'Mac'], ['p-win', 'Windows'], ['p-linux', 'Linux']].map(([s, n]) => `<div class="plat"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}</div>`).join('')}</div></div>
 <script>
-const DEV = ${JSON.stringify(DEV)}, TRACKS = ${JSON.stringify(TRACKS)}, START = ${JSON.stringify(START)}, META = ${JSON.stringify(Object.fromEntries(Object.entries(meta).map(([k, m]) => [k, { taps: m.taps, frames: m.frames }])))};
+const WIN = ${JSON.stringify(WIN)}, DEV = ${JSON.stringify(DEV)}, TRACKS = ${JSON.stringify(TRACKS)}, START = ${JSON.stringify(START)}, META = ${JSON.stringify(Object.fromEntries(Object.entries(meta).map(([k, m]) => [k, { taps: m.taps, frames: m.frames, vh: m.vh, keys: m.keys }])))};
 const DIRS = ${JSON.stringify(DIRS)}, SEG = ${JSON.stringify(SEG)}, OPEN = ${JSON.stringify(OPEN)}, RELAY = ${JSON.stringify(RELAY)}, PROMPT = ${JSON.stringify(PROMPT)};
 const TYPED1 = 'Yes, commit and push it.', RESUME = 'claude --resume ${SID}', DESK = ${JSON.stringify(L.desk)};
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -246,6 +284,11 @@ window.render = async (t) => {
     el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
     if (v.o > 0.001 && k !== 'mac') waits.push(setImg(k + 'app', frameOf(k, t))); if (META[k]) ringsAt(k, t); }
   if (t >= 30.4) waits.push(setImg('macapp', frameOf('mac', t)));
+  // Phone keyboard: where the recorded viewport ended that frame; the key just typed lights up.
+  { const n = Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30))), kb = document.getElementById('kbd');
+    const top = META.phone.vh ? META.phone.vh[n] : 874; kb.style.top = top + 'px'; document.getElementById('phoneapp').style.transform = 'translateY(' + (top - 874) + 'px)'; kb.style.display = t >= START.phone && top < 873 ? 'block' : 'none';
+    const ch = (META.phone.keys && META.phone.keys[n]) || ''; kb.querySelectorAll('.k').forEach((el) => el.classList.toggle('on', !!ch && el.dataset.k === ch.toUpperCase()));
+    const cand = document.getElementById('cand'); if (cand && ch && /[\u4e00-\u9fff]/.test(ch)) cand.textContent = ch; }
   // Phone: lock screen and the push, then the App.
   const note = document.getElementById('note'), lock = document.getElementById('lock'), nin = ease((t - 6.0) / .45);
   note.style.transform = 'translateY(' + (1 - nin) * -60 + 'px) scale(' + (1 + .06 * ease((t - 7.2) / .4)) + ')'; note.style.opacity = nin;
@@ -258,8 +301,7 @@ window.render = async (t) => {
   const dim = relay ? 1 - ease((t - 30.8) / .5) : ease((t - 3.9) / .6) * .62;
   document.getElementById('mdim').style.opacity = dim;
   document.getElementById('maway').style.opacity = relay ? 0 : ease((t - 4.1) / .4);
-  if (!relay) { twin.style.left = '356px'; twin.style.top = '76px'; twin.style.width = '800px'; twin.style.height = '800px'; }
-  else { twin.style.left = '24px'; twin.style.top = '64px'; twin.style.width = '660px'; twin.style.height = '760px'; }
+  { const [l, tp, w, h] = relay ? WIN.relay : WIN.open; twin.style.left = l + 'px'; twin.style.top = tp + 'px'; twin.style.width = w + 'px'; twin.style.height = h + 'px'; }
   tshell.style.display = rel ? 'block' : 'none'; tbody.style.display = rel ? 'none' : 'flex';
   if (rel) tshell.innerHTML = '<span class="a">zsh: terminated  claude</span><br>' + PROMPT + typed(RESUME, 31.05, 31.8, t) + '<span class="cur"></span>';
   const lines = (relay ? RELAY : OPEN).filter(([a]) => t >= a).map(([, h]) => h).join('');
@@ -283,16 +325,16 @@ window.render = async (t) => {
 </script></body></html>`;
 
 (async () => {
-  const tmp = path.join(root, `film-${lang}-${THEME}.html`);
+  const tmp = path.join(root, `film-${lang}-${THEME}-${PORTRAIT ? 'p' : 'w'}.html`);
   fs.writeFileSync(tmp, html);
   const browser = await pw.chromium.launch({ args: ['--allow-file-access-from-files'] });
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.goto('file://' + path.resolve(tmp));
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => document.querySelectorAll('.cap:not(.top)').forEach((c) => { c.style.opacity = 1;
+  await page.evaluate(() => document.querySelectorAll('.cap').forEach((c) => { c.style.opacity = 1;
     const w = Math.max(...[...c.children].map((d) => { const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().width; }));
-    if (w > 440) c.style.fontSize = 76 * 440 / w + 'px'; c.style.opacity = 0; }));
+    const max = c.classList.contains('top') ? document.body.clientWidth - 220 : 440; if (w > max) c.style.fontSize = 76 * max / w + 'px'; c.style.opacity = 0; }));
   if (lang === 'en') await page.evaluate(() => { const p = document.querySelector('.end p'), row = document.querySelector('.end .plats');
     if (p.scrollWidth > row.offsetWidth) p.style.fontSize = parseFloat(getComputedStyle(p).fontSize) * row.offsetWidth / p.scrollWidth + 'px'; });
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
