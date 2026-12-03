@@ -479,8 +479,27 @@ resolve against that home; absolute paths are accepted. The response includes
 `path` (listed directory), `targetPath` (resolved input), `parentPath`, `exists`,
 directory-only `entries`, and an optional `nextCursor` for the next request.
 For a new folder whose parent exists, `exists` is false and the parent is listed.
-Browsing never creates a directory. Existing `list`, `read`, and `download`
+Browsing never creates a directory. Existing `list`, `read`, `download` and `upload`
 operations still require `projectHash`.
+
+---
+
+#### project_files: upload
+
+The Files page's `+` puts files into the folder it shows. The App uploads each file to the
+transfer area as a chat attachment does (content-hash key), then asks the Bridge to save it:
+
+```json
+{ "action": "project_files", "operation": "upload", "projectHash": "<hash>", "path": "docs",
+  "name": "report.pdf", "key": "<32 hex>.pdf", "conflict": "" }
+```
+
+`path` resolves like `read` (relative inside the project, absolute as-is). The file is downloaded
+into a hidden `.part` file in that folder and then placed: `conflict: ""` never replaces anything
+(an existing name answers `{ok:false, exists:true}`), `replace` renames over the file (not a
+folder), `keep` takes the first free `name 2.ext`, `name 3.ext`, … as Finder's Keep Both. The reply
+is `{ok:true, name, path}` with the name written. Before uploading, the App asks Stop / Keep Both /
+Replace once for every name its listing already has, and again if the Bridge answers `exists`.
 
 ---
 

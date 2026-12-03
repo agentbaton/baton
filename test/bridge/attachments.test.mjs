@@ -72,3 +72,16 @@ test('missing or oversized remote files fail instead of sending unusable paths',
     fetchFn: async () => new Response('', { headers: { 'content-length': String(513 * 1024 * 1024) } }),
   }), /Invalid attachment size/);
 });
+
+test('saving into a folder refuses, replaces or keeps both like Finder', async context => {
+  const options = await fixture(context, Buffer.from('new'));
+  const save = conflict => attachments.saveAttachmentAs(key, options.home, 'a.pptx', conflict, { ...options, store: storeFrom() });
+  await fs.writeFile(path.join(options.home, 'a.pptx'), 'old');
+  assert.equal(await save(''), null);
+  assert.equal(await save('keep'), 'a 2.pptx');
+  assert.equal(await save('keep'), 'a 3.pptx');
+  assert.equal(await fs.readFile(path.join(options.home, 'a.pptx'), 'utf8'), 'old');
+  assert.equal(await save('replace'), 'a.pptx');
+  assert.equal(await fs.readFile(path.join(options.home, 'a.pptx'), 'utf8'), 'new');
+  assert.deepEqual((await fs.readdir(options.home)).sort(), ['a 2.pptx', 'a 3.pptx', 'a.pptx']);
+});

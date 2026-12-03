@@ -7,6 +7,11 @@ import {
 import { registerEdgeBackLayer } from '../edge-back.js';
 import { fileIconHtml } from '../components/file-icon.js';
 import { FOLDER_ICON_SVG } from '../components/icons.js';
+import { FILE_MAX_BYTES, uploadAttachment } from '../components/attachment.js';
+import { contentHash } from '../components/content-hash.js';
+import { confirmDialog } from '../components/confirm-dialog.js';
+import { progressRingHtml, setProgressRingPercent } from '../components/progress-ring.js';
+import { transfer } from '../../../bridge/transfer-store.mjs';
 import { requestProjectFiles } from './rpc.js';
 import {
   canonicalFilesPath,
@@ -23,7 +28,6 @@ import {
 
 var currentPath = '';
 var navigationVersion = 0;
-var returnToGit = false;
 var PROJECT_FILES_VIEW_KEY = 'baton-project-files-view';
 var savedProjectFilesView = null;
 var serializedProjectFilesView = '';
@@ -41,9 +45,6 @@ var FRESH_DIRECTORY_MS = 30000;
 var edgeBack = registerEdgeBackLayer({
   navigateBack: closeProjectFiles,
   foregroundSelectors: ['#projectFilesPage'],
-  underlaySelectors: function () {
-    return returnToGit ? ['#gitStatusPage'] : [];
-  },
   guardZIndex: 902,
   foregroundZIndex: 900,
 });
@@ -140,7 +141,6 @@ function saveProjectFilesView(scrollTop = projectFilesContent().scrollTop) {
     path: currentPath,
     scrollTop: Math.max(0, scrollTop || 0),
     open: state.projectFilesOpen,
-    returnToGit: returnToGit,
   };
   var serialized = JSON.stringify(savedProjectFilesView);
   if (serialized === serializedProjectFilesView) return;
@@ -171,7 +171,6 @@ function restoreProjectFilesView() {
   var saved = readProjectFilesView(true);
   if (!saved?.open || saved.page !== pageKey() || state.appState.session === '__new__') return false;
   filesContext = { hash: saved.projectHash, name: saved.home ? '~' : saved.name || saved.projectHash, home: !!saved.home };
-  returnToGit = !!saved.returnToGit;
   openProjectFilesPath(saved.path || '');
   return true;
 }
@@ -194,14 +193,26 @@ function rowHtml(entry) {
 function renderEntries(entries) {
   var content = projectFilesContent();
   var scrollTop = content.scrollTop;
-  if (!entries.length) {
+  shownEntries = entries;
+  shownDirectory = directoryCacheKey(filesProject()?.hash || '', currentPath);
+  var uploading = uploads.filter(shownUpload);
+  if (!entries.length && !uploading.length) {
     stopVisiblePreloads();
     content.innerHTML = '<div class="empty">This folder is empty</div>';
     return;
   }
   content.innerHTML = '<div class="project-file-list">'
-    + entries.map(rowHtml).join('') + '</div>';
-  content.querySelectorAll('.project-file-row').forEach(function (row) {
+    + uploading.map(uploadRowHtml).join('') + entries.map(rowHtml).join('') + '</div>';
+  content.querySelectorAll('.project-upload-row').forEach(function (row) {
+    var upload = uploads.find(function (item) { return String(item.id) === row.dataset.upload; });
+    if (upload) updateUploadRow(upload, row);
+    // Tapping cancels an upload, or dismisses a failed one.
+    row.addEventListener('click', function () {
+      upload?.controller.abort();
+      removeUpload(upload);
+    });
+  });
+  content.querySelectorAll('.project-file-row:not(.project-upload-row)').forEach(function (row) {
     row.addEventListener('click', function () {
       var nextPath = joinFilesPath(filesRoot(), currentPath, row.dataset.name || '');
       if (row.dataset.type === 'directory') {
@@ -214,6 +225,117 @@ function renderEntries(entries) {
   });
   observeVisibleDirectories(content);
   content.scrollTop = scrollTop;
+}
+
+// Uploads into a folder of the browser, shown above its entries while they run or after they fail.
+var uploads = [];
+var uploadSeq = 0;
+var shownEntries = [];
+var shownDirectory = '';
+
+function shownUpload(upload) {
+  return state.projectFilesOpen && upload.projectHash === filesProject()?.hash && upload.path === currentPath;
+}
+
+function uploadRowHtml(upload) {
+  return '<button class="project-file-row project-upload-row" type="button" data-upload="' + upload.id + '">'
+    + '<span class="project-file-icon file">' + fileIconHtml(upload.name) + '</span>'
+    + '<span class="project-file-name">' + escapeHtml(upload.name)
+    + '<span class="project-upload-error"></span></span>'
+    + '<span class="project-upload-progress">' + progressRingHtml() + '</span></button>';
+}
+
+function updateUploadRow(upload, row) {
+  row = row || projectFilesContent().querySelector('.project-upload-row[data-upload="' + upload.id + '"]');
+  if (!row) return;
+  var progress = row.querySelector('.project-upload-progress');
+  progress.hidden = !!upload.error;
+  progress.classList.toggle('has-progress', upload.progress >= 0);
+  if (upload.progress >= 0) setProgressRingPercent(progress, upload.progress);
+  row.querySelector('.project-upload-error').textContent = upload.error;
+  row.setAttribute('aria-label', upload.error
+    ? upload.name + ': ' + upload.error + '. Dismiss' : 'Uploading ' + upload.name + '. Cancel');
+}
+
+function renderUploads() {
+  if (state.projectFilesOpen && shownDirectory === directoryCacheKey(filesProject()?.hash || '', currentPath)) {
+    renderEntries(shownEntries);
+  }
+}
+
+function removeUpload(upload) {
+  var index = uploads.indexOf(upload);
+  if (index < 0) return;
+  uploads.splice(index, 1);
+  renderUploads();
+}
+
+// As Finder: one question for every name that is taken.
+function askConflict(names) {
+  var title = names.length === 1
+    ? 'An item named “' + names[0] + '” already exists in this location. Do you want to replace it?'
+    : names.length + ' items with these names already exist in this location. Do you want to replace them?';
+  return confirmDialog(title, [['stop', 'Stop'], ['keep', 'Keep Both'], ['replace', 'Replace', true]], 'stop',
+    names.length > 1 ? names.join(', ') : '');
+}
+
+async function uploadFiles(files) {
+  var projectHash = filesProject()?.hash;
+  if (!projectHash) return;
+  var path = currentPath;
+  var taken = new Set((cachedDirectory(projectHash, path)?.entries || []).map(function (entry) { return entry.name; }));
+  var clashes = files.filter(function (file) { return taken.has(file.name); });
+  var conflict = clashes.length ? await askConflict(clashes.map(function (file) { return file.name; })) : '';
+  if (conflict === 'stop') return;
+  files.forEach(function (file) {
+    uploadFile(file, projectHash, path, taken.has(file.name) ? conflict : '');
+  });
+}
+
+async function uploadFile(file, projectHash, path, conflict) {
+  var upload = { id: ++uploadSeq, projectHash: projectHash, path: path, name: file.name,
+    progress: -1, error: '', controller: new AbortController() };
+  var signal = upload.controller.signal;
+  uploads.push(upload);
+  renderUploads();
+  try {
+    if (file.size > FILE_MAX_BYTES) throw new Error('File exceeds the 512 MB limit');
+    var hash = await contentHash(file, signal);
+    var prepared = await transfer.prepareUpload({
+      name: file.name, size: file.size, contentType: file.type || 'application/octet-stream', contentHash: hash,
+    });
+    if (signal.aborted) return;
+    // The same content is already stored: nothing to upload.
+    if (!prepared.exists) {
+      await uploadAttachment(file, prepared, function (progress) {
+        upload.progress = progress;
+        updateUploadRow(upload);
+      }, signal);
+    }
+    upload.progress = 100;
+    updateUploadRow(upload);
+    for (;;) {
+      try {
+        await requestProjectFiles('upload', {
+          projectHash: projectHash, path: path, upload: { name: file.name, key: prepared.key, conflict: conflict },
+        });
+        break;
+      } catch (error) {
+        // The listing was out of date: the name was taken after all.
+        if (!error.response?.exists || signal.aborted) throw error;
+        conflict = await askConflict([file.name]);
+        if (conflict === 'stop') throw error;
+      }
+    }
+    removeUpload(upload);
+    directoryCache.delete(directoryCacheKey(projectHash, path));
+    if (shownUpload(upload)) refreshProjectFiles();
+  } catch (error) {
+    if (signal.aborted || !uploads.includes(upload)) return;
+    if (error.response?.exists) return removeUpload(upload);
+    upload.error = error.message || 'Upload failed';
+    renderUploads();
+  }
 }
 
 // Concurrent callers share one request; the result lands in the memory cache only.
@@ -308,19 +430,11 @@ async function loadDirectory(version, options) {
   return entries;
 }
 
-// Git belongs to the page's project, so it is offered only while the browser shows that project.
 function renderHeader() {
-  var onPageProject = !filesContext?.home && filesProject().hash === state.appState.project?.hash;
-  if (!onPageProject) returnToGit = false;
   openProjectFilesPage({
     onBack: closeProjectFiles,
     onNavigate: openProjectFilesPath,
-    onGit: onPageProject ? function () {
-      var returning = returnToGit;
-      returnToGit = false;
-      deactivateProjectFiles(true);
-      window.openGitStatusPage?.(returning ? {} : { returnToFiles: true });
-    } : null,
+    onUpload: uploadFiles,
   });
   renderProjectFilesBreadcrumb(filesBreadcrumbItems(projectName(), filesRoot(), currentPath));
 }
@@ -447,35 +561,16 @@ function usePageProject() {
 
 export function openProjectFiles() {
   usePageProject();
-  returnToGit = false;
   return openProjectFilesPath(readProjectFilesView()?.path || '');
 }
 
 export function openHomeFiles(project) {
   filesContext = { ...project, home: true };
-  returnToGit = false;
   return openProjectFilesPath(readProjectFilesView()?.path || '');
 }
 
 export function closeProjectFiles() {
-  if (!state.projectFilesOpen) return false;
-  var returning = returnToGit;
-  returnToGit = false;
-  deactivateProjectFiles(returning);
-  if (returning) window.openGitStatusPage?.();
-  return true;
-}
-
-export function openProjectFilesFromGit() {
-  usePageProject();
-  returnToGit = true;
-  return openProjectFilesPath(readProjectFilesView()?.path || '');
-}
-
-export function resumeProjectFilesFromGit() {
-  usePageProject();
-  returnToGit = false;
-  return openProjectFilesPath(readProjectFilesView()?.path || '');
+  return deactivateProjectFiles(false);
 }
 
 export function deactivateProjectFiles(keepWs) {
@@ -488,7 +583,6 @@ export function deactivateProjectFiles(keepWs) {
   navigationVersion++;
   edgeBack.deactivate();
   closeProjectFilesPage();
-  if (!keepWs) returnToGit = false;
   if (!keepWs && !state.wsSessionId) window.disconnectWs?.();
   return true;
 }
@@ -498,7 +592,6 @@ export function openProjectFolder(projectHash, path) {
   if (projectHash !== filesContext?.hash) {
     if (projectHash !== state.appState.project?.hash) return false;
     usePageProject();
-    returnToGit = false;
   }
   openProjectFilesPath(path);
   return true;
@@ -513,8 +606,6 @@ Object.assign(window, {
   openHomeFiles: openHomeFiles,
   openProjectFilesPath: openProjectFilesPath,
   openProjectFolder: openProjectFolder,
-  openProjectFilesFromGit: openProjectFilesFromGit,
-  resumeProjectFilesFromGit: resumeProjectFilesFromGit,
   refreshProjectFiles: refreshProjectFiles,
   closeProjectFiles: closeProjectFiles,
   deactivateProjectFiles: deactivateProjectFiles,
@@ -527,7 +618,7 @@ queueMicrotask(function () {
   if (state.appState.device) restoreProjectFilesView();
 });
 
-// A kept browser follows the page: its saved view and its Git button.
+// A kept browser follows the page: its saved view.
 function keepProjectFiles() {
   if (!state.projectFilesOpen) return;
   renderHeader();

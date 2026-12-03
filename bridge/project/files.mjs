@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { finished } from 'stream/promises';
 import { WS_FRAME_LIMIT } from '../config.mjs';
+import { saveAttachmentAs } from '../attachments.mjs';
 import { contentHash, forgetContentHash } from '../content-hash.mjs';
 import { PUT_MAX, transfer, transferKeys } from '../transfer-store.mjs';
 import { projectHashToPath } from '../session.mjs';
@@ -274,6 +275,18 @@ async function readProjectFile(message, context) {
   send(metadata);
 }
 
+// A file uploaded to the transfer area becomes `name` in the folder `path`.
+async function uploadProjectFile(message, { projectRoot, send, ...options }) {
+  const name = typeof message.name === 'string' ? message.name : '';
+  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new Error('Invalid file name');
+  const directory = resolveReadablePath(projectRoot, message.path || '.');
+  if (!(await fs.promises.stat(directory)).isDirectory()) throw new Error('not a directory');
+  const conflict = ['replace', 'keep'].includes(message.conflict) ? message.conflict : '';
+  const saved = await saveAttachmentAs(message.key, directory, name, conflict, options);
+  if (!saved) return send(responseBase(message, { ok: false, exists: true, error: `"${name}" already exists` }));
+  send(responseBase(message, { ok: true, name: saved, path: path.join(directory, saved) }));
+}
+
 function errorResponse(message, error) {
   const detail = error?.message || String(error);
   return responseBase(message, {
@@ -310,6 +323,10 @@ export async function handleProjectFilesMessage(message, options = {}) {
         entries: result.entries,
         ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
       });
+      return;
+    }
+    if (operation === 'upload') {
+      await uploadProjectFile(message, { ...options, send, projectRoot });
       return;
     }
     if (operation === 'read') {

@@ -135,3 +135,20 @@ html.native-mobile .project-files-page-content {
   color: var(--text-secondary);
   font-size: 12px;
 }
+.project-upload-progress {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: var(--text-secondary);
+}
+.project-upload-progress .staged-progress-indicator { width: 22px; height: 22px; }
+.project-upload-progress:not(.has-progress) .staged-progress-ring { animation-play-state: running; }
+.project-upload-error {
+  display: block;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.project-upload-error:empty { display: none; }

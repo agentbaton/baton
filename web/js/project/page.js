@@ -1,5 +1,4 @@
 import { createBreadcrumb } from '../components/breadcrumb.js';
-import { GIT_BRANCH_ICON_SVG } from '../components/icons.js';
 
 var page = null;
 var content = null;
@@ -7,7 +6,8 @@ var breadcrumb = null;
 var breadcrumbComponent = null;
 var onBack = null;
 var onNavigate = null;
-var onGit = null;
+var onUpload = null;
+var picker = null;
 var returnFocus = null;
 
 function ensurePage() {
@@ -22,6 +22,16 @@ function ensurePage() {
   document.body.appendChild(page);
   breadcrumb = page.querySelector('.project-files-page-breadcrumb');
   content = page.querySelector('.project-files-page-content');
+  picker = document.createElement('input');
+  picker.type = 'file';
+  picker.multiple = true;
+  picker.hidden = true;
+  picker.addEventListener('change', function () {
+    var files = Array.from(picker.files || []);
+    picker.value = '';
+    if (files.length && typeof onUpload === 'function') onUpload(files);
+  });
+  page.appendChild(picker);
   breadcrumbComponent = createBreadcrumb(breadcrumb, {
     onBack: function () {
       if (typeof onBack === 'function') onBack();
@@ -46,7 +56,7 @@ export function openProjectFilesPage(options) {
   if (page.hidden) returnFocus = document.activeElement;
   onBack = options.onBack;
   onNavigate = options.onNavigate;
-  onGit = options.onGit;
+  onUpload = options.onUpload;
   page.hidden = false;
   if (window.attachScrollIndicator) window.attachScrollIndicator(content);
 }
@@ -58,7 +68,7 @@ export function closeProjectFilesPage() {
   page.hidden = true;
   onBack = null;
   onNavigate = null;
-  onGit = null;
+  onUpload = null;
   if (returnFocus && returnFocus.isConnected) {
     returnFocus.focus({ preventScroll: true });
   }
@@ -68,13 +78,14 @@ export function closeProjectFilesPage() {
 export function renderProjectFilesBreadcrumb(items) {
   ensurePage();
   breadcrumbComponent.render(items);
-  if (onGit) {
+  if (onUpload) {
     var button = document.createElement('button');
     button.type = 'button';
-    button.className = 'workspace-switch';
-    button.setAttribute('aria-label', 'Git changes');
-    button.innerHTML = GIT_BRANCH_ICON_SVG;
-    button.addEventListener('click', onGit);
+    button.className = 'workspace-switch project-files-upload';
+    button.setAttribute('aria-label', 'Upload files to this folder');
+    button.title = 'Upload files';
+    button.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+    button.addEventListener('click', function () { picker.click(); });
     breadcrumb.appendChild(button);
   }
   window.syncSidePanel?.();

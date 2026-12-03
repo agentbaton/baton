@@ -15,7 +15,8 @@ export function attachmentPreviewText(text) {
     });
 }
 
-export async function downloadAttachment(key, options = {}) {
+// GETs an attachment; `save(size, write)` decides where it goes, `write(file, mode)` streams it into a new file.
+async function fetchAttachment(key, options, save) {
   if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error('Invalid attachment key');
   const store = options.store || transfer;
   const fetchFn = options.fetchFn || fetch;
@@ -29,6 +30,22 @@ export async function downloadAttachment(key, options = {}) {
   try {
     if (!Number.isSafeInteger(stored) || stored < 0 || size > MAX_BYTES) throw new Error('Invalid attachment size');
     if (!sealed && await store.plainRefused?.()) throw new Error('Attachment is not sealed. Update Baton on the sending device and send it again.');
+    return await save(size, async (file, mode) => {
+      let received = 0;
+      const counted = new Transform({
+        transform(chunk, encoding, callback) { received += chunk.length; callback(null, chunk); },
+      });
+      await pipeline(sealed ? Readable.from(store.openBody(key, stored, response.body)) : Readable.fromWeb(response.body),
+        counted, fs.createWriteStream(file, { flags: 'wx', mode }));
+      if (received !== size) throw new Error('Attachment download is incomplete');
+    });
+  } finally {
+    response.body.cancel().catch(() => {});
+  }
+}
+
+export function downloadAttachment(key, options = {}) {
+  return fetchAttachment(key, options, async (size, write) => {
     const directory = path.join(options.home || os.homedir(), '.baton-bridge', 'attachments');
     const localPath = path.join(directory, key);
     await fs.promises.mkdir(path.dirname(localPath), { recursive: true, mode: 0o700 });
@@ -36,21 +53,55 @@ export async function downloadAttachment(key, options = {}) {
     if (existing?.isFile() && existing.size === size) return localPath;
     const temporary = `${localPath}.${crypto.randomUUID()}.part`;
     try {
-      let received = 0;
-      const counted = new Transform({
-        transform(chunk, encoding, callback) { received += chunk.length; callback(null, chunk); },
-      });
-      await pipeline(sealed ? Readable.from(store.openBody(key, stored, response.body)) : Readable.fromWeb(response.body),
-        counted, fs.createWriteStream(temporary, { flags: 'wx', mode: 0o600 }));
-      if (received !== size) throw new Error('Attachment download is incomplete');
+      await write(temporary, 0o600);
       await fs.promises.rename(temporary, localPath);
       return localPath;
     } finally {
       await fs.promises.rm(temporary, { force: true });
     }
-  } finally {
-    response.body.cancel().catch(() => {});
-  }
+  });
+}
+
+// "name.ext", "name 2.ext", "name 3.ext", … as Finder's Keep Both.
+function numberedName(name, n) {
+  if (n === 1) return name;
+  const extension = name.startsWith('.') && name.indexOf('.', 1) < 0 ? '' : path.extname(name);
+  return `${name.slice(0, name.length - extension.length)} ${n}${extension}`;
+}
+
+// Saves an attachment as `directory/name`. An existing file is replaced (`replace`), kept beside a
+// numbered copy (`keep`), or left alone (`null` is returned). Returns the name written.
+export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
+  return fetchAttachment(key, options, async (size, write) => {
+    const temporary = path.join(directory, `.${name}.${crypto.randomUUID()}.part`);
+    try {
+      await write(temporary, 0o666);
+      if (conflict === 'replace') {
+        if ((await fs.promises.lstat(path.join(directory, name)).catch(() => null))?.isDirectory()) {
+          throw new Error(`A folder named "${name}" already exists`);
+        }
+        await fs.promises.rename(temporary, path.join(directory, name));
+        return name;
+      }
+      for (let n = 1; n < 10_000; n++) {
+        const target = path.join(directory, numberedName(name, n));
+        try {
+          // Never replaces a file that appeared meanwhile; copies where hard links are not supported.
+          await fs.promises.link(temporary, target).catch((error) => {
+            if (error.code === 'EEXIST') throw error;
+            return fs.promises.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);
+          });
+          return path.basename(target);
+        } catch (error) {
+          if (error.code !== 'EEXIST') throw error;
+          if (conflict !== 'keep') return null;
+        }
+      }
+      throw new Error('Too many copies of this name');
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+    }
+  });
 }
 
 export async function resolveBridgeAttachments(text, options) {
