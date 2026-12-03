@@ -27,12 +27,14 @@ const T = {
   zh: { commit: '好的，提交并推送。', pushed: '已推送 `fix/checkout`。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 `fix/checkout` 开一个 PR。',
     done: '已开好 PR #42：**Wait for the payment confirmation**。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。' },
 }[lang];
-// Same wall-clock times as the phone's live turn (its sends land at 09:41:31 and 09:41:38, Los Angeles).
+// Same wall-clock times as the phone's live turn (its sends land at 09:41:31 and 09:41:38, Los Angeles): ts for rows pushed
+// live, fx for rows in the history fixture (the mock shifts those, see __shotsNow).
 const ts = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000-08:00`;
-const user = (uuid, text, s) => ({ uuid, type: 'user', content: text, timestamp: ts(s) });
-const say = (uuid, text, s) => ({ uuid, type: 'assistant', content: [{ type: 'text', text }], timestamp: ts(s), stopReason: 'end_turn' });
-const bash = (uuid, id, command, description, s) => ({ uuid, type: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command, description } }], timestamp: ts(s), stopReason: 'tool_use' });
-const result = (uuid, id, text, s) => ({ uuid, type: 'user', content: [{ tool_use_id: id, type: 'tool_result', content: text, is_error: false }], timestamp: ts(s) });
+const fx = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000Z`;
+const user = (uuid, text, s, at = fx) => ({ uuid, type: 'user', content: text, timestamp: at(s) });
+const say = (uuid, text, s, at = fx) => ({ uuid, type: 'assistant', content: [{ type: 'text', text }], timestamp: at(s), stopReason: 'end_turn' });
+const bash = (uuid, id, command, description, s) => ({ uuid, type: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command, description } }], timestamp: fx(s), stopReason: 'tool_use' });
+const result = (uuid, id, text, s) => ({ uuid, type: 'user', content: [{ tool_use_id: id, type: 'tool_result', content: text, is_error: false }], timestamp: fx(s) });
 const PR_ID = 'toolu_01pr42create0000000';
 const later = (pushId) => [
   result('b3e2d4f1-0000-4000-8000-000000000002', pushId, 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', 34),
@@ -51,6 +53,10 @@ const later = (pushId) => [
     userAgent: F.ua, colorScheme: 'dark', timezoneId: 'America/Los_Angeles', locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
   await ctx.addInitScript(({ l, f }) => {
     localStorage.setItem('_ak', btoa('bt_mock')); localStorage.setItem('_as', location.origin);
+    // The mock dates its fixtures from this moment (09:41:40 in the fixtures = 09:41:40 in Los Angeles), not from the page's load time.
+    window.__shotsNow = Date.parse('2026-11-29T09:41:40-08:00');
+    // The spinner's verbs (typing-status.js pick(), 42 verbs): Cooking, then Brewing, alternating.
+    { const R = Math.random; let n = 0; Math.random = function () { return (new Error().stack || '').includes('pick') ? ([10, 1][n++ % 2] + .5) / 42 : R(); }; }
     localStorage.setItem('baton-theme', 'dark'); localStorage.setItem('shotsLang', l);
     localStorage.setItem('baton-side-panel-ratio', '0.52');
     if (f.touch) window.__TAURI_INTERNALS__ = { invoke: () => Promise.resolve(null), transformCallback: () => 0, metadata: {} };
@@ -76,7 +82,7 @@ const later = (pushId) => [
     const hist = d.history[SID];
     pushUse = hist.messages[hist.messages.length - 1];
     const cut = hist.messages.findIndex((m, i) => i > 0 && m.type === 'user' && typeof m.content === 'string');
-    hist.messages[cut] = { ...hist.messages[cut], content: T.commit, timestamp: ts(31) };
+    hist.messages[cut] = { ...hist.messages[cut], content: T.commit, timestamp: fx(31) };
     turn2 = hist.messages.slice(cut + 1);
     if (scene === 'phone') hist.messages = hist.messages.slice(0, cut);
     else hist.messages.push(...later(pushUse.content[0].id));
@@ -124,6 +130,7 @@ const later = (pushId) => [
     await syncAnims(vt);
     await page.screenshot({ path: path.join(outDir, `f${String(f).padStart(4, '0')}.png`) });
     vhs.push(vh); keys.push(key); key = '';
+    if (scene === 'phone') rowB.push(await page.evaluate(() => document.querySelector('#input-bar .input-row')?.getBoundingClientRect().bottom || 0));
     f++;
   }
   // iPhone: the on-screen keyboard. On iOS, WebKit pans the page up with the keyboard so the focused composer stays
@@ -131,7 +138,7 @@ const later = (pushId) => [
   // frame and draws the keyboard. vh = where the keyboard's top edge is, per frame.
   const KB = 336;
   let vh = F.vh, key = '';
-  const vhs = [], keys = [];
+  const vhs = [], keys = [], rowB = [];
   async function keyboard(open) {
     for (let i = 1; i <= 8; i++) { const k = 1 - Math.pow(1 - i / 8, 3); vh = Math.round(open ? F.vh - KB * k : F.vh - KB + KB * k); await frame(20); }
   }
@@ -228,6 +235,9 @@ const later = (pushId) => [
     await toggle('Code'); await settle(600); await toggle('Preview'); await settle(2500);
     await page.addStyleTag({ content: '#fileOverlay .mermaid-svg{height:auto!important;contain:none!important}' });
     await settle(300);
+    await page.evaluate(() => { const els = [...document.querySelectorAll('#fileOverlay *')].filter((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      const el = els.sort((a, b) => b.clientHeight - a.clientHeight)[0]; if (el) el.scrollTop = 92; });
+    await settle(300);
     await until(186, 25);
   } else if (scene === 'duo') {
     await until(25, 25);
@@ -237,12 +247,12 @@ const later = (pushId) => [
   } else if (scene === 'duo-outer') {
     await frame(100);
   } else if (scene === 'mac') {
-    await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50)]);
-    await until(126); await rows([say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52)]);
+    await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50, ts)]);
+    await until(126); await rows([say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52, ts)]);
     await until(138); await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
       name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use', timestamp: ts(54) })]);
     await until(180, 25);
   }
-  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB }));
+  fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB, rowB }));
   await browser.close();
 })();
