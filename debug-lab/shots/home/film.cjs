@@ -1,0 +1,311 @@
+// node film.cjs <en|zh> <framesRoot> <out.mp4> — the homepage demo film: Apple bezels (env BEZELS dir, never committed)
+// around the recorded App frames, the Claude Code terminal on the MacBook, captions, the agents and the end card.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const pw = require('../tools/node_modules/playwright');
+
+const [lang = 'en', root, outFile] = process.argv.slice(2);
+const FPS = 30, DUR = 44, TOTAL = DUR * FPS;
+const REPO = path.resolve(__dirname, '../../..');
+const B = process.env.BEZELS;
+const png = (f) => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64');
+const svg = (f) => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
+const HOME = fs.readFileSync(path.join(REPO, 'home/index.html'), 'utf8');
+const SYMBOLS = ['logo', 'p-apple', 'p-android', 'p-mac', 'p-win', 'p-linux']
+  .map((id) => HOME.match(new RegExp(`<symbol id="${id}"[\\s\\S]*?</symbol>`))[0]).join('');
+const ICON = png(path.join(REPO, 'src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'));
+const A = (f) => svg(path.join(REPO, 'web/public/assets', f));
+const RUNTIMES = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['runtime-agy.svg'], ['runtime-opencode.svg', 1],
+  ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-grok.svg', 1]];
+// Bezels: natural size, screen hole and the logical screen (pt) inside it.
+const DEV = {
+  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3955 },
+  phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3607 },
+  ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4766 },
+  duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.4165 },
+  duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.458 },
+};
+const CX = 1260, CY = 540;
+const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
+const ptAt = (d, x, y) => [d.hole[0] + x * d.hole[2] / d.pt[0], d.hole[1] + y * d.hole[3] / d.pt[1]];
+// Keyframes per device: t, focus point (bezel px), scale, canvas point, opacity.
+const K = (t, d, o = 1, dx = 0, f = null, sm = 1) => ({ t, f: f || center(DEV[d]), s: DEV[d].s * sm, x: CX + dx, y: CY, o });
+const TERM_C = ptAt(DEV.mac, 24 + 330, 64 + 380); // terminal window centre (relay layout)
+const TERM_O = ptAt(DEV.mac, 756, 470); // terminal window centre (opening layout)
+const BOTH = ptAt(DEV.mac, 760, 470); // the Baton window (relay layout)
+const TRACKS = {
+  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), { ...K(4.6, 'mac', 1, 60, TERM_O, 1.18) }, { ...K(5.2, 'mac', 1, 60, TERM_O, 1.18) },
+    { ...K(5.75, 'mac', 0, -260, TERM_O, 1.05) }, K(29.6, 'mac', 0, 220), K(30.05, 'mac'), { ...K(30.5, 'mac', 1, 0, TERM_C, 1.32) },
+    { ...K(33.2, 'mac', 1, 0, TERM_C, 1.32) }, { ...K(33.85, 'mac', 1, 80, BOTH, 1.12) }, { ...K(35.6, 'mac', 1, 80, BOTH, 1.12) },
+    { ...K(36.05, 'mac', 0, 80, BOTH, 0.98) }],
+  phone: [K(5.2, 'phone', 0, 260), K(5.75, 'phone'), K(19.4, 'phone'), K(19.9, 'phone', 0, -260)],
+  ipad: [K(19.4, 'ipad', 0, 260), K(19.9, 'ipad'), K(25.6, 'ipad'), K(26.0, 'ipad', 0, -220)],
+  duoOut: [K(25.6, 'duoOut', 0), K(26.0, 'duoOut'), K(26.55, 'duoOut'), K(26.8, 'duoOut', 0)],
+  duoIn: [K(26.55, 'duoIn', 0), K(26.8, 'duoIn'), K(29.6, 'duoIn'), K(30.0, 'duoIn', 0)],
+};
+// App frames: film time of each recording's frame 0.
+const START = { phone: 7.6, ipad: 19.4, duoIn: 26.7, mac: 29.8 };
+const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: 'mac', duoOut: 'duo-outer' };
+const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.parse(fs.readFileSync(path.join(root, d, 'taps.json')))]));
+const SEG = [[0, 5.2], [5.2, 10.2], [10.2, 13.8], [13.8, 19.4], [19.4, 29.6], [29.6, 35.6], [35.6, 38.55]];
+const CAP = {
+  en: [['Start on', 'your computer'], ['Pick it up', 'on your phone'], ['Approve from', 'anywhere'], ['Live,', 'both ways'],
+    ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'], ['Works with the agents', 'you already use']],
+  zh: [['在电脑上', '开始'], ['手机上', '接着用'], ['随时随地', '审批'], ['实时', '双向'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['支持你正在用的', '各种 Agent']],
+}[lang];
+const L = {
+  en: { away: 'Away from desk', now: 'now', date: 'Wednesday, December 3', needs: 'Needs input', tag: 'Free · No sign-up · End-to-end encrypted',
+    pushed: 'Pushed <code>fix/checkout</code>. Shall I open a pull request?', reply: 'Yes, open a PR.', intro: 'Opening a pull request for <code>fix/checkout</code>.',
+    done: 'Opened PR #42: <b>Wait for the payment confirmation</b>.', desk: 'Add a changelog entry too.', deskReply: 'Adding it under 1.4.1.',
+    computers: ['MacBook Pro', 'Build Server', 'Gaming PC'], tab2: 'Upgrade to React Native 0.80' },
+  zh: { away: '离开电脑', now: '现在', date: '12月3日 星期三', needs: '需要输入', tag: '免费 · 无需注册 · 端到端加密',
+    pushed: '已推送 <code>fix/checkout</code>。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 <code>fix/checkout</code> 开一个 PR。',
+    done: '已开好 PR #42：<b>Wait for the payment confirmation</b>。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。',
+    computers: ['MacBook Pro', 'Build Server', 'Gaming PC'], tab2: 'Upgrade to React Native 0.80' },
+}[lang];
+const SID = '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';
+const PROMPT = '<span class="pp">~/code/storefront</span> <span class="pb">fix/checkout</span> <span class="pg">❯</span> ';
+// Terminal lines: [appear at, html]; a typed line is [start, end, prefix, text].
+const OPEN = [
+  [0, '<div class="cw"><b>✻</b> Welcome to Claude Code!<p>/help for help, /status for your current setup</p><p>cwd: ~/code/storefront</p></div>'],
+  [0, '<div class="cu">&gt; The checkout test fails about one run in five. Find out why and fix it.</div>'],
+  [0, '<div class="cl ok"><b>Read</b>(src/checkout.test.ts)</div><div class="cr">Read 9 lines</div>'],
+  [0, '<div class="cl err"><b>Bash</b>(npm test -- checkout)</div><div class="cr"><span class="red">1 failed</span>, 41 passed</div>'],
+  [0, '<div class="cl ok"><b>Update</b>(src/checkout.ts)</div><div class="cr">Updated src/checkout.ts with 2 additions and 1 removal</div>'],
+  [0, '<div class="cl ok"><b>Bash</b>(npm test -- checkout, 20 runs)</div><div class="cr"><span class="grn">20 × 42 passed</span></div>'],
+  [0, '<div class="cl">Fixed. <span class="cc">checkout()</span> now waits for the gateway to confirm the charge. Shall I commit this to <span class="cc">fix/checkout</span> and push it?</div>'],
+  [1.7, '<div class="cu">&gt; Yes, commit and push it.</div>'],
+  [2.3, '<div class="cl ok"><b>Bash</b>(git commit -am "Wait for the payment confirmation")</div><div class="cr">[fix/checkout 3f2a91c] 2 files changed, 9 insertions(+), 3 deletions(-)</div>'],
+  [3.0, '<div class="perm"><div class="pt1">Bash command</div><div class="pc">git push origin fix/checkout<br><span>Push the branch</span></div>'
+    + '<div>Do you want to proceed?</div><div class="po"><b>❯ 1. Yes</b><br>&nbsp;&nbsp;2. Yes, and don\'t ask again for <b>git push</b> commands<br>&nbsp;&nbsp;3. No, and tell Claude what to do differently <span class="a">(esc)</span></div></div>'],
+];
+const RELAY = [
+  [31.3, '<div class="cw"><b>✻</b> Welcome to Claude Code!<p>/help for help, /status for your current setup</p><p>cwd: ~/code/storefront</p></div>'],
+  [31.3, '<div class="cu">&gt; Yes, commit and push it.</div>'],
+  [31.3, '<div class="cl ok"><b>Bash</b>(git push origin fix/checkout)</div><div class="cr">To github.com:alex/storefront.git<br> * [new branch] fix/checkout -&gt; fix/checkout</div>'],
+  [31.3, `<div class="cl ph">${L.pushed.replace(/<code>/g, '<span class="cc">').replace(/<\/code>/g, '</span>')}</div>`],
+  [31.3, `<div class="cu ph">&gt; ${L.reply}</div>`],
+  [31.3, `<div class="cl ph">${L.intro.replace(/<code>/g, '<span class="cc">').replace(/<\/code>/g, '</span>')}</div>`],
+  [31.3, '<div class="cl ok ph"><b>Bash</b>(gh pr create --fill)</div><div class="cr ph">https://github.com/alex/storefront/pull/42</div>'],
+  [31.3, `<div class="cl ph">${L.done}</div>`],
+  [32.5, `<div class="cu">&gt; ${L.desk}</div>`],
+  [32.9, `<div class="cl">${L.deskReply}</div>`],
+  [33.25, '<div class="cl ok"><b>Update</b>(CHANGELOG.md)</div><div class="cr">Updated CHANGELOG.md with 2 additions</div>'],
+];
+const status = (w, cls) => `<div class="sb ${cls}"><span class="tm">9:41</span><span class="ic">
+  <svg width="19" height="12" viewBox="0 0 19 12"><rect x="0" y="7.5" width="3" height="4.5" rx=".7"/><rect x="5" y="5" width="3" height="7" rx=".7"/><rect x="10" y="2.5" width="3" height="9.5" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg>
+  <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.3 3.5l1.2 1.2a8.5 8.5 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2a6.8 6.8 0 0 0-9.6 0l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 .9.2 1.2.5L8.5 11 7.3 9.6c.3-.3.7-.5 1.2-.5Z"/></svg>
+  <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
+const rel = (d) => path.relative(root, path.join(root, d));
+const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="${k}" style="width:${d.w}px;height:${d.h}px">
+  <div class="scr" style="left:${d.hole[0]}px;top:${d.hole[1]}px;width:${d.hole[2]}px;height:${d.hole[3]}px">
+  <div class="pt" style="width:${d.pt[0]}px;height:${d.pt[1]}px;transform:scale(${d.hole[2] / d.pt[0]})">${inner}</div></div>
+  <img class="bz" src="${png(path.join(B, d.file))}"></div>`; };
+const rings = (k) => meta[k].taps.map((_, i) => `<div class="ring" id="${k}-r${i}"></div>`).join('');
+const html = `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;position:relative;color:#f0f6fc;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
+  background:radial-gradient(90% 75% at 66% 45%,#18305e 0%,#0d1526 55%,#070b14 100%)}
+.cap{position:absolute;left:40px;width:600px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  font-weight:800;font-size:76px;line-height:1.1;letter-spacing:-.02em;opacity:0;z-index:5;white-space:nowrap}
+.cap.top{left:0;width:1920px;height:auto;top:150px}
+.cap em,.end h2 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0}
+.dev .scr{position:absolute;overflow:hidden;background:#000}
+.dev .pt{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#0d1117}
+.dev .pt>img.app{position:absolute;left:0;top:0;width:100%;height:100%}
+.dev img.bz{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.38);box-shadow:0 0 0 2px rgba(255,255,255,.6);opacity:0;z-index:9}
+.sb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;color:#fff;fill:#fff;font-weight:600;z-index:8}
+.sb .ic{display:flex;gap:6px;align-items:center}
+.sb.ph{height:62px;padding:8px 32px 0 52px;font-size:17px}
+.sb.ip{height:24px;padding:0 22px 0 26px;font-size:14px}
+.home-ind{position:absolute;left:50%;bottom:8px;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:#f0f6fc;z-index:8}
+.lock{position:absolute;inset:0;background:radial-gradient(120% 80% at 30% 10%,#3a3f8f 0%,#1b1f4a 45%,#0b0d1f 100%);z-index:6}
+.lock .date{position:absolute;top:98px;width:100%;text-align:center;font-size:20px;font-weight:600;opacity:.9}
+.lock .big{position:absolute;top:116px;width:100%;text-align:center;font-size:104px;font-weight:700;letter-spacing:-2px;font-family:"SF Pro Rounded",-apple-system,sans-serif}
+.note{position:absolute;left:12px;right:12px;top:560px;display:grid;grid-template-columns:38px 1fr;gap:4px 10px;padding:13px 14px;border-radius:24px;
+  background:rgba(60,64,96,.62);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.3;transform-origin:50% 50%}
+.note img{grid-row:1/4;width:38px;height:38px;border-radius:9px;align-self:center}
+.note .h{display:flex;justify-content:space-between;font-weight:600}.note .h span{font-weight:400;opacity:.65}
+.note .b{opacity:.92}
+.mscr{position:absolute;inset:0;background:linear-gradient(160deg,#283a6b 0%,#3b2d64 45%,#151a33 100%)}
+.menubar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:22px;padding:0 18px;font-size:14px;color:#fff;
+  background:rgba(20,22,35,.45);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:4}
+.menubar svg{width:16px;height:16px;fill:#fff}.menubar b{font-weight:700}.menubar .r{margin-left:auto;display:flex;gap:16px}
+.win{position:absolute;border-radius:12px;overflow:hidden;box-shadow:0 22px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1)}
+.term{display:flex;flex-direction:column;background:#0c0e12;font:15px/1.5 ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;color:#e6edf3}
+.bar{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-bottom:1px solid #1d2128;background:#14171c;color:#8b949e;font:13px -apple-system,sans-serif}
+.bar i{width:12px;height:12px;border-radius:50%}.bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
+.bar span{flex:1;text-align:center;margin-right:52px}
+.tb{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 18px}
+.tlog{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.tlog>*{flex:none;margin-top:.7em}
+.cw{border:1px solid #d77757;border-radius:6px;padding:.45em 1.1em .5em}.cw b{color:#d77757;font-weight:400}
+.cw p{margin:.5em 0 0;padding-left:2ch;color:#8b949e}.cw p+p{margin-top:.1em}
+.cu{color:#8b949e}
+.cl{position:relative;padding-left:2ch;white-space:pre-wrap;overflow-wrap:anywhere}
+.cl:before{content:"";position:absolute;left:.15ch;top:.5em;width:.62em;height:.62em;border-radius:50%;background:var(--d,#e6edf3)}
+.cl.ok{--d:#4eba65}.cl.err{--d:#ff6b80}
+.cl b,.cu b{font-weight:700}
+.cr{position:relative;padding-left:5ch;color:#8b949e}
+.cr:before{content:"";position:absolute;left:2.4ch;top:-.05em;width:.9ch;height:.85em;border:solid #6e7681;border-width:0 0 1px 1px}
+.red{color:#ff6b80}.grn{color:#4eba65}.cc{color:#b1b9f9}.a{color:#6e7681}
+.ph{border-radius:4px}
+.perm{border:1px solid #b1b9f9;border-radius:8px;padding:.5em 1.2em .6em}.perm .pt1{color:#b1b9f9;font-weight:700}
+.perm .pc{margin:.4em 0 .5em 2ch}.perm .pc span{color:#8b949e}.perm .po{margin-top:.3em}.perm .po b{color:#b1b9f9;font-weight:400}
+.tsp{flex:none;height:1.5em;margin-top:.6em;color:#d77757;visibility:hidden}.tsp span{color:#6e7681}
+.tin{flex:none;margin-top:.5em;padding:.35em 1ch;border:1px solid #6e7681;border-radius:6px;white-space:nowrap;overflow:hidden}
+.tin>b{font-weight:400;color:#8b949e;margin-right:1ch}
+.cur{display:inline-block;width:.6em;height:1.15em;vertical-align:-.22em;background:#e6edf3}
+.hint{flex:none;padding:.3em 2ch 0;color:#6e7681;font-size:.9em}
+.shell{flex:1;min-height:0;padding:12px 18px;white-space:pre-wrap}
+.pp{color:#58a6ff;font-weight:700}.pb{color:#bc8cff}.pg{color:#3fb950;font-weight:700}
+.dim{position:absolute;inset:0;background:#000;opacity:0;z-index:6}
+.away{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);
+  color:#e6edf3;font-size:24px;font-weight:600;opacity:0;z-index:7;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bwin{background:#0d1117}
+.tabs{height:41px;display:flex;align-items:flex-end;gap:2px;padding:0 10px 0 86px;background:#0b0e13;position:relative;font:13px -apple-system,sans-serif}
+.tabs .tl{position:absolute;left:16px;top:14px;display:flex;gap:8px}.tabs .tl i{width:12px;height:12px;border-radius:50%}
+.tabs .tl i:nth-child(1){background:#ff5f57}.tabs .tl i:nth-child(2){background:#febc2e}.tabs .tl i:nth-child(3){background:#28c840}
+.tab{display:flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:9px 9px 0 0;color:#8b949e;max-width:260px;white-space:nowrap;overflow:hidden}
+.tab.on{background:#161b22;color:#e6edf3}.tab svg{width:14px;height:14px;fill:currentColor;flex:none}
+.tabs .plus{color:#8b949e;font-size:18px;padding:0 10px 6px}
+.bwin img{display:block;width:850px;height:722px}
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:4}
+.tiles{display:flex;gap:22px;margin-top:150px}
+.tiles .t{width:120px;height:120px;padding:24px;border-radius:32px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.tiles img{display:block;width:100%;height:100%;object-fit:contain}.tiles img.mono{filter:brightness(0) invert(.92)}
+.pcs{display:flex;gap:26px;margin-top:64px}
+.pc2{display:flex;align-items:center;gap:14px;padding:16px 26px;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:26px;font-weight:600}
+.pc2 svg{width:34px;height:34px;color:#c9d1d9;fill:currentColor}.pc2 i{width:11px;height:11px;border-radius:50%;background:#3fb950;margin-left:4px}
+.end .icon{width:210px;height:210px;border-radius:48px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.end h2{margin-top:30px;font-size:96px;font-weight:800;letter-spacing:-.02em}
+.end p{margin-top:16px;font-size:36px;font-weight:600;color:#79c0ff}
+.plats{display:flex;gap:18px;margin-top:48px}
+.plat{display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:14px;background:rgba(255,255,255,.09);font-size:24px;font-weight:600;color:#e6edf3}
+.plat svg{width:28px;height:28px;color:#e6edf3;fill:currentColor}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">${SYMBOLS}</svg>
+${CAP.map(([a, b], i) => `<div class="cap${i === 6 ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
+${devHtml('mac', `<div class="mscr"></div>
+  <div class="menubar"><svg viewBox="0 0 24 24"><use href="#p-apple"/></svg><b id="mapp">Terminal</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+    <span class="r"><span>${lang === 'zh' ? '12月3日 周三 9:41' : 'Wed Dec 3  9:41 AM'}</span></span></div>
+  <div class="win bwin" id="bwin" style="left:335px;top:88px;width:850px;height:763px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
+    <div class="tab on"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>Fix the flaky checkout test</div><div class="tab"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>${L.tab2}</div><span class="plus">+</span></div>
+    <img id="macapp"></div>
+  <div class="win term" id="twin" style="left:356px;top:76px;width:800px;height:800px"><div class="bar"><i></i><i></i><i></i><span id="ttitle">storefront — claude</span></div>
+    <div class="tb" id="tbody"><div class="tlog" id="tlog"></div><div class="tsp" id="tsp">✻ Thinking… <span>(esc to interrupt)</span></div>
+    <div class="tin"><b>&gt;</b><span id="ttype"></span><span class="cur"></span></div><div class="hint">? for shortcuts</div></div>
+    <div class="shell" id="tshell" style="display:none"></div></div>
+  <div class="dim" id="mdim"></div><div class="away" id="maway">${L.away}</div>`)}
+${devHtml('phone', `<img class="app" id="phoneapp">${status(402, 'ph')}<div class="home-ind"></div>
+  <div class="lock" id="lock"><div class="date">${L.date}</div><div class="big">9:41</div>
+    <div class="note" id="note"><img src="${ICON}"><div class="h">Baton<span>${L.now}</span></div><div><b>storefront · Fix the flaky checkout test</b></div>
+    <div class="b">🟡 ${L.needs} · git push origin fix/checkout</div></div></div>${rings('phone')}<div class="ring" id="note-r"></div>`)}
+${devHtml('ipad', `<img class="app" id="ipadapp">${status(1210, 'ip').replace('<span class="tm">9:41</span>', `<span class="tm">9:41&nbsp;&nbsp;${lang === 'zh' ? '12月3日周三' : 'Wed Dec 3'}</span>`)}${rings('ipad')}`)}
+${devHtml('duoOut', `<img class="app" id="duoOutapp"><svg class="clk" style="position:absolute;left:0;top:0" width="466" height="678"><text x="418" y="98" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>`)}
+${devHtml('duoIn', `<img class="app" id="duoInapp"><svg class="clk" style="position:absolute;left:0;top:0" width="951" height="669"><text x="903" y="45.3" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>${rings('duoIn')}`)}
+<div class="layer" id="agents"><div class="tiles">${RUNTIMES.map(([f, m]) => `<span class="t"><img class="${m ? 'mono' : ''}" src="${A(f)}"></span>`).join('')}</div>
+  <div class="pcs">${[['p-mac', L.computers[0]], ['p-linux', L.computers[1]], ['p-win', L.computers[2]]].map(([s, n]) => `<div class="pc2"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}<i></i></div>`).join('')}</div></div>
+<div class="layer end" id="end"><img class="icon" src="${ICON}"><h2>Baton</h2><p${lang === 'en' ? ' lang="en"' : ''}>${L.tag}</p>
+  <div class="plats">${[['p-apple', 'App Store'], ['p-android', 'Android'], ['p-mac', 'Mac'], ['p-win', 'Windows'], ['p-linux', 'Linux']].map(([s, n]) => `<div class="plat"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}</div>`).join('')}</div></div>
+<script>
+const DEV = ${JSON.stringify(DEV)}, TRACKS = ${JSON.stringify(TRACKS)}, START = ${JSON.stringify(START)}, META = ${JSON.stringify(Object.fromEntries(Object.entries(meta).map(([k, m]) => [k, { taps: m.taps, frames: m.frames }])))};
+const DIRS = ${JSON.stringify(DIRS)}, SEG = ${JSON.stringify(SEG)}, OPEN = ${JSON.stringify(OPEN)}, RELAY = ${JSON.stringify(RELAY)}, PROMPT = ${JSON.stringify(PROMPT)};
+const TYPED1 = 'Yes, commit and push it.', RESUME = 'claude --resume ${SID}', DESK = ${JSON.stringify(L.desk)};
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+function track(k, t) {
+  const tr = TRACKS[k]; if (t <= tr[0].t) return tr[0]; if (t >= tr[tr.length - 1].t) return tr[tr.length - 1];
+  for (let i = 0; i < tr.length - 1; i++) if (t <= tr[i + 1].t) { const a = tr[i], b = tr[i + 1], e = ease((t - a.t) / (b.t - a.t));
+    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e) }; }
+}
+const imgs = {};
+async function setImg(id, src) { const el = document.getElementById(id); if (el.getAttribute('src') !== src) { el.src = src; imgs[id] = el.decode().catch(() => {}); await imgs[id]; } }
+function frameOf(k, t) { const n = Math.max(0, Math.min(META[k].frames - 1, Math.round((t - (START[k] || 0)) * 30))); return DIRS[k] + '/f' + String(n).padStart(4, '0') + '.png'; }
+function ringsAt(k, t) { (META[k].taps || []).forEach((tp, i) => { const r = document.getElementById(k + '-r' + i); if (!r) return;
+  const q = ((t - START[k]) * 30 - tp.frame + 4) / 16; r.style.left = tp.x + 'px'; r.style.top = tp.y + 'px';
+  r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')'; }); }
+function typed(s, t0, t1, t) { return s.slice(0, Math.round(s.length * clamp((t - t0) / (t1 - t0)))); }
+window.render = async (t) => {
+  SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
+    el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
+  const waits = [];
+  for (const k of Object.keys(TRACKS)) { const d = DEV[k], v = track(k, t), el = document.getElementById(k);
+    el.style.opacity = v.o; el.style.visibility = v.o > 0.001 ? 'visible' : 'hidden';
+    el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
+    if (v.o > 0.001 && k !== 'mac') waits.push(setImg(k + 'app', frameOf(k, t))); if (META[k]) ringsAt(k, t); }
+  if (t >= 29.6) waits.push(setImg('macapp', frameOf('mac', t)));
+  // Phone: lock screen and the push, then the App.
+  const note = document.getElementById('note'), lock = document.getElementById('lock'), nin = ease((t - 6.0) / .45);
+  note.style.transform = 'translateY(' + (1 - nin) * -60 + 'px) scale(' + (1 + .06 * ease((t - 7.2) / .4)) + ')'; note.style.opacity = nin;
+  lock.style.opacity = 1 - ease((t - 7.25) / .35);
+  const nr = document.getElementById('note-r'), q = (t - 6.75) / .55; nr.style.left = '201px'; nr.style.top = '612px';
+  nr.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; nr.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')';
+  // MacBook screen: opening (terminal centred, then the user leaves) and the relay (resume, then the Baton window).
+  const twin = document.getElementById('twin'), tlog = document.getElementById('tlog'), tshell = document.getElementById('tshell'), tbody = document.getElementById('tbody');
+  const relay = t >= 29.6, rel = relay && t < 31.25;
+  const dim = relay ? 1 - ease((t - 30.0) / .5) : ease((t - 3.9) / .6) * .62;
+  document.getElementById('mdim').style.opacity = dim;
+  document.getElementById('maway').style.opacity = relay ? 0 : ease((t - 4.1) / .4);
+  if (!relay) { twin.style.left = '356px'; twin.style.top = '76px'; twin.style.width = '800px'; twin.style.height = '800px'; }
+  else { twin.style.left = '24px'; twin.style.top = '64px'; twin.style.width = '660px'; twin.style.height = '760px'; }
+  tshell.style.display = rel ? 'block' : 'none'; tbody.style.display = rel ? 'none' : 'flex';
+  if (rel) tshell.innerHTML = PROMPT + typed(RESUME, 30.25, 31.0, t) + '<span class="cur"></span>';
+  const lines = (relay ? RELAY : OPEN).filter(([a]) => t >= a).map(([, h]) => h).join('');
+  if (tlog.__h !== lines) { tlog.innerHTML = lines; tlog.__h = lines; }
+  tlog.querySelectorAll('.ph').forEach((el) => { el.style.background = 'rgba(121,192,255,' + (0.16 * clamp(1 - Math.abs(t - 31.9) / .7)) + ')'; });
+  const ty = relay ? (t < 32.5 ? typed(DESK, 31.6, 32.4, t) : '') : (t < 1.7 ? typed(TYPED1, 0.5, 1.5, t) : '');
+  document.getElementById('ttype').textContent = ty;
+  document.getElementById('tsp').style.visibility = (!relay && t >= 1.7 && t < 3.0) || (relay && t >= 32.5 && t < 33.3) ? 'visible' : 'hidden';
+  const bw = document.getElementById('bwin'), bk = ease((t - 33.2) / .5);
+  bw.style.opacity = relay ? bk : 0; bw.style.transform = 'translateY(' + (1 - bk) * 40 + 'px) scale(' + (.96 + .04 * bk) + ')';
+  document.getElementById('mapp').textContent = relay && t >= 33.3 ? 'Baton' : 'Terminal';
+  // The agents, then the end card.
+  const ag = document.getElementById('agents'), en = document.getElementById('end');
+  ag.style.opacity = Math.min(ease((t - 35.7) / .45), 1 - ease((t - 38.45) / .35));
+  ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 35.8 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
+  ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 36.7 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
+  en.style.opacity = ease((t - 38.6) / .4);
+  [...en.children].forEach((el, i) => { const k = ease((t - 38.65 - i * .12) / .45); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
+  await Promise.all(waits);
+};
+</script></body></html>`;
+
+(async () => {
+  const tmp = path.join(root, `film-${lang}.html`);
+  fs.writeFileSync(tmp, html);
+  const browser = await pw.chromium.launch({ args: ['--allow-file-access-from-files'] });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => console.log('pageerror', e.message));
+  await page.goto('file://' + path.resolve(tmp));
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.querySelectorAll('.cap:not(.top)').forEach((c) => { c.style.opacity = 1;
+    const w = Math.max(...[...c.children].map((d) => { const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().width; }));
+    if (w > 560) c.style.fontSize = 76 * 560 / w + 'px'; c.style.opacity = 0; }));
+  if (lang === 'en') await page.evaluate(() => { const p = document.querySelector('.end p'), row = document.querySelector('.end .plats');
+    if (p.scrollWidth > row.offsetWidth) p.style.fontSize = parseFloat(getComputedStyle(p).fontSize) * row.offsetWidth / p.scrollWidth + 'px'; });
+  const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
+    '-vf', 'format=yuv420p', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', process.env.CRF || '12',
+    '-r', String(FPS), '-frames:v', String(TOTAL), '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const STILL = (process.env.STILLS || '').split(',').filter(Boolean).map(Number);
+  const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
+  for (let f = 0; f < TOTAL; f++) {
+    if (only && !only.includes(f)) continue;
+    await page.evaluate((t) => window.render(t), f / FPS);
+    const buf = await page.screenshot();
+    if (STILL.includes(f) || only) fs.writeFileSync(outFile.replace(/\.mp4$/, `-f${String(f).padStart(4, '0')}.png`), buf);
+    if (!only && !ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
+  }
+  ff.stdin.end();
+  await new Promise((r) => ff.on('close', r));
+  await browser.close();
+  // Where the Duo status glyphs go (pasted afterwards from an untracked simulator crop): canvas box per display.
+  const glyph = (k, px, py, on) => { const d = DEV[k], v = TRACKS[k][1], s = v.s; const ox = v.x - v.f[0] * s, oy = v.y - v.f[1] * s;
+    return { x: ox + (d.hole[0] + px * 3 - 80) * s, y: oy + (d.hole[1] + py * 3 - 60) * s, scale: s, fadeIn: [TRACKS[k][0].t, TRACKS[k][1].t], fadeOut: [TRACKS[k][2].t, TRACKS[k][3].t], on }; };
+  fs.writeFileSync(outFile.replace(/\.mp4$/, '-film.json'), JSON.stringify({ duration: DUR, fps: FPS, segments: SEG, captions: CAP,
+    glyphs: [glyph('duoOut', 418, 130), glyph('duoIn', 903, 72.7)] }, null, 1));
+})();
