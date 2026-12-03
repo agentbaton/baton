@@ -26,11 +26,11 @@ const RUNTIMES = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['
   ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-grok.svg', 1]];
 // Bezels: natural size, screen hole and the logical screen (pt) inside it.
 const DEV = {
-  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3381 },
-  phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3092 },
-  ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4074 },
-  duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.3561 },
-  duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.3929 },
+  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3381, r: 24 },
+  phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3092, r: 160 },
+  ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4074, r: 70 },
+  duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.3561, r: 110 },
+  duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.3929, r: 130 },
 };
 const CX = 1185, CY = 540;
 const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
@@ -103,7 +103,7 @@ const status = (w, cls) => `<div class="sb ${cls}"><span class="tm">9:41</span><
   <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 const rel = (d) => path.relative(root, path.join(root, d));
 const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="${k}" style="width:${d.w}px;height:${d.h}px">
-  <div class="scr" style="left:${d.hole[0]}px;top:${d.hole[1]}px;width:${d.hole[2]}px;height:${d.hole[3]}px">
+  <div class="scr" style="left:${d.hole[0]}px;top:${d.hole[1]}px;width:${d.hole[2]}px;height:${d.hole[3]}px;border-radius:${d.r}px">
   <div class="pt" style="width:${d.pt[0]}px;height:${d.pt[1]}px;transform:scale(${d.hole[2] / d.pt[0]})">${inner}</div></div>
   <img class="bz" src="${png(path.join(B, d.file))}"></div>`; };
 const rings = (k) => meta[k].taps.map((_, i) => `<div class="ring" id="${k}-r${i}"></div>`).join('');
@@ -127,7 +127,7 @@ body{width:1920px;height:1080px;overflow:hidden;position:relative;color:${P.text
 .sb.ph{height:62px;padding:8px 32px 0 52px;font-size:17px}
 .sb.ip{height:24px;padding:0 22px 0 26px;font-size:14px}
 .home-ind{position:absolute;left:50%;bottom:8px;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:#f0f6fc;z-index:8}
-.lock{position:absolute;inset:0;background:radial-gradient(120% 80% at 30% 10%,#3a3f8f 0%,#1b1f4a 45%,#0b0d1f 100%);z-index:6}
+.lock{position:absolute;inset:0;color:#fff;background:radial-gradient(120% 80% at 30% 10%,#3a3f8f 0%,#1b1f4a 45%,#0b0d1f 100%);z-index:6}
 .lock .date{position:absolute;top:98px;width:100%;text-align:center;font-size:20px;font-weight:600;opacity:.9}
 .lock .big{position:absolute;top:116px;width:100%;text-align:center;font-size:104px;font-weight:700;letter-spacing:-2px;font-family:"SF Pro Rounded",-apple-system,sans-serif}
 .note{position:absolute;left:12px;right:12px;top:560px;display:grid;grid-template-columns:38px 1fr;gap:4px 10px;padding:13px 14px;border-radius:24px;
