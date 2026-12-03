@@ -51,21 +51,30 @@ const TRACKS = PORTRAIT ? (() => {
   const fit = (d, w) => w / DEV[d].body[2] / DEV[d].s; // scale multiplier that shows the whole body w px wide
   const P = (t, d, o, x, y, sm = 1, dx = 0) => ({ t, f: ptAt(DEV[d], x, y), s: DEV[d].s * sm, x: CX + dx, y: CY, o });
   const macW = fit('mac', 880), phW = 880 / DEV.phone.body[3] / DEV.phone.s;
-  const T = [300, 640], B = [330 + 225, 110 + 430]; // terminal lines near its prompt; the Baton window's chat column
+  const T = [300, 640]; // opening: terminal lines near its prompt
+  // iPad, Duo and the relay: open on the whole device, then zoom to a whole UI unit with the bezel on two sides and a corner.
+  const A = (t, d, o, f, sAbs, dx = 0, c = 0) => ({ t, f, s: sAbs, x: CX + dx, y: CY, o, c });
+  // Docked panel only: the device fades out left of the divider (bezel px), framed on the panel plus the right bezel.
+  const panel = (d, x) => { const D = DEV[d], c = D.hole[0] + x * D.hole[2] / D.pt[0]; return [[(c + D.body[0] + D.body[2]) / 2, D.body[1] + D.body[3] / 2], c]; };
+  const [IPAD, IPC] = panel('ipad', 581), [DUO, DUC] = panel('duoIn', 455);
+  const whole = (d) => center(DEV[d]), sw = (d) => Math.min(854 / DEV[d].body[2], 843 / DEV[d].body[3]);
+  const TERM = ptAt(DEV.mac, 276, 590), BWIN = ptAt(DEV.mac, 935, 610);
   return {
     mac: [P(0, 'mac', 0, 756, 491, macW), P(0.35, 'mac', 1, 756, 491, macW), P(1.0, 'mac', 1, 756, 491, macW), P(1.8, 'mac', 1, ...T),
-      P(5.2, 'mac', 1, ...T), P(5.75, 'mac', 0, ...T, 0.9, -200), P(30.4, 'mac', 0, 756, 491, macW, 160), P(30.85, 'mac', 1, 756, 491, macW),
-      P(31.4, 'mac', 1, ...T), P(34.0, 'mac', 1, ...T), P(34.6, 'mac', 1, ...B), P(36.4, 'mac', 1, ...B), P(36.85, 'mac', 0, ...B, 0.9)],
+      P(5.2, 'mac', 1, ...T), P(5.75, 'mac', 0, ...T, 0.9, -200), A(30.4, 'mac', 0, whole('mac'), sw('mac'), 160), A(30.85, 'mac', 1, whole('mac'), sw('mac')), A(31.2, 'mac', 1, whole('mac'), sw('mac')),
+      A(31.9, 'mac', 1, TERM, 0.405), A(33.7, 'mac', 1, TERM, 0.405), A(34.3, 'mac', 1, BWIN, 0.353), A(36.4, 'mac', 1, BWIN, 0.353), A(36.85, 'mac', 0, BWIN, 0.32)],
     phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), P(7.9, 'phone', 1, 201, 614),
       P(20.2, 'phone', 1, 201, 614), P(20.7, 'phone', 0, 201, 614, 1, -200)],
-    ipad: [P(20.2, 'ipad', 0, 840, 420, 1, 200), P(20.7, 'ipad', 1, 840, 420), P(26.4, 'ipad', 1, 840, 420), P(26.8, 'ipad', 0, 840, 420, 1, -200)],
-    duoOut: [P(26.4, 'duoOut', 0, 233, 300), P(26.8, 'duoOut', 1, 233, 300), P(27.35, 'duoOut', 1, 233, 300), P(27.6, 'duoOut', 0, 233, 300)],
-    duoIn: [P(27.35, 'duoIn', 0, 662, 300), P(27.6, 'duoIn', 1, 662, 300), P(30.4, 'duoIn', 1, 662, 300), P(30.8, 'duoIn', 0, 662, 300)],
+    ipad: [A(20.2, 'ipad', 0, whole('ipad'), sw('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), sw('ipad')), A(21.0, 'ipad', 1, whole('ipad'), sw('ipad')),
+      A(21.7, 'ipad', 1, IPAD, 0.44, 0, IPC), A(26.4, 'ipad', 1, IPAD, 0.44, 0, IPC), A(26.8, 'ipad', 0, IPAD, 0.44, -200, IPC)],
+    duoOut: [A(26.4, 'duoOut', 0, whole('duoOut'), sw('duoOut')), A(26.8, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.35, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.6, 'duoOut', 0, whole('duoOut'), sw('duoOut'))],
+    duoIn: [A(27.35, 'duoIn', 0, whole('duoIn'), sw('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), sw('duoIn')), A(28.0, 'duoIn', 1, whole('duoIn'), sw('duoIn')),
+      A(28.6, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.4, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.8, 'duoIn', 0, DUO, 0.385, -200, DUC)],
   };
 })() : {
   mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), { ...K(4.6, 'mac', 1, 100, TERM_O, 1.1) }, { ...K(5.2, 'mac', 1, 100, TERM_O, 1.1) },
-    { ...K(5.75, 'mac', 0, -260, TERM_O, 1.05) }, K(30.4, 'mac', 0, 220), K(30.85, 'mac'), { ...K(31.3, 'mac', 1, 0, TERM_C, 1.32) },
-    { ...K(34.0, 'mac', 1, 0, TERM_C, 1.32) }, { ...K(34.65, 'mac', 1, 80, BOTH, 1.12) }, { ...K(36.4, 'mac', 1, 80, BOTH, 1.12) },
+    { ...K(5.75, 'mac', 0, -260, TERM_O, 1.05) }, K(30.4, 'mac', 0, 220), K(30.85, 'mac'), { ...K(31.3, 'mac', 1, 0, TERM_C, 1.1) },
+    { ...K(34.0, 'mac', 1, 0, TERM_C, 1.1) }, { ...K(34.65, 'mac', 1, 0, null, 1.0) }, { ...K(36.4, 'mac', 1, 0, null, 1.0) },
     { ...K(36.85, 'mac', 0, 80, BOTH, 0.98) }],
   phone: [K(5.2, 'phone', 0, 260), K(5.75, 'phone'), K(20.2, 'phone'), K(20.7, 'phone', 0, -260)],
   ipad: [K(20.2, 'ipad', 0, 260), K(20.7, 'ipad'), K(26.4, 'ipad'), K(26.8, 'ipad', 0, -220)],
@@ -76,7 +85,7 @@ const TRACKS = PORTRAIT ? (() => {
 const START = { phone: 7.6, ipad: 20.2, duoIn: 27.5, mac: 30.6 };
 const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: 'mac', duoOut: 'duo-outer' };
 const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.parse(fs.readFileSync(path.join(root, d, 'taps.json')))]));
-const SEG = [[0, 5.2], [5.2, 11.6], [11.6, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.4], [36.4, 39.35]];
+const SEG = [[0, 5.2], [5.2, 11.6], [11.6, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.4], [36.4, 40.15]];
 const CAP = {
   en: [['Start on', 'your computer'], ['Pick it up', 'on your phone'], ['Approve from', 'anywhere'], ['Live,', 'both ways'],
     ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'], ['Works with the agents', 'you already use']],
@@ -178,7 +187,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
   background:rgba(20,22,35,.45);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:4}
 .menubar svg{width:16px;height:16px;fill:#fff}.menubar b{font-weight:700}.menubar .r{margin-left:auto;display:flex;gap:16px}
 .win{position:absolute;border-radius:12px;overflow:hidden;box-shadow:0 22px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1)}
-.term{display:flex;flex-direction:column;background:#0c0e12;font:15px/1.5 ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;color:#e6edf3}
+.term{display:flex;flex-direction:column;background:#0c0e12;font:${PORTRAIT ? 18 : 15}px/1.5 ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;color:#e6edf3}
 .bar{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-bottom:1px solid #1d2128;background:#14171c;color:#8b949e;font:13px -apple-system,sans-serif}
 .bar i{width:12px;height:12px;border-radius:50%}.bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
 .bar span{flex:1;text-align:center;margin-right:52px}
@@ -192,7 +201,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .cl:before{content:"";position:absolute;left:.15ch;top:.5em;width:.62em;height:.62em;border-radius:50%;background:var(--d,#e6edf3)}
 .cl.ok{--d:#4eba65}.cl.err{--d:#ff6b80}
 .cl b,.cu b{font-weight:700}
-.cr{position:relative;padding-left:5ch;color:#8b949e}
+.cr{position:relative;padding-left:5ch;color:#8b949e;white-space:pre-wrap;overflow-wrap:anywhere}
 .cr:before{content:"";position:absolute;left:2.4ch;top:-.05em;width:.9ch;height:.85em;border:solid #6e7681;border-width:0 0 1px 1px}
 .red{color:#ff6b80}.grn{color:#4eba65}.cc{color:#b1b9f9}.a{color:#6e7681}
 .ph{border-radius:4px}
@@ -266,7 +275,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 function track(k, t) {
   const tr = TRACKS[k]; if (t <= tr[0].t) return tr[0]; if (t >= tr[tr.length - 1].t) return tr[tr.length - 1];
   for (let i = 0; i < tr.length - 1; i++) if (t <= tr[i + 1].t) { const a = tr[i], b = tr[i + 1], e = ease((t - a.t) / (b.t - a.t));
-    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e) }; }
+    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e), c: lerp(a.c || 0, b.c || 0, e) }; }
 }
 const imgs = {};
 async function setImg(id, src) { const el = document.getElementById(id); if (el.getAttribute('src') !== src) { el.src = src; imgs[id] = el.decode().catch(() => {}); await imgs[id]; } }
@@ -280,6 +289,7 @@ window.render = async (t) => {
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];
   for (const k of Object.keys(TRACKS)) { const d = DEV[k], v = track(k, t), el = document.getElementById(k);
+    el.style.webkitMaskImage = v.c > 1 ? 'linear-gradient(90deg,transparent ' + v.c + 'px,#000 ' + (v.c + 30) + 'px)' : 'none';
     el.style.opacity = v.o; el.style.visibility = v.o > 0.001 ? 'visible' : 'hidden';
     el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
     if (v.o > 0.001 && k !== 'mac') waits.push(setImg(k + 'app', frameOf(k, t))); if (META[k]) ringsAt(k, t); }
@@ -298,7 +308,7 @@ window.render = async (t) => {
   // MacBook screen: opening (terminal centred, then the user leaves) and the relay (resume, then the Baton window).
   const twin = document.getElementById('twin'), tlog = document.getElementById('tlog'), tshell = document.getElementById('tshell'), tbody = document.getElementById('tbody');
   const relay = t >= 30.4, rel = relay && t < 32.05;
-  const dim = relay ? 1 - ease((t - 30.8) / .5) : ease((t - 3.9) / .6) * .62;
+  const dim = relay ? 1 - ease((t - 30.4) / .45) : ease((t - 3.9) / .6) * .62;
   document.getElementById('mdim').style.opacity = dim;
   document.getElementById('maway').style.opacity = relay ? 0 : ease((t - 4.1) / .4);
   { const [l, tp, w, h] = relay ? WIN.relay : WIN.open; twin.style.left = l + 'px'; twin.style.top = tp + 'px'; twin.style.width = w + 'px'; twin.style.height = h + 'px'; }
@@ -315,12 +325,15 @@ window.render = async (t) => {
   document.getElementById('mapp').textContent = relay && t >= 34.1 ? 'Baton' : 'Terminal';
   // The agents, then the end card.
   const ag = document.getElementById('agents'), en = document.getElementById('end');
-  ag.style.opacity = Math.min(ease((t - 36.5) / .45), 1 - ease((t - 39.25) / .35));
+  ag.style.opacity = Math.min(ease((t - 36.5) / .45), 1 - ease((t - 39.85) / .35));
   ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 36.6 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
   ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 37.5 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
-  en.style.opacity = ease((t - 39.4) / .4);
-  [...en.children].forEach((el, i) => { const k = ease((t - 39.45 - i * .12) / .45); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
+  en.style.opacity = ease((t - 40.1) / .35);
+  [...en.children].forEach((el, i) => { const k = ease((t - 40.15 - i * .1) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
   await Promise.all(waits);
+  return ['duoOut', 'duoIn'].map((k) => { const d = DEV[k], v = track(k, t), [px, py] = k === 'duoOut' ? [418, 130] : [903, 72.7];
+    const ox = v.x - v.f[0] * v.s, oy = v.y - v.f[1] * v.s;
+    return { x: ox + (d.hole[0] + px * 3 - 80) * v.s, y: oy + (d.hole[1] + py * 3 - 60) * v.s, s: v.s, o: v.o }; });
 };
 </script></body></html>`;
 
@@ -340,11 +353,12 @@ window.render = async (t) => {
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', process.env.CRF || '12',
     '-r', String(FPS), '-frames:v', String(TOTAL), '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const GF = [];
   const STILL = (process.env.STILLS || '').split(',').filter(Boolean).map(Number);
   const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
   for (let f = 0; f < TOTAL; f++) {
     if (only && !only.includes(f)) continue;
-    await page.evaluate((t) => window.render(t), f / FPS);
+    GF.push(await page.evaluate((t) => window.render(t), f / FPS));
     const buf = await page.screenshot();
     if (STILL.includes(f) || only) fs.writeFileSync(outFile.replace(/\.mp4$/, `-f${String(f).padStart(4, '0')}.png`), buf);
     if (!only && !ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
@@ -356,5 +370,5 @@ window.render = async (t) => {
   const glyph = (k, px, py, on) => { const d = DEV[k], v = TRACKS[k][1], s = v.s; const ox = v.x - v.f[0] * s, oy = v.y - v.f[1] * s;
     return { x: ox + (d.hole[0] + px * 3 - 80) * s, y: oy + (d.hole[1] + py * 3 - 60) * s, scale: s, fadeIn: [TRACKS[k][0].t, TRACKS[k][1].t], fadeOut: [TRACKS[k][2].t, TRACKS[k][3].t], on }; };
   fs.writeFileSync(outFile.replace(/\.mp4$/, '-film.json'), JSON.stringify({ duration: DUR, fps: FPS, segments: SEG, captions: CAP,
-    glyphs: [glyph('duoOut', 418, 130), glyph('duoIn', 903, 72.7)] }, null, 1));
+    glyphs: [glyph('duoOut', 418, 130), glyph('duoIn', 903, 72.7)], glyphFrames: GF.map((g) => g.map((b) => (b.o > 0.001 ? [+b.x.toFixed(1), +b.y.toFixed(1), +b.s.toFixed(4), +b.o.toFixed(3)] : null))) }));
 })();
