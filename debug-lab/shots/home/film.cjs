@@ -367,7 +367,7 @@ window.render = async (t) => {
   const tmp = path.join(root, `film-${lang}-${THEME}-${PORTRAIT ? 'p' : 'w'}.html`);
   fs.writeFileSync(tmp, html);
   const browser = await pw.chromium.launch({ args: ['--allow-file-access-from-files'] });
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF || 1) });
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.goto('file://' + path.resolve(tmp));
   await page.evaluate(() => document.fonts.ready);
