@@ -23,6 +23,7 @@ import {
   closeProjectFilesPage,
   openProjectFilesPage,
   projectFilesContent,
+  projectFilesPageElement,
   renderProjectFilesBreadcrumb,
   setProjectFilesLoading,
 } from './page.js';
@@ -237,13 +238,13 @@ var shownEntries = [];
 var shownDirectory = '';
 
 function shownUpload(upload) {
-  return state.projectFilesOpen && upload.projectHash === filesProject()?.hash && upload.path === currentPath;
+  return state.projectFilesOpen && upload.projectHash === filesProject()?.hash && upload.view === currentPath;
 }
 
 function uploadRowHtml(upload) {
   return '<button class="project-file-row project-upload-row" type="button" data-upload="' + upload.id + '">'
     + '<span class="project-file-icon file">' + fileIconHtml(upload.name) + '</span>'
-    + '<span class="project-file-name">' + escapeHtml(upload.name)
+    + '<span class="project-file-name">' + escapeHtml(upload.label)
     + '<span class="project-upload-error"></span></span>'
     + '<span class="project-upload-progress">' + progressRingHtml() + '</span></button>';
 }
@@ -282,16 +283,114 @@ function askConflict(names) {
     names.length > 1 ? names.join(', ') : '');
 }
 
-async function uploadFiles(files) {
+var UPLOAD_MAX_FILES = 100;
+
+// `files` are `{ file, dir }`, `dir` relative to the folder shown ('' for its own files); `folders` are the
+// dropped folders' paths, parents first. Names taken there are asked about once: a folder kept both becomes
+// "name 2", one replaced is merged into, replacing the files it already has.
+async function uploadFiles(files, folders) {
+  folders = folders || [];
   var projectHash = filesProject()?.hash;
   if (!projectHash) return;
+  if (files.length > UPLOAD_MAX_FILES) {
+    await confirmDialog('You can upload up to ' + UPLOAD_MAX_FILES + ' files at a time.', [[true, 'OK', true]], true,
+      'Choose fewer files and try again.');
+    return;
+  }
   var path = currentPath;
   var taken = new Set((cachedDirectory(projectHash, path)?.entries || []).map(function (entry) { return entry.name; }));
-  var clashes = files.filter(function (file) { return taken.has(file.name); });
-  var conflict = clashes.length ? await askConflict(clashes.map(function (file) { return file.name; })) : '';
+  var tops = files.filter(function (item) { return !item.dir; }).map(function (item) { return item.file.name; })
+    .concat(folders.filter(function (folder) { return !folder.includes('/'); }));
+  var clashes = new Set(tops.filter(function (name) { return taken.has(name); }));
+  var conflict = clashes.size ? await askConflict(Array.from(clashes)) : '';
   if (conflict === 'stop') return;
-  files.forEach(function (file) {
-    uploadFile(file, projectHash, path, taken.has(file.name) ? conflict : '');
+  var renamed = new Map();
+  if (conflict === 'keep') {
+    folders.filter(function (folder) { return clashes.has(folder); }).forEach(function (folder) {
+      for (var n = 2; taken.has(folder + ' ' + n); n++);
+      taken.add(folder + ' ' + n);
+      renamed.set(folder, folder + ' ' + n);
+    });
+  }
+  var relative = function (dir) {
+    var parts = dir.split('/');
+    parts[0] = renamed.get(parts[0]) || parts[0];
+    return parts.join('/');
+  };
+  var target = function (dir) {
+    return dir ? dir.split('/').reduce(function (parent, part) { return joinFilesPath(filesRoot(), parent, part); }, path) : path;
+  };
+  for (var folder of folders) {
+    var parts = relative(folder).split('/');
+    var name = parts.pop();
+    // An existing folder is merged into; another failure shows on the files that go in it.
+    await requestProjectFiles('mkdir', { projectHash: projectHash, path: target(parts.join('/')), upload: { name: name } })
+      .catch(function () {});
+  }
+  if (folders.length) directoryCache.delete(directoryCacheKey(projectHash, path));
+  files.forEach(function (item) {
+    var top = item.dir ? item.dir.split('/')[0] : item.file.name;
+    var own = !clashes.has(top) ? '' : item.dir ? (conflict === 'replace' ? 'replace' : '') : conflict;
+    uploadFile(item.file, projectHash, target(relative(item.dir)), own, path, item.dir ? relative(item.dir) + '/' : '');
+  });
+}
+
+// Reads what was dropped: files, and folders with everything in them (up to one file past the limit).
+async function droppedItems(entries) {
+  var files = [];
+  var folders = [];
+  async function walk(entry, dir) {
+    if (files.length > UPLOAD_MAX_FILES) return;
+    if (entry.isFile) {
+      files.push({ file: await new Promise(function (resolve, reject) { entry.file(resolve, reject); }), dir: dir });
+      return;
+    }
+    if (!entry.isDirectory) return;
+    var path = dir ? dir + '/' + entry.name : entry.name;
+    folders.push(path);
+    var reader = entry.createReader();
+    for (;;) {
+      var batch = await new Promise(function (resolve, reject) { reader.readEntries(resolve, reject); });
+      if (!batch.length) break;
+      for (var child of batch) await walk(child, path);
+    }
+  }
+  for (var entry of entries) await walk(entry, '');
+  return { files: files, folders: folders };
+}
+
+// Files dropped on the browser go into the folder it shows; the chat's own drop handler never sees them.
+var dropReady = false;
+function acceptDrops() {
+  if (dropReady) return;
+  dropReady = true;
+  var page = projectFilesPageElement();
+  var isFileDrag = function (event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); };
+  var active = function (on) { page.classList.toggle('file-drop-active', on); };
+  page.addEventListener('dragover', function (event) {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    active(true);
+  });
+  page.addEventListener('dragleave', function (event) {
+    if (!page.contains(event.relatedTarget)) active(false);
+  });
+  page.addEventListener('drop', function (event) {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    active(false);
+    document.dispatchEvent(new Event('dragend'));
+    // Entries must be taken while the drop event runs.
+    var items = Array.from(event.dataTransfer.items || []);
+    var entries = items.map(function (item) { return item.webkitGetAsEntry?.(); }).filter(Boolean);
+    if (!entries.length) {
+      uploadFiles(Array.from(event.dataTransfer.files || []).map(function (file) { return { file: file, dir: '' }; }));
+      return;
+    }
+    droppedItems(entries).then(function (dropped) { return uploadFiles(dropped.files, dropped.folders); });
   });
 }
 
@@ -314,8 +413,9 @@ function newFolder() {
   });
 }
 
-async function uploadFile(file, projectHash, path, conflict) {
-  var upload = { id: ++uploadSeq, projectHash: projectHash, path: path, name: file.name,
+// The row shows in `view` (the folder the files were put in) as `prefix` + the file's name.
+async function uploadFile(file, projectHash, path, conflict, view, prefix) {
+  var upload = { id: ++uploadSeq, projectHash: projectHash, path: path, view: view, label: prefix + file.name,
     progress: -1, error: '', controller: new AbortController() };
   var signal = upload.controller.signal;
   uploads.push(upload);
@@ -354,6 +454,7 @@ async function uploadFile(file, projectHash, path, conflict) {
     }
     removeUpload(upload);
     directoryCache.delete(directoryCacheKey(projectHash, path));
+    directoryCache.delete(directoryCacheKey(projectHash, view));
     if (shownUpload(upload)) refreshProjectFiles();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;
@@ -462,7 +563,9 @@ function renderHeader() {
   openProjectFilesPage({
     onBack: closeProjectFiles,
     onNavigate: openProjectFilesPath,
-    onUpload: uploadFiles,
+    onUpload: function (files) {
+      uploadFiles(files.map(function (file) { return { file: file, dir: '' }; }));
+    },
     onNewFolder: newFolder,
   });
   renderProjectFilesBreadcrumb(filesBreadcrumbItems(projectName(), filesRoot(), currentPath));
@@ -481,6 +584,7 @@ export async function openProjectFilesPath(path) {
   state.projectFilesOpen = true;
   saveProjectFilesView(scrollTop);
   edgeBack.activate();
+  acceptDrops();
   navigationVersion++;
   var version = navigationVersion;
   var knownRoot = filesRoot();

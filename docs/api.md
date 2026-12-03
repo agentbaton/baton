@@ -500,7 +500,7 @@ into a hidden `.part` file in that folder and then placed: `conflict: ""` never 
 folder), `keep` takes the first free `name 2.ext`, `name 3.ext`, … as Finder's Keep Both. The reply
 is `{ok:true, name, path}` with the name written. Before uploading, the App asks Stop / Keep Both /
 Replace once for every name its listing already has, and again if the Bridge answers `exists`.
-Three files upload at once, however many are picked; the rest wait in their rows.
+At most 100 files per pick (more uploads nothing and says so); three upload at once, the rest wait in their rows.
 
 `operation: "mkdir"` with the same `path` and `name` creates one folder (never parents) and answers
 `{ok:true, name, path}`, or `{ok:false, exists:true}` when the name is taken by a file or folder. The

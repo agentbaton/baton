@@ -199,3 +199,7 @@ html.native-mobile .project-files-menu-item { min-height: 44px; font-size: 16px;
   0%, 40% { background: var(--surface-raised); }
   100% { background: transparent; }
 }
+.project-files-page.file-drop-active .project-files-page-content {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
