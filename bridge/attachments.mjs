@@ -62,6 +62,16 @@ export function downloadAttachment(key, options = {}) {
   });
 }
 
+// Downloads a crash or restart left behind, after a day.
+async function sweepStaging(staging) {
+  const names = await fs.promises.readdir(staging).catch(() => []);
+  await Promise.all(names.filter((name) => name.startsWith('upload-')).map(async (name) => {
+    const file = path.join(staging, name);
+    const stat = await fs.promises.stat(file).catch(() => null);
+    if (stat && Date.now() - stat.mtimeMs > 86_400_000) await fs.promises.rm(file, { force: true });
+  }));
+}
+
 // "name.ext", "name 2.ext", "name 3.ext", … as Finder's Keep Both.
 function numberedName(name, n) {
   if (n === 1) return name;
@@ -76,7 +86,15 @@ export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
   return fetchAttachment(key, options, async (size, write) => {
     const staging = path.join(options.home || os.homedir(), '.baton-bridge', 'tmp');
     await fs.promises.mkdir(staging, { recursive: true, mode: 0o700 });
+    await sweepStaging(staging);
     const temporary = path.join(staging, `upload-${crypto.randomUUID()}`);
+    // On another disk the file is copied beside the target first, so the target appears only complete.
+    let beside = null;
+    const besideCopy = async () => {
+      beside = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
+      await fs.promises.copyFile(temporary, beside, fs.constants.COPYFILE_EXCL);
+      return beside;
+    };
     try {
       await write(temporary, 0o666);
       if (conflict === 'replace') {
@@ -86,24 +104,18 @@ export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
         }
         await fs.promises.rename(temporary, target).catch(async (error) => {
           if (error.code !== 'EXDEV') throw error;
-          // Another disk: a short-lived copy beside the target, then one rename over it.
-          const copy = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
-          try {
-            await fs.promises.copyFile(temporary, copy, fs.constants.COPYFILE_EXCL);
-            await fs.promises.rename(copy, target);
-          } finally {
-            await fs.promises.rm(copy, { force: true });
-          }
+          await fs.promises.rename(await besideCopy(), target);
         });
         return name;
       }
       for (let n = 1; n < 10_000; n++) {
         const target = path.join(directory, numberedName(name, n));
         try {
-          // Never replaces a file that appeared meanwhile; copies across disks or where links are not supported.
-          await fs.promises.link(temporary, target).catch((error) => {
+          // A link never replaces a file that appeared meanwhile; a disk without links gets a plain copy.
+          await fs.promises.link(beside || temporary, target).catch(async (error) => {
             if (error.code === 'EEXIST') throw error;
-            return fs.promises.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);
+            if (!beside && error.code === 'EXDEV') return fs.promises.link(await besideCopy(), target);
+            return fs.promises.copyFile(beside || temporary, target, fs.constants.COPYFILE_EXCL);
           });
           return path.basename(target);
         } catch (error) {
@@ -114,6 +126,7 @@ export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
       throw new Error('Too many copies of this name');
     } finally {
       await fs.promises.rm(temporary, { force: true });
+      if (beside) await fs.promises.rm(beside, { force: true });
     }
   });
 }

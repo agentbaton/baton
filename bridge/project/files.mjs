@@ -279,7 +279,8 @@ async function readProjectFile(message, context) {
 async function newEntry(message, projectRoot) {
   const name = typeof message.name === 'string' ? message.name : '';
   if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)
-    || (process.platform === 'win32' && /[<>:"|?*\x00-\x1f]|[. ]$/.test(name))) throw new Error('Invalid name');
+    || (process.platform === 'win32' && (/[<>:"|?*\x00-\x1f]|[. ]$/.test(name)
+      || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)))) throw new Error('Invalid name');
   const directory = resolveReadablePath(projectRoot, message.path || '.');
   if (!(await fs.promises.stat(directory)).isDirectory()) throw new Error('not a directory');
   return { name, directory };
