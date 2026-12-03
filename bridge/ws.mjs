@@ -162,7 +162,7 @@ function limitedRequest(frame) {
   if (READ_METHODS.has(frame.method)) return true;
   const operation = frame.params?.operation;
   if (frame.method === 'git_status') return !GIT_WRITES.has(operation);
-  return frame.method === 'project_files' && operation !== 'download' && operation !== 'upload';
+  return frame.method === 'project_files' && !['download', 'upload', 'mkdir'].includes(operation);
 }
 
 // Runs a handler written for the control socket (it calls `send` with reply frames) as a direct

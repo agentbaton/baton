@@ -13,6 +13,7 @@ import { confirmDialog } from '../components/confirm-dialog.js';
 import { progressRingHtml, setProgressRingPercent } from '../components/progress-ring.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
 import { requestProjectFiles } from './rpc.js';
+import { openNewFolderDialog } from './new-folder.js';
 import {
   canonicalFilesPath,
   filesBreadcrumbItems,
@@ -230,6 +231,8 @@ function renderEntries(entries) {
 // Uploads into a folder of the browser, shown above its entries while they run or after they fail.
 var uploads = [];
 var uploadSeq = 0;
+// However many files are picked, three upload at once; the rest wait in their rows.
+var uploadSlots = { free: 3, waiting: [] };
 var shownEntries = [];
 var shownDirectory = '';
 
@@ -292,13 +295,35 @@ async function uploadFiles(files) {
   });
 }
 
+// As Finder: the new folder appears in the folder shown, which stays open.
+function newFolder() {
+  var projectHash = filesProject()?.hash;
+  if (!projectHash) return;
+  var path = currentPath;
+  openNewFolderDialog(async function (name) {
+    var result = await requestProjectFiles('mkdir', { projectHash: projectHash, path: path, upload: { name: name } });
+    directoryCache.delete(directoryCacheKey(projectHash, path));
+    if (!state.projectFilesOpen || filesProject()?.hash !== projectHash || currentPath !== path) return;
+    await refreshProjectFiles();
+    var row = Array.from(projectFilesContent().querySelectorAll('.project-file-row[data-type="directory"]'))
+      .find(function (item) { return item.dataset.name === result.name; });
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest' });
+    row.classList.add('project-file-created');
+    setTimeout(function () { row.classList.remove('project-file-created'); }, 1600);
+  });
+}
+
 async function uploadFile(file, projectHash, path, conflict) {
   var upload = { id: ++uploadSeq, projectHash: projectHash, path: path, name: file.name,
     progress: -1, error: '', controller: new AbortController() };
   var signal = upload.controller.signal;
   uploads.push(upload);
   renderUploads();
+  if (!uploadSlots.free) await new Promise(function (resolve) { uploadSlots.waiting.push(resolve); });
+  else uploadSlots.free--;
   try {
+    if (signal.aborted) return;
     if (file.size > FILE_MAX_BYTES) throw new Error('File exceeds the 512 MB limit');
     var hash = await contentHash(file, signal);
     var prepared = await transfer.prepareUpload({
@@ -335,6 +360,9 @@ async function uploadFile(file, projectHash, path, conflict) {
     if (error.response?.exists) return removeUpload(upload);
     upload.error = error.message || 'Upload failed';
     renderUploads();
+  } finally {
+    var next = uploadSlots.waiting.shift();
+    if (next) next(); else uploadSlots.free++;
   }
 }
 
@@ -435,6 +463,7 @@ function renderHeader() {
     onBack: closeProjectFiles,
     onNavigate: openProjectFilesPath,
     onUpload: uploadFiles,
+    onNewFolder: newFolder,
   });
   renderProjectFilesBreadcrumb(filesBreadcrumbItems(projectName(), filesRoot(), currentPath));
 }

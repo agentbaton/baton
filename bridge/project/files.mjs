@@ -275,12 +275,29 @@ async function readProjectFile(message, context) {
   send(metadata);
 }
 
-// A file uploaded to the transfer area becomes `name` in the folder `path`.
-async function uploadProjectFile(message, { projectRoot, send, ...options }) {
+// The folder `path` and a plain `name` inside it, for upload and mkdir.
+async function newEntry(message, projectRoot) {
   const name = typeof message.name === 'string' ? message.name : '';
-  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new Error('Invalid file name');
+  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new Error('Invalid name');
   const directory = resolveReadablePath(projectRoot, message.path || '.');
   if (!(await fs.promises.stat(directory)).isDirectory()) throw new Error('not a directory');
+  return { name, directory };
+}
+
+async function makeDirectory(message, { projectRoot, send }) {
+  const { name, directory } = await newEntry(message, projectRoot);
+  try {
+    await fs.promises.mkdir(path.join(directory, name));
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return send(responseBase(message, { ok: false, exists: true, error: `"${name}" already exists` }));
+  }
+  send(responseBase(message, { ok: true, name, path: path.join(directory, name) }));
+}
+
+// A file uploaded to the transfer area becomes `name` in the folder `path`.
+async function uploadProjectFile(message, { projectRoot, send, ...options }) {
+  const { name, directory } = await newEntry(message, projectRoot);
   const conflict = ['replace', 'keep'].includes(message.conflict) ? message.conflict : '';
   const saved = await saveAttachmentAs(message.key, directory, name, conflict, options);
   if (!saved) return send(responseBase(message, { ok: false, exists: true, error: `"${name}" already exists` }));
@@ -323,6 +340,10 @@ export async function handleProjectFilesMessage(message, options = {}) {
         entries: result.entries,
         ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
       });
+      return;
+    }
+    if (operation === 'mkdir') {
+      await makeDirectory(message, { send, projectRoot });
       return;
     }
     if (operation === 'upload') {
