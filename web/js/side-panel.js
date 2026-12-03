@@ -122,6 +122,59 @@ function bookPose(now) {
   window[OPENERS[auto]]?.();
 }
 
+// The chat column changes width: keep the text line at the bottom of the chat where it was
+// (WebKit has no scroll anchoring), so rewrapped content moves up, as when following the bottom.
+// Found by walking the text, not by hit-testing: a tool page still covers the chat when it opens.
+function charRect(node, offset) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.setEnd(node, offset + 1);
+  return range.getClientRects()[0] || null;
+}
+function bottomAnchor(content, bottom) {
+  // Backwards from the end: the bottom line is usually among the last text nodes.
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  let last = content;
+  while (last.lastChild) last = last.lastChild;
+  walker.currentNode = last;
+  const range = document.createRange();
+  for (let node = last.nodeType === Node.TEXT_NODE ? last : walker.previousNode(); node; node = walker.previousNode()) {
+    if (!node.textContent.trim()) continue;
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.height || box.top >= bottom) continue;
+    // A collapsed message clips its text: its box is what shows.
+    const clamp = node.parentElement.closest('.clamped');
+    if (clamp) return { rect: () => clamp.getBoundingClientRect() };
+    // Last character whose line ends above the bottom edge (lines grow downward with the offset).
+    let lo = 0, hi = node.textContent.length - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      const r = charRect(node, mid);
+      if (r && r.bottom > bottom) hi = mid - 1; else lo = mid;
+    }
+    return { rect: () => node.isConnected ? charRect(node, lo) : null };
+  }
+  return null;
+}
+let anchorRestore = 0;
+function keepChatPlace(change) {
+  const content = document.getElementById('content');
+  const bottom = content && state.appState.session && state.appState.session !== '__new__' && content.getBoundingClientRect().bottom;
+  const anchor = bottom && bottomAnchor(content, bottom);
+  const before = anchor?.rect();
+  if (!before) { change(); return; }
+  // The browser's own scroll anchoring would move the view a second time.
+  content.style.overflowAnchor = 'none';
+  cancelAnimationFrame(anchorRestore);
+  anchorRestore = requestAnimationFrame(() => { anchorRestore = requestAnimationFrame(() => { content.style.overflowAnchor = ''; }); });
+  change();
+  const after = anchor.rect();
+  const shift = after && after.bottom - before.bottom - (content.getBoundingClientRect().bottom - bottom);
+  if (Math.abs(shift) >= 1) content.scrollTop += layoutPixels(shift);
+}
+
+let chatWidth = '';
 function sync() {
   const now = new Set(Object.keys(PANELS).map(id => document.getElementById(id)).filter(isVisible));
   bookPose(now);
@@ -153,10 +206,17 @@ function sync() {
     active = dock;
     queueMicrotask(() => window.dispatchEvent(new Event('resize')));
   }
-  document.body.classList.toggle('side-dock', dock);
-  document.body.classList.toggle('side-dock-max', dock && maximized);
-  document.body.classList.toggle('side-dock-fold', dock && !!foldX());
-  if (dock) document.documentElement.style.setProperty('--side-w', panelWidth() + 'px');
+  const fold = dock && !!foldX();
+  const width = dock ? panelWidth() : 0;
+  const apply = () => {
+    document.body.classList.toggle('side-dock', dock);
+    document.body.classList.toggle('side-dock-max', dock && maximized);
+    document.body.classList.toggle('side-dock-fold', fold);
+    if (dock) document.documentElement.style.setProperty('--side-w', width + 'px');
+  };
+  const nextWidth = [dock, dock && maximized, fold, width].join();
+  if (nextWidth === chatWidth) apply();
+  else { chatWidth = nextWidth; keepChatPlace(apply); }
   // CSS marks the matching header button; #top-right is re-rendered too often to hold a class.
   const tool = dock && [...now].find(el => el.id !== 'fileOverlay');
   if (tool) document.body.dataset.sidePanel = tool.id;
@@ -177,7 +237,7 @@ handle.addEventListener('pointerdown', event => {
     const pageWidth = layoutPixels(window.innerWidth);
     const { panel, chat } = limits(pageWidth);
     const width = Math.max(panel, Math.min(layoutPixels(window.innerWidth - e.clientX), pageWidth - chat));
-    document.documentElement.style.setProperty('--side-w', Math.round(width) + 'px');
+    keepChatPlace(() => document.documentElement.style.setProperty('--side-w', Math.round(width) + 'px'));
   };
   const end = e => {
     handle.removeEventListener('pointermove', move);

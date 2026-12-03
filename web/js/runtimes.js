@@ -20,6 +20,8 @@ const LIST = [
     resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && kiro-cli --resume-id ' + id, features: plain },
   { id: 'pi', label: 'Pi', short: 'Pi', icon: icon('pi'), mono: false,
     resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && pi --session ' + id, features: plain },
+  { id: 'grok', label: 'Grok Build', short: 'Grok', icon: icon('grok'), mono: true,
+    resume: (id, cwd) => cwd && 'cd ' + q(cwd) + ' && agent --resume ' + id, features: plain },
 ];
 
 export const RUNTIMES = Object.fromEntries(LIST.map(runtime => [runtime.id, runtime]));
