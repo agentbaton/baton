@@ -4,6 +4,10 @@ on:
     branches: ['debug/store-shots', 'debug/store-shots-*']
 jobs:
   shots:
+    # One job per language × theme (both cuts each); the jobs run side by side.
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh], theme: [dark, light] }
     runs-on: macos-26
     timeout-minutes: 70
     steps:
@@ -14,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts && (cd bridge && npm ci)
       - run: cd debug-lab/shots && mkdir -p tools && cd tools && npm init -y > /dev/null && npm i playwright@1.65.1 && npx playwright install chromium
       - run: brew install ffmpeg > /dev/null && ffmpeg -version | head -1
-      - run: THEMES=dark debug-lab/shots/home/run.sh "$RUNNER_TEMP/out" zh
+      - run: THEMES=${{ matrix.theme }} debug-lab/shots/home/run.sh "$RUNNER_TEMP/out" ${{ matrix.lang }}
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: store-shots, path: '${{ runner.temp }}/out' }
+        with: { name: 'store-shots-${{ matrix.lang }}-${{ matrix.theme }}', path: '${{ runner.temp }}/out' }
