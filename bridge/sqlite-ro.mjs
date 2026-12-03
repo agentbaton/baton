@@ -9,7 +9,7 @@ const SLEEP = new Int32Array(new SharedArrayBuffer(4));
 let DatabaseSync = null;
 
 // node:sqlite prints an ExperimentalWarning on import; only that warning is dropped.
-async function load() {
+export async function load() {
   if (DatabaseSync) return;
   const emit = process.emitWarning;
   process.emitWarning = function (warning, ...rest) {
@@ -25,7 +25,7 @@ export async function open(file) {
   return new ReadOnlyDb(file);
 }
 
-class ReadOnlyDb {
+export class ReadOnlyDb {
   constructor(file) {
     this.file = file;
     this.db = null;

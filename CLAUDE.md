@@ -306,6 +306,49 @@ Done:
   subagents from both summary caches (else agy restores them), DB rows and files, refused in the app/IDE dir while its
   `language_server` runs. `agy conversations clean` leaves residue, so it is not used.
 
+### Grok Build (agent-host 2.x, `[unified]`): `bridge/grok.mjs`, `bridge/grok-runtime.mjs` (on `acp-session.mjs`)
+- Registered when `~/.grok/agent-host` exists. Storage id `grok:<id>`. Binary: `$GROK_BIN_DIR`, `~/.grok/bin/{agent-host,grok,agent}`,
+  then PATH, whose `--version` says `[unified]` or `grok 2.x` (Cursor's `agent` shim and grok 1.x are not used).
+- Catalog (`kind:'file'`): `sessions/<id>/session.sqlite` (title/cwd/archived from `meta.json`, model from ItemTable
+  `agentHost:turnModel`), plus legacy Cursor CLI chats `~/.cursor/chats/<md5>/<id>/store.db` (cwd from their `meta.json`)
+  until Grok has an agent-host copy of that id. Both are the same Merkle store: the latest root (ItemTable
+  `agentHost:sessionManifest.latestRootBlobIdHex`, legacy `meta['0']` hex JSON) is a protobuf whose field 1 lists the
+  message blobs (`cursorDiskKV agentKv:blob:<sha256>` / `blobs`), each JSON `{role, content}`. Records keep `offset:0`, so
+  every change re-reads the head (the database grows in its `-wal`; the list time is the newest of -wal mtime / `updatedAtMs`).
+  Sessions without a prompt or title (a bare `session/new`) and archived ones are hidden.
+- History: one row per root entry, by position (`<id>:<epoch>:<i>`). Grok rewrites the context before the first prompt
+  (system prompt, `<user_info>`) in place between processes, so the epoch is a hash of where and which the first prompt is (a
+  compaction changes it) and continuation is checked from there; a drain re-reads from what a rewritten list kept
+  (`index.kept`). Tool call ids (`call-…-0\nfc_…_0`) lose their newline (`toolId`): the App builds selectors from them. User rows show only the `<user_query>` text (`<user_info>`, plan-mode reminders and system rows hide); assistant
+  text + tool calls (Shell→Bash, Read, Write, StrReplace→Edit, Grep, Glob, TodoWrite, Task→Agent, AskQuestion→AskUserQuestion,
+  CreatePlan→ExitPlanMode, WebSearch, WebFetch, others `mcp__grok__*`); tool messages are results (`exit: N≠0` = error).
+  Grok stores the assistant message of a tool call together with its result, and reasoning only as signatures.
+- Status: a host (TUI or ACP) flocks `session-leases/<id>.lock` while it holds the Session (`dsh-locks.mjs`); running = held +
+  the last message is a user/tool one (a Baton turn's report re-reads the locks). No external needs_input (not stored). Baton's own hosts hold the lease too (`mine`).
+- Interaction: one `agent-host agent --no-leader stdio` per Baton turn: `session/resume` (no replay; a legacy chat is migrated
+  under the same id, its rows continue in the agent-host copy) or `session/new`, then `session/prompt` with
+  `_meta {promptId, requestId: turnId}`; a send during the turn is `_x.ai/interject` (taken unless
+  it errors; no timeout, Grok may answer only after the running tool); interrupt =
+  `session/cancel`; Done → `session/close` → EOF (≈ 0.6 s; its daemon and node worker exit with it). Text streams through
+  `StreamFramer`; rows and tool cards come from the store drain; prompt rows get `live:user:<turnId>` in order. A refused prompt
+  (`-32003 Rate limited`, …) gets a notice with Grok's message and `data`. Not signed in →
+  "Grok Build is not signed in: run `~/.grok/bin/agent-host login` on the computer."
+- Approvals: allow-once = Yes; `allow-edits-session` = "Yes, for this session" (Grok's own; the grant `Edit` is kept and answered
+  again in later processes); for a command "for this session" is a Bridge grant as DSH/Pi (`sessionRule`, never with shell
+  syntax), answered allow-once; `always-allow` (Grok's lasting project grant) = the generic "Always allow" button
+  (`always_scope` → `permission_request.alwaysScope {label}`, reply `scope:'always'` → acp `pick('always')`); reject-always is
+  not offered. `_x.ai/ask_user_question` → AskUserQuestion (`{outcome:'accepted', answers:{<question>: label | [labels]}}`,
+  else cancelled); `_x.ai/exit_plan_mode` → `kind:'plan'` (approved / request_changes + feedback / abandoned).
+- Baton's `/mode` (Agent/Plan/Ask, `session/set_mode`), `/model`, `/effort` (`session/set_config_option`; effort only when
+  Grok offers a `thought_level` option) pickers: Grok keeps them per Session, so an existing Session is changed at once (its
+  running process, else a prompt-less resume); the New Session page keeps the choice per folder in memory and applies it after
+  `session/new`. Options: the Session's last `configOptions` (one prompt-less resume reads them and sets the choice; a refusal is the
+  command's error), else the last seen. Grok's
+  own commands come from `available_commands_update` (statusline/feedback/memory hidden).
+- Writer conflict: another live host on the lease → `grok_active_writer` takeover (SIGTERM that host). Rename (refused while
+  held) writes `meta.json` `title` and ItemTable `agentHost:listingProjection.title`; delete = `agent-host sessions delete
+  <id>` plus the legacy chat dir of that id (else it is listed again). No prewarm; desktop Cursor App chats are not shown.
+
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.
 - Graph (below Changes, collapsed by default) draws real parent topology with an incremental lane layout
