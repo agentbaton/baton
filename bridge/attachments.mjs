@@ -114,7 +114,9 @@ export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
           // A link never replaces a file that appeared meanwhile; a disk without links gets a plain copy.
           await fs.promises.link(beside || temporary, target).catch(async (error) => {
             if (error.code === 'EEXIST') throw error;
-            if (!beside && error.code === 'EXDEV') return fs.promises.link(await besideCopy(), target);
+            if (!beside && error.code === 'EXDEV') {
+              try { return await fs.promises.link(await besideCopy(), target); } catch (again) { if (again.code === 'EEXIST') throw again; }
+            }
             return fs.promises.copyFile(beside || temporary, target, fs.constants.COPYFILE_EXCL);
           });
           return path.basename(target);
