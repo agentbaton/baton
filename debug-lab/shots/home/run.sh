@@ -6,7 +6,7 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; LANGS="${2:-en zh}"
 L=debug-lab/shots
 for d in mac server windows; do mkdir -p "$L/h-$d"; done
 "$L/make-repo.sh" "$PWD/$L/h-mac" > /dev/null
-(cd "$L/h-mac/storefront" && GIT_AUTHOR_DATE=2026-11-29T17:41:20Z GIT_COMMITTER_DATE=2026-11-29T17:41:20Z \
+(cd "$L/h-mac/storefront" && GIT_AUTHOR_DATE=2026-11-29T17:41:33Z GIT_COMMITTER_DATE=2026-11-29T17:41:33Z \
   git commit -q -m "Wait for the payment confirmation before marking an order paid" && git update-ref refs/remotes/origin/fix/checkout HEAD \
   && (git remote add origin git@github.com:alex/storefront.git 2> /dev/null || true) \
   && git config branch.fix/checkout.remote origin && git config branch.fix/checkout.merge refs/heads/fix/checkout)

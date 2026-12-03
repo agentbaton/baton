@@ -27,19 +27,20 @@ const T = {
   zh: { commit: '好的，提交并推送。', pushed: '已推送 `fix/checkout`。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 `fix/checkout` 开一个 PR。',
     done: '已开好 PR #42：**Wait for the payment confirmation**。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。' },
 }[lang];
-const ts = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000Z`;
+// Same wall-clock times as the phone's live turn (its sends land at 09:41:31 and 09:41:38, Los Angeles).
+const ts = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000-08:00`;
 const user = (uuid, text, s) => ({ uuid, type: 'user', content: text, timestamp: ts(s) });
 const say = (uuid, text, s) => ({ uuid, type: 'assistant', content: [{ type: 'text', text }], timestamp: ts(s), stopReason: 'end_turn' });
 const bash = (uuid, id, command, description, s) => ({ uuid, type: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command, description } }], timestamp: ts(s), stopReason: 'tool_use' });
 const result = (uuid, id, text, s) => ({ uuid, type: 'user', content: [{ tool_use_id: id, type: 'tool_result', content: text, is_error: false }], timestamp: ts(s) });
 const PR_ID = 'toolu_01pr42create0000000';
 const later = (pushId) => [
-  result('b3e2d4f1-0000-4000-8000-000000000002', pushId, 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', 14),
-  say('c4f3e5a2-0000-4000-8000-000000000003', T.pushed, 16),
-  user('d5a4f6b3-0000-4000-8000-000000000004', T.reply, 30),
-  say('e6b5a7c4-0000-4000-8000-000000000005', T.intro, 33),
-  bash('f7c6b8d5-0000-4000-8000-000000000006', PR_ID, 'gh pr create --fill', lang === 'zh' ? '开一个 PR' : 'Open a pull request', 35),
-  result('a8d7c9e6-0000-4000-8000-000000000007', PR_ID, 'https://github.com/alex/storefront/pull/42', 39),
+  result('b3e2d4f1-0000-4000-8000-000000000002', pushId, 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', 34),
+  say('c4f3e5a2-0000-4000-8000-000000000003', T.pushed, 35),
+  user('d5a4f6b3-0000-4000-8000-000000000004', T.reply, 38),
+  say('e6b5a7c4-0000-4000-8000-000000000005', T.intro, 39),
+  bash('f7c6b8d5-0000-4000-8000-000000000006', PR_ID, 'gh pr create --fill', lang === 'zh' ? '开一个 PR' : 'Open a pull request', 39),
+  result('a8d7c9e6-0000-4000-8000-000000000007', PR_ID, 'https://github.com/alex/storefront/pull/42', 40),
   say('b9e8dae7-0000-4000-8000-000000000008', T.done, 41),
 ];
 
@@ -75,7 +76,7 @@ const later = (pushId) => [
     const hist = d.history[SID];
     pushUse = hist.messages[hist.messages.length - 1];
     const cut = hist.messages.findIndex((m, i) => i > 0 && m.type === 'user' && typeof m.content === 'string');
-    hist.messages[cut] = { ...hist.messages[cut], content: T.commit };
+    hist.messages[cut] = { ...hist.messages[cut], content: T.commit, timestamp: ts(31) };
     turn2 = hist.messages.slice(cut + 1);
     if (scene === 'phone') hist.messages = hist.messages.slice(0, cut);
     else hist.messages.push(...later(pushUse.content[0].id));
@@ -89,19 +90,21 @@ const later = (pushId) => [
     await page.goto(S); await page.waitForTimeout(2500);
     await page.evaluate(() => window.openGitStatusPage()); await page.waitForTimeout(2500);
     await page.getByText('Graph', { exact: true }).first().click(); await page.waitForTimeout(2000);
-  } else await page.goto(scene === 'duo-outer' ? `http://localhost:${PORT}/index.html?home` : S);
+  } else await page.goto(S);
   await page.waitForTimeout(3000);
   if (scene === 'mac') { await page.evaluate(() => window.openGitStatusPage()); await page.waitForTimeout(3000); }
   if (scene === 'mac') { const g = page.getByText('Graph', { exact: true }).first(); if (await g.count()) { await g.click(); await page.waitForTimeout(2000); } }
-  const now0 = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now0 + 200);
+  // Every device's frame 0 is the same wall-clock moment, so the phone's live rows and the others' history agree.
+  const now0 = new Date(ts(30)).getTime();
+  await page.clock.pauseAt(now0);
   await page.waitForTimeout(300);
   // The terminal's Claude Code still holds the Session: the first send gets the Bridge's claude_active_writer answer
   // (bridge/ws.mjs writerConflict, the writer as session.mjs claudeSessionWriter reports an idle CLI); the takeover send goes through.
   await page.evaluate(() => { window.__rpc = { send_message: (p) => (p.takeover || window.__taken
     ? (window.__taken = true, { ok: true, turnId: p.turnId, sessionId: p.sessionId })
-    : { ok: false, turnId: p.turnId, sessionId: p.sessionId, errorCode: 'claude_active_writer', error: 'The Claude Code session is open elsewhere',
-      writer: { pid: 48213, status: 'idle', label: 'A Claude Code terminal', canTerminate: true } }) }; });
+    // the Bridge's answer arrives once the keyboard has gone down
+    : new Promise((r) => setTimeout(() => r({ ok: false, turnId: p.turnId, sessionId: p.sessionId, errorCode: 'claude_active_writer', error: 'The Claude Code session is open elsewhere',
+      writer: { pid: 48213, status: 'idle', label: 'A Claude Code terminal', canTerminate: true } }), 320))) }; });
   await termMock(page);
 
   let f = 0, vt = 0;
@@ -234,10 +237,10 @@ const later = (pushId) => [
   } else if (scene === 'duo-outer') {
     await frame(100);
   } else if (scene === 'mac') {
-    await until(114, 25); await rows([stamp(user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50))]);
-    await until(126); await rows([stamp(say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52))]);
-    await until(138); await rows([stamp({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
-      name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use' })]);
+    await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50)]);
+    await until(126); await rows([say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52)]);
+    await until(138); await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
+      name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use', timestamp: ts(54) })]);
     await until(180, 25);
   }
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB }));

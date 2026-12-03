@@ -73,6 +73,6 @@ export async function request(device, method, params = {}, { onAccepted } = {}) 
     return r.json();
   }
   (window.__requests ||= []).push({ device, method, params });
-  return JSON.parse(JSON.stringify(answer(device, method, params)));
+  return JSON.parse(JSON.stringify(await answer(device, method, params)));
 }
 export function resetDirectTransport() {}
