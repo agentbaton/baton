@@ -22,9 +22,9 @@ const FORMS = {
 };
 const F = FORMS[scene];
 const T = {
-  en: { pushed: 'Pushed `fix/checkout`. Shall I open a pull request?', reply: 'Yes, open a PR.', intro: 'Opening a pull request for `fix/checkout`.',
+  en: { commit: 'Yes, commit and push it.', pushed: 'Pushed `fix/checkout`. Shall I open a pull request?', reply: 'Yes, open a PR.', intro: 'Opening a pull request for `fix/checkout`.',
     done: 'Opened PR #42: **Wait for the payment confirmation**.', desk: 'Add a changelog entry too.', deskReply: "Adding it under 1.4.1." },
-  zh: { pushed: '已推送 `fix/checkout`。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 `fix/checkout` 开一个 PR。',
+  zh: { commit: '好的，提交并推送。', pushed: '已推送 `fix/checkout`。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 `fix/checkout` 开一个 PR。',
     done: '已开好 PR #42：**Wait for the payment confirmation**。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。' },
 }[lang];
 const ts = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000Z`;
@@ -66,14 +66,19 @@ const later = (pushId) => [
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror:', e.message));
   await page.route(/\/api\//, (r) => r.fulfill({ json: {} }));
-  // The phone opens the Session at the push approval (end of what the computer ran); the others show it all.
-  let pushUse;
+  // The computer's turn ended with a question; the phone sends the answer (turn 2) after taking the Session over.
+  // The other devices show the whole conversation, with turn 2 as the phone sent it.
+  let pushUse, turn2;
   await page.route(/\/_shots\/data-\w+\.json/, async (route) => {
     const data = await (await route.fetch()).json();
     const d = data.devices['pc-mac'];
     const hist = d.history[SID];
     pushUse = hist.messages[hist.messages.length - 1];
-    if (scene !== 'phone') hist.messages.push(...later(pushUse.content[0].id));
+    const cut = hist.messages.findIndex((m, i) => i > 0 && m.type === 'user' && typeof m.content === 'string');
+    hist.messages[cut] = { ...hist.messages[cut], content: T.commit };
+    turn2 = hist.messages.slice(cut + 1);
+    if (scene === 'phone') hist.messages = hist.messages.slice(0, cut);
+    else hist.messages.push(...later(pushUse.content[0].id));
     hist.status = 'completed';
     d.statusOf[SID] = 'completed';
     route.fulfill({ json: data });
@@ -88,15 +93,15 @@ const later = (pushId) => [
   await page.waitForTimeout(3000);
   if (scene === 'mac') { await page.evaluate(() => window.openGitStatusPage()); await page.waitForTimeout(3000); }
   if (scene === 'mac') { const g = page.getByText('Graph', { exact: true }).first(); if (await g.count()) { await g.click(); await page.waitForTimeout(2000); } }
-  if (scene === 'phone') { // the Bridge shows a waiting prompt again when a page subscribes
-    await page.evaluate((input) => window.__push({ action: 'permission_request', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r-push',
-      kind: 'tool', toolName: 'Bash', input, reshow: true }), pushUse.content[0].input);
-    await page.waitForTimeout(800);
-  }
   const now0 = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now0 + 200);
   await page.waitForTimeout(300);
-  await page.evaluate(() => { window.__rpc = { send_message: (p) => ({ ok: true, turnId: p.turnId, sessionId: p.sessionId }) }; });
+  // The terminal's Claude Code still holds the Session: the first send gets the Bridge's claude_active_writer answer
+  // (bridge/ws.mjs writerConflict, the writer as session.mjs claudeSessionWriter reports an idle CLI); the takeover send goes through.
+  await page.evaluate(() => { window.__rpc = { send_message: (p) => (p.takeover || window.__taken
+    ? (window.__taken = true, { ok: true, turnId: p.turnId, sessionId: p.sessionId })
+    : { ok: false, turnId: p.turnId, sessionId: p.sessionId, errorCode: 'claude_active_writer', error: 'The Claude Code session is open elsewhere',
+      writer: { pid: 48213, status: 'idle', label: 'A Claude Code terminal', canTerminate: true } }) }; });
   await termMock(page);
 
   let f = 0, vt = 0;
@@ -149,29 +154,49 @@ const later = (pushId) => [
 
   if (scene === 'phone') {
     const L = later(pushUse.content[0].id);
-    await until(99, 25);
-    mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
-    await until(102);
-    await page.evaluate(() => window.__push({ action: 'permission_resolved', sessionId: '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11', requestId: 'r-push' }));
-    await until(106); await rows([stamp(L[0])]);
-    await until(114); await rows([stamp(L[1])]);
-    await until(198);
+    const [commitUse, commitResult] = turn2;
+    const typeIn = async (text) => { for (const ch of text) { await page.keyboard.insertText(ch); await until(f + (/[一-鿿]/.test(ch) ? 2 : 1)); } };
+    await until(12, 25);
     mark('compose'); await tap(page.locator('#msg-input'));
-    await until(202);
-    for (const ch of T.reply) { await page.keyboard.insertText(ch); await until(f + (lang === 'zh' ? 4 : 2)); }
-    await until(237);
+    await until(15); await typeIn(T.commit);
+    await until(48);
     mark('send'); await tap(page.locator('#send-btn'));
+    await frame(60); await frame(40);
+    await until(81, 25);
+    mark('takeover'); await tap(page.locator('#codexTakeoverConfirm'));
+    await frame(60);
+    turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
+    await until(90);
+    await push('stream_turn_start');
+    await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.commit, timestamp: new Date(now0 + vt).toISOString() }] });
+    await until(93); await streamTool(commitUse);
+    await until(120); await push('messages', { messages: [stamp(commitResult)] });
+    await until(126); await streamTool(pushUse);
+    await until(138);
+    await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null, input: pushUse.content[0].input });
+    await until(171, 20);
+    mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
+    await until(173); await push('permission_resolved', { requestId: 'r-push' });
+    await until(180); await push('messages', { messages: [stamp(L[0])] });
+    await until(186); await streamText(T.pushed, 2, L[1].uuid);
+    await until(216); await push('stream_end', { continued: false });
+    await until(234);
+    mark('compose2'); await tap(page.locator('#msg-input'));
+    await until(236); await typeIn(T.reply);
+    await until(258);
+    mark('send2'); await tap(page.locator('#send-btn'));
     await frame(40);
     turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
-    await until(240);
+    seq = 0;
+    await until(261);
     await push('stream_turn_start');
     await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.reply, timestamp: new Date(now0 + vt).toISOString() }] });
-    await until(246); await streamText(T.intro, 2, L[3].uuid);
+    await until(264); await streamText(T.intro, 2, L[3].uuid);
     await until(f + 4); await streamTool(L[4]);
-    await until(290); await push('messages', { messages: [stamp(L[5])] });
-    await until(300); await streamText(T.done, 2, L[6].uuid);
+    await until(309); await push('messages', { messages: [stamp(L[5])] });
+    await until(318); await streamText(T.done, 2, L[6].uuid);
     await until(f + 4); await push('stream_end', { continued: false });
-    await until(354);
+    await until(378);
   } else if (scene === 'ipad') {
     await until(15);
     mark('terminal'); await tap(page.locator('[title*="erminal" i]').first());
