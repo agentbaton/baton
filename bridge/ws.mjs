@@ -468,6 +468,7 @@ function sendPermissionRequest(sessionId, p) {
     plan: p.input.plan,
     input: p.input,
     ...(p.sessionScope ? { sessionScope: { label: p.sessionScope.label } } : {}),
+    ...(p.alwaysScope ? { alwaysScope: { label: p.alwaysScope.label } } : {}),
     ...(p.reshow ? { reshow: true } : {}),
   };
   if (p.liveTurn && !p.liveTurn.isEnded()) {
@@ -546,6 +547,7 @@ function queuePermissionRequest(sessionId, req, options = {}) {
     nativeSessionId: options.nativeSessionId || sessionId,
     syncStatus,
     sessionScope: claudeSessionScope(r),
+    alwaysScope: r.always_scope || null,
     ...(r.elicitation ? { elicitation: r.elicitation } : {}),
     ...(r.reshow ? { reshow: true } : {}),
     ...(options.liveTurn ? { liveTurn: options.liveTurn } : {}),

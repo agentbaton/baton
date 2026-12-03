@@ -2228,7 +2228,8 @@ function scheduleScrollBtnPosition() {
       userScrollActive = false;
       if (state.stickBottom) {
         resumeBottomWhenSettled = false;
-      } else if (resumeBottomWhenSettled) {
+      } else if (resumeBottomWhenSettled || bottomDistance() <= 1) {
+        // Also a gesture that ends at the very bottom (e.g. wheel down while already there).
         resumeBottomWhenSettled = false;
         state.stickBottom = true;
       }

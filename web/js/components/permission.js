@@ -126,6 +126,9 @@ function showPermissionPrompt(msg) {
       label: 'Yes, for this session', description: msg.sessionScope.label, act: 'allow-session',
     });
   }
+  if (msg.alwaysScope) {
+    toolOptions.splice(toolOptions.length - 1, 0, { label: 'Always allow', description: msg.alwaysScope.label, act: 'allow-always' });
+  }
   renderPrompt({
     title: summary.title,
     description: summary.description,
@@ -295,8 +298,8 @@ function chooseOption(act, label, isTyped, picked) {
   if (_req.kind === 'tool') {
     reply({
       requestId: _req.requestId,
-      decision: act === 'allow' || act === 'allow-session' ? 'allow' : 'deny',
-      ...(act === 'allow-session' ? { scope: 'session' } : {}),
+      decision: /^allow/.test(act) ? 'allow' : 'deny',
+      ...(act === 'allow-session' ? { scope: 'session' } : act === 'allow-always' ? { scope: 'always' } : {}),
     });
     dismissPermissionPrompt();
     return;
