@@ -4,7 +4,7 @@ on:
     branches: ['debug/files-drop']
 jobs:
   lab:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
