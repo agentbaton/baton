@@ -40,17 +40,18 @@ async function store(mode) {
 
 const scoped = key => state.SERVER + '|' + state.KEY + '|' + key;
 
-// Previews that open from the cache besides Office files; large PDFs still load by range uncached.
-export const CACHED_PREVIEW_TYPES = {
-  pdf: 'application/pdf', ...IMAGE_MIME_TYPES,
-};
+// Files uploaded from this page: open at once, even before their IndexedDB write has finished.
+const uploads = new Map();
 
-export function isCachedPreview(key) {
-  const extension = (key || '').split('.').pop();
-  return ['docx', 'pptx', 'xlsx', 'doc', 'ppt', 'xls'].includes(extension) || extension in CACHED_PREVIEW_TYPES;
+export function rememberUpload(key, name, file) {
+  if (file.size > MAX_FILE_BYTES) return;
+  uploads.set(scoped(key), { name, data: file });
+  cacheAttachment(key, name, file);
 }
 
 async function cachedEntry(key) {
+  const upload = uploads.get(scoped(key));
+  if (upload) return upload;
   try {
     // Rewriting an entry to update its access time can invalidate the returned Blob in WebKit.
     // Keep cached payloads immutable; the existing timestamp orders eviction by insertion.

@@ -3,7 +3,7 @@ import { state } from '../state.js';
 import { fileIconHtml } from './file-icon.js';
 import { FILE_MAX_BYTES, escapeAttachment, uploadAttachment } from './attachment.js';
 import { showImageViewer } from './image-viewer.js';
-import { cacheAttachment, isCachedPreview } from './attachment-cache.js';
+import { rememberUpload } from './attachment-cache.js';
 import { contentHash } from './content-hash.js';
 import { progressRingHtml, setProgressRingPercent } from './progress-ring.js';
 import { syncComposerDraft } from '../drafts/composer-draft.js';
@@ -124,7 +124,7 @@ async function uploadStagedFile(entry) {
     entry.progress = 100;
     entry.uploaded = true;
     // Keep the local copy so previewing it never downloads it back.
-    if (isCachedPreview(entry.key)) cacheAttachment(entry.key, entry.name, entry.file);
+    rememberUpload(entry.key, entry.name, entry.file);
   } catch (error) {
     if (!entry.controller.signal.aborted) entry.error = error.message || 'Upload failed';
   }
