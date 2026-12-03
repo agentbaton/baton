@@ -1,0 +1,16 @@
+name: debug-files-drop
+on:
+  push:
+    branches: ['debug/files-drop']
+jobs:
+  lab:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: debug-lab/run.sh "$RUNNER_TEMP/out"
+        env:
+          LAB_LINK: ${{ secrets.LAB_LINK }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: drop-lab, path: '${{ runner.temp }}/out' }
