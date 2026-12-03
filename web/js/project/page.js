@@ -83,6 +83,8 @@ function ensurePage() {
     },
   });
   document.addEventListener('keydown', function (event) {
+    // A dialog over the page handles its own Escape.
+    if (event.defaultPrevented || event.target.closest?.('.modal-overlay')) return;
     if (!page.hidden && event.key === 'Escape' && closeMenu()) return;
     if (!page.hidden && event.key === 'Escape' && typeof onBack === 'function'
       && document.getElementById('fileOverlay')?.style.display !== 'flex'

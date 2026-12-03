@@ -82,10 +82,10 @@ function projectName() {
   return filesProject()?.name || 'Project';
 }
 
-function directoryCacheKey(projectHash, path) {
+function directoryCacheKey(projectHash, path, device) {
   return JSON.stringify([
     state.SERVER,
-    state.appState.device || '',
+    device ?? (state.appState.device || ''),
     projectHash,
     path,
   ]);
@@ -208,8 +208,9 @@ function renderEntries(entries) {
   content.querySelectorAll('.project-upload-row').forEach(function (row) {
     var upload = uploads.find(function (item) { return String(item.id) === row.dataset.upload; });
     if (upload) updateUploadRow(upload, row);
-    // Tapping cancels an upload, or dismisses a failed one.
+    // Tapping cancels an upload (until the Bridge is saving it), or dismisses a failed one.
     row.addEventListener('click', function () {
+      if (upload?.saving && !upload.error) return;
       upload?.controller.abort();
       removeUpload(upload);
     });
@@ -238,7 +239,8 @@ var shownEntries = [];
 var shownDirectory = '';
 
 function shownUpload(upload) {
-  return state.projectFilesOpen && upload.projectHash === filesProject()?.hash && upload.view === currentPath;
+  return state.projectFilesOpen && upload.device === (state.appState.device || '')
+    && upload.projectHash === filesProject()?.hash && upload.view === currentPath;
 }
 
 function uploadRowHtml(upload) {
@@ -257,8 +259,8 @@ function updateUploadRow(upload, row) {
   progress.classList.toggle('has-progress', upload.progress >= 0);
   if (upload.progress >= 0) setProgressRingPercent(progress, upload.progress);
   row.querySelector('.project-upload-error').textContent = upload.error;
-  row.setAttribute('aria-label', upload.error
-    ? upload.name + ': ' + upload.error + '. Dismiss' : 'Uploading ' + upload.name + '. Cancel');
+  row.setAttribute('aria-label', upload.error ? upload.label + ': ' + upload.error + '. Dismiss'
+    : 'Uploading ' + upload.label + (upload.saving ? '' : '. Cancel'));
 }
 
 function renderUploads() {
@@ -274,8 +276,15 @@ function removeUpload(upload) {
   renderUploads();
 }
 
-// As Finder: one question for every name that is taken.
+// As Finder: one question for every name that is taken; questions wait for the one shown.
+var asking = Promise.resolve();
 function askConflict(names) {
+  var next = asking.then(function () { return conflictDialog(names); });
+  asking = next.catch(function () {});
+  return next;
+}
+
+function conflictDialog(names) {
   var title = names.length === 1
     ? 'An item named “' + names[0] + '” already exists in this location. Do you want to replace it?'
     : names.length + ' items with these names already exist in this location. Do you want to replace them?';
@@ -291,6 +300,7 @@ var UPLOAD_MAX_FILES = 100;
 async function uploadFiles(files, folders) {
   folders = folders || [];
   var projectHash = filesProject()?.hash;
+  var device = state.appState.device || '';
   if (!projectHash) return;
   if (files.length > UPLOAD_MAX_FILES) {
     await confirmDialog('You can upload up to ' + UPLOAD_MAX_FILES + ' files at a time.', [[true, 'OK', true]], true,
@@ -298,17 +308,19 @@ async function uploadFiles(files, folders) {
     return;
   }
   var path = currentPath;
-  var taken = new Set((cachedDirectory(projectHash, path)?.entries || []).map(function (entry) { return entry.name; }));
+  // Case-insensitive, as the macOS and Windows disks are.
+  var key = function (name) { return name.toLowerCase(); };
+  var taken = new Set((cachedDirectory(projectHash, path)?.entries || []).map(function (entry) { return key(entry.name); }));
   var tops = files.filter(function (item) { return !item.dir; }).map(function (item) { return item.file.name; })
     .concat(folders.filter(function (folder) { return !folder.includes('/'); }));
-  var clashes = new Set(tops.filter(function (name) { return taken.has(name); }));
+  var clashes = new Set(tops.filter(function (name) { return taken.has(key(name)); }));
   var conflict = clashes.size ? await askConflict(Array.from(clashes)) : '';
   if (conflict === 'stop') return;
   var renamed = new Map();
   if (conflict === 'keep') {
     folders.filter(function (folder) { return clashes.has(folder); }).forEach(function (folder) {
-      for (var n = 2; taken.has(folder + ' ' + n); n++);
-      taken.add(folder + ' ' + n);
+      for (var n = 2; taken.has(key(folder + ' ' + n)); n++);
+      taken.add(key(folder + ' ' + n));
       renamed.set(folder, folder + ' ' + n);
     });
   }
@@ -324,14 +336,14 @@ async function uploadFiles(files, folders) {
     var parts = relative(folder).split('/');
     var name = parts.pop();
     // An existing folder is merged into; another failure shows on the files that go in it.
-    await requestProjectFiles('mkdir', { projectHash: projectHash, path: target(parts.join('/')), upload: { name: name } })
+    await requestProjectFiles('mkdir', { device: device, projectHash: projectHash, path: target(parts.join('/')), upload: { name: name } })
       .catch(function () {});
   }
-  if (folders.length) directoryCache.delete(directoryCacheKey(projectHash, path));
+  if (folders.length) directoryCache.delete(directoryCacheKey(projectHash, path, device));
   files.forEach(function (item) {
     var top = item.dir ? item.dir.split('/')[0] : item.file.name;
     var own = !clashes.has(top) ? '' : item.dir ? (conflict === 'replace' ? 'replace' : '') : conflict;
-    uploadFile(item.file, projectHash, target(relative(item.dir)), own, path, item.dir ? relative(item.dir) + '/' : '');
+    uploadFile(item.file, device, projectHash, target(relative(item.dir)), own, path, item.dir ? relative(item.dir) + '/' : '');
   });
 }
 
@@ -399,10 +411,12 @@ function newFolder() {
   var projectHash = filesProject()?.hash;
   if (!projectHash) return;
   var path = currentPath;
+  var device = state.appState.device || '';
   openNewFolderDialog(async function (name) {
-    var result = await requestProjectFiles('mkdir', { projectHash: projectHash, path: path, upload: { name: name } });
-    directoryCache.delete(directoryCacheKey(projectHash, path));
-    if (!state.projectFilesOpen || filesProject()?.hash !== projectHash || currentPath !== path) return;
+    var result = await requestProjectFiles('mkdir', { device: device, projectHash: projectHash, path: path, upload: { name: name } });
+    directoryCache.delete(directoryCacheKey(projectHash, path, device));
+    if (!state.projectFilesOpen || (state.appState.device || '') !== device
+      || filesProject()?.hash !== projectHash || currentPath !== path) return;
     await refreshProjectFiles();
     var row = Array.from(projectFilesContent().querySelectorAll('.project-file-row[data-type="directory"]'))
       .find(function (item) { return item.dataset.name === result.name; });
@@ -414,8 +428,8 @@ function newFolder() {
 }
 
 // The row shows in `view` (the folder the files were put in) as `prefix` + the file's name.
-async function uploadFile(file, projectHash, path, conflict, view, prefix) {
-  var upload = { id: ++uploadSeq, projectHash: projectHash, path: path, view: view, label: prefix + file.name,
+async function uploadFile(file, device, projectHash, path, conflict, view, prefix) {
+  var upload = { id: ++uploadSeq, device: device, projectHash: projectHash, path: path, view: view, label: prefix + file.name,
     progress: -1, error: '', controller: new AbortController() };
   var signal = upload.controller.signal;
   uploads.push(upload);
@@ -438,11 +452,12 @@ async function uploadFile(file, projectHash, path, conflict, view, prefix) {
       }, signal);
     }
     upload.progress = 100;
+    upload.saving = true;
     updateUploadRow(upload);
     for (;;) {
       try {
         await requestProjectFiles('upload', {
-          projectHash: projectHash, path: path, upload: { name: file.name, key: prepared.key, conflict: conflict },
+          device: device, projectHash: projectHash, path: path, upload: { name: file.name, key: prepared.key, conflict: conflict },
         });
         break;
       } catch (error) {
@@ -453,8 +468,8 @@ async function uploadFile(file, projectHash, path, conflict, view, prefix) {
       }
     }
     removeUpload(upload);
-    directoryCache.delete(directoryCacheKey(projectHash, path));
-    directoryCache.delete(directoryCacheKey(projectHash, view));
+    directoryCache.delete(directoryCacheKey(projectHash, path, device));
+    directoryCache.delete(directoryCacheKey(projectHash, view, device));
     if (shownUpload(upload)) refreshProjectFiles();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;

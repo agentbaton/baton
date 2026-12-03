@@ -70,23 +70,37 @@ function numberedName(name, n) {
 }
 
 // Saves an attachment as `directory/name`. An existing file is replaced (`replace`), kept beside a
-// numbered copy (`keep`), or left alone (`null` is returned). Returns the name written.
+// numbered copy (`keep`), or left alone (`null` is returned). Returns the name written. The download
+// waits in the Bridge's own folder, so the user's folder never holds a partial file.
 export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
   return fetchAttachment(key, options, async (size, write) => {
-    const temporary = path.join(directory, `.${name}.${crypto.randomUUID()}.part`);
+    const staging = path.join(options.home || os.homedir(), '.baton-bridge', 'tmp');
+    await fs.promises.mkdir(staging, { recursive: true, mode: 0o700 });
+    const temporary = path.join(staging, `upload-${crypto.randomUUID()}`);
     try {
       await write(temporary, 0o666);
       if (conflict === 'replace') {
-        if ((await fs.promises.lstat(path.join(directory, name)).catch(() => null))?.isDirectory()) {
+        const target = path.join(directory, name);
+        if ((await fs.promises.lstat(target).catch(() => null))?.isDirectory()) {
           throw new Error(`A folder named "${name}" already exists`);
         }
-        await fs.promises.rename(temporary, path.join(directory, name));
+        await fs.promises.rename(temporary, target).catch(async (error) => {
+          if (error.code !== 'EXDEV') throw error;
+          // Another disk: a short-lived copy beside the target, then one rename over it.
+          const copy = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
+          try {
+            await fs.promises.copyFile(temporary, copy, fs.constants.COPYFILE_EXCL);
+            await fs.promises.rename(copy, target);
+          } finally {
+            await fs.promises.rm(copy, { force: true });
+          }
+        });
         return name;
       }
       for (let n = 1; n < 10_000; n++) {
         const target = path.join(directory, numberedName(name, n));
         try {
-          // Never replaces a file that appeared meanwhile; copies where hard links are not supported.
+          // Never replaces a file that appeared meanwhile; copies across disks or where links are not supported.
           await fs.promises.link(temporary, target).catch((error) => {
             if (error.code === 'EEXIST') throw error;
             return fs.promises.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);

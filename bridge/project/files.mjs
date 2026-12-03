@@ -278,7 +278,8 @@ async function readProjectFile(message, context) {
 // The folder `path` and a plain `name` inside it, for upload and mkdir.
 async function newEntry(message, projectRoot) {
   const name = typeof message.name === 'string' ? message.name : '';
-  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) throw new Error('Invalid name');
+  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)
+    || (process.platform === 'win32' && /[<>:"|?*\x00-\x1f]|[. ]$/.test(name))) throw new Error('Invalid name');
   const directory = resolveReadablePath(projectRoot, message.path || '.');
   if (!(await fs.promises.stat(directory)).isDirectory()) throw new Error('not a directory');
   return { name, directory };
