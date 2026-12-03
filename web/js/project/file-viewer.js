@@ -867,15 +867,12 @@ async function downloadAttachment(key, file) {
   return buffer;
 }
 
-// A stored file's whole text: a cached copy (this device's own upload included), else one download.
+// A stored file's whole text: a readable cached copy (this device's own upload included), else one download.
 async function attachmentText(key, file) {
-  const blob = await cachedAttachmentBlob(key);
-  if (blob) {
-    try { return await blob.text(); } catch { /* unreadable: download it */ }
-  }
-  file ||= await transfer.fileInfo(key, _view?.name);
-  const bytes = file.size ? await transfer.bytes(key, file.sealed) : new Uint8Array();
-  cacheAttachment(key, file.name, bytes);
+  const text = await cachedAttachmentBlob(key).then(blob => blob?.text()).catch(() => null);
+  if (text != null) return text;
+  const bytes = await transfer.bytes(key, file?.sealed);
+  cacheAttachment(key, file?.name || _view?.name || key, bytes);
   return new TextDecoder().decode(bytes);
 }
 
@@ -1005,30 +1002,16 @@ function handleFileResponse(msg, line, snippet, token) {
     });
   }
 
-  // A document over 1 MB is uploaded whole for its preview, as for a download.
-  if (msg.truncated && isPreviewable(msg.path) && _downloadTarget) {
-    return uploadedKey(_downloadTarget).then(function (key) {
-      return attachmentText(key).then(function (text) {
-        if (token === _fileRequestToken) render(msg.path, text, false, line, snippet, key);
-      });
-    }).catch(function () {
-      if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download file.</div>');
-    });
-  }
   // Inline text already arrived over WS. Uploaded text has a content-derived key, so the shared
-  // attachment cache never goes stale and keeps it out of memory.
-  var contentPromise = msg.content != null
-    ? Promise.resolve(msg.content)
-    : cachedAttachment(msg.key).then(function (cached) {
-      if (cached) return new TextDecoder().decode(cached.data);
-      return transfer.text(msg.key).then(function (text) {
-        cacheAttachment(msg.key, (msg.path || '').split('/').pop() || msg.key, new Blob([text]));
-        return text;
-      });
-    });
+  // attachment cache never goes stale. A document over 1 MB is uploaded whole for its preview.
+  var whole = msg.truncated && isPreviewable(msg.path) && _downloadTarget;
+  var version = msg.contentVersion;
+  var contentPromise = msg.content != null ? Promise.resolve(msg.content)
+    : whole ? uploadedKey(_downloadTarget).then(function (key) { version = key; return attachmentText(key); })
+      : attachmentText(msg.key);
   contentPromise.then(function (text) {
     if (token !== _fileRequestToken) return;
-    render(msg.path, text, msg.truncated, line, snippet, msg.contentVersion);
+    render(msg.path, text, msg.truncated && !whole, line, snippet, version);
   }).catch(function () {
     if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download file.</div>');
   });
