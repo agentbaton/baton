@@ -7,8 +7,8 @@ const copy = require('./copy.json');
 const ASSETS = path.resolve(__dirname, '../../web/public/assets');
 const img = (file) => 'data:image/' + (file.endsWith('.svg') ? 'svg+xml' : 'png') + ';base64,' + fs.readFileSync(file).toString('base64');
 // App order (web/js/runtimes.js); mono ones are recoloured by the App, so light here.
-const ICONS = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi'];
-const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+const ICONS = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi', 'runtime-grok'];
+const MONO = ['codex', 'runtime-opencode', 'runtime-hermes', 'runtime-grok'];
 
 // Screen openings of the bezel PNGs are exactly the App Store sizes (3 px/pt). Status column (pt from the
 // right edge / top) as the iOS 27.2 simulator draws it: items centred 49 pt from the edge (main.mm --vbar-mid).

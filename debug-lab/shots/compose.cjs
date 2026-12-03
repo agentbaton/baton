@@ -21,9 +21,9 @@ const ipadStatus = (lang) => `<div class="sb"><span>9:41&nbsp;&nbsp;${lang === '
   <span>100%</span>
   <svg width="68" height="33" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg></span></div>`;
 // Runtimes the App recolours (mono: true in web/js/runtimes.js); drawn light here.
-const MONO = ['codex', 'runtime-opencode', 'runtime-hermes'];
+const MONO = ['codex', 'runtime-opencode', 'runtime-hermes', 'runtime-grok'];
 // iPad: every runtime in the App's order (web/js/runtimes.js).
-const IPAD_ICONS = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi'];
+const IPAD_ICONS = ['claude-code', 'codex', 'runtime-dsh', 'runtime-agy', 'runtime-opencode', 'runtime-hermes', 'runtime-kiro', 'runtime-pi', 'runtime-grok'];
 // iPad wording: no phone, and no Chinese line ending in punctuation.
 const IPAD_COPY = {
   en: { terminal: { title: 'Your terminal,<br><em>on your iPad</em>' }, live: { title: 'Watch your agents<br><em>work, live</em>' } },
@@ -59,8 +59,8 @@ function ipadPage(scene, lang) {
   h1{position:relative;text-align:center;font-size:136px;line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:118px 120px 0}
   h1 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
   p.sub{position:relative;text-align:center;font-size:58px;line-height:1.3;color:#9fb0c8;margin:36px 160px 0;font-weight:500}
-  .logos{position:relative;display:flex;justify-content:center;gap:44px;margin-top:58px}
-  .logos img{width:144px;height:144px;padding:24px;border-radius:38px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+  .logos{position:relative;display:flex;justify-content:center;gap:38px;margin-top:58px}
+  .logos img{width:136px;height:136px;padding:23px;border-radius:36px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
   .logos img.mono{filter:brightness(0) invert(.92)}
   .dev{position:absolute;left:${left}px;top:${top}px;width:${B.w}px;height:${B.h}px;transform:scale(${B.scale});transform-origin:0 0;
     filter:drop-shadow(0 70px 120px rgba(0,0,0,.55))}
