@@ -9,6 +9,12 @@ const [lang = 'en', root, outFile] = process.argv.slice(2);
 const FPS = 30, DUR = 44.8, TOTAL = Math.round(DUR * FPS);
 const REPO = path.resolve(__dirname, '../../..');
 const B = process.env.BEZELS;
+// The homepage's own colours (home/index.html :root, light in prefers-color-scheme:light); the App keeps its dark palette.
+const THEME = process.env.THEME || 'dark';
+const P = { dark: { bg: '#0d1117', text: '#e6edf3', muted: '#8b949e', accent: '#58a6ff', accent2: '#a371f7', glow: 'rgba(56,139,253,.18)', glow2: 'rgba(163,113,247,.12)',
+    surface: '#161b22', border: '#30363d', shadow: 'rgba(0,0,0,.5)', mono: 'brightness(0) invert(.92)' },
+  light: { bg: '#ffffff', text: '#1f2328', muted: '#59636e', accent: '#0969da', accent2: '#8250df', glow: 'rgba(9,105,218,.10)', glow2: 'rgba(130,80,223,.08)',
+    surface: '#f6f8fa', border: '#d0d7de', shadow: 'rgba(31,35,40,.2)', mono: 'brightness(0) invert(.12)' } }[THEME];
 const png = (f) => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64');
 const svg = (f) => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
 const HOME = fs.readFileSync(path.join(REPO, 'home/index.html'), 'utf8');
@@ -20,13 +26,13 @@ const RUNTIMES = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['
   ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-grok.svg', 1]];
 // Bezels: natural size, screen hole and the logical screen (pt) inside it.
 const DEV = {
-  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3955 },
-  phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3607 },
-  ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4766 },
-  duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.4165 },
-  duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.458 },
+  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3381 },
+  phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3092 },
+  ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4074 },
+  duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.3561 },
+  duoOut: { file: 'duo-outer.png', w: 1574, h: 2194, hole: [88, 80, 1398, 2034], pt: [466, 678], body: [11, 24, 1524, 2138], s: 0.3929 },
 };
-const CX = 1260, CY = 540;
+const CX = 1185, CY = 540;
 const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
 const ptAt = (d, x, y) => [d.hole[0] + x * d.hole[2] / d.pt[0], d.hole[1] + y * d.hole[3] / d.pt[1]];
 // Keyframes per device: t, focus point (bezel px), scale, canvas point, opacity.
@@ -35,7 +41,7 @@ const TERM_C = ptAt(DEV.mac, 24 + 330, 64 + 380); // terminal window centre (rel
 const TERM_O = ptAt(DEV.mac, 756, 470); // terminal window centre (opening layout)
 const BOTH = ptAt(DEV.mac, 760, 470); // the Baton window (relay layout)
 const TRACKS = {
-  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), { ...K(4.6, 'mac', 1, 60, TERM_O, 1.18) }, { ...K(5.2, 'mac', 1, 60, TERM_O, 1.18) },
+  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), { ...K(4.6, 'mac', 1, 100, TERM_O, 1.1) }, { ...K(5.2, 'mac', 1, 100, TERM_O, 1.1) },
     { ...K(5.75, 'mac', 0, -260, TERM_O, 1.05) }, K(30.4, 'mac', 0, 220), K(30.85, 'mac'), { ...K(31.3, 'mac', 1, 0, TERM_C, 1.32) },
     { ...K(34.0, 'mac', 1, 0, TERM_C, 1.32) }, { ...K(34.65, 'mac', 1, 80, BOTH, 1.12) }, { ...K(36.4, 'mac', 1, 80, BOTH, 1.12) },
     { ...K(36.85, 'mac', 0, 80, BOTH, 0.98) }],
@@ -103,13 +109,14 @@ const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="$
 const rings = (k) => meta[k].taps.map((_, i) => `<div class="ring" id="${k}-r${i}"></div>`).join('');
 const html = `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
-body{width:1920px;height:1080px;overflow:hidden;position:relative;color:#f0f6fc;font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
-  background:radial-gradient(90% 75% at 66% 45%,#18305e 0%,#0d1526 55%,#070b14 100%)}
-.cap{position:absolute;left:40px;width:600px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+body{width:1920px;height:1080px;overflow:hidden;position:relative;color:${P.text};--bg:${P.bg};font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
+  background:radial-gradient(1000px 560px at 50% 46%,${P.glow},transparent 70%),radial-gradient(700px 420px at 64% 52%,${P.glow2},transparent 70%),${P.bg}}
+#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%),linear-gradient(180deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%);-webkit-mask-composite:source-in;mask-composite:intersect}
+.cap{position:absolute;left:170px;width:470px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
   font-weight:800;font-size:76px;line-height:1.1;letter-spacing:-.02em;opacity:0;z-index:5;white-space:nowrap}
 .cap.top{left:0;width:1920px;height:auto;top:150px}
-.cap em,.end h2 em{font-style:normal;background:linear-gradient(90deg,#79c0ff,#a371f7);-webkit-background-clip:text;color:transparent}
-.dev{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0}
+.cap em,.end h2 em{font-style:normal;background:linear-gradient(100deg,${P.accent} 10%,${P.accent2} 90%);-webkit-background-clip:text;color:transparent}
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;filter:drop-shadow(0 40px 60px ${P.shadow})}
 .dev .scr{position:absolute;overflow:hidden;background:#000}
 .dev .pt{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#0d1117}
 .dev .pt>img.app{position:absolute;left:0;top:0;width:100%;height:100%}
@@ -173,20 +180,21 @@ body{width:1920px;height:1080px;overflow:hidden;position:relative;color:#f0f6fc;
 .bwin img{display:block;width:850px;height:722px}
 .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:4}
 .tiles{display:flex;gap:22px;margin-top:150px}
-.tiles .t{width:120px;height:120px;padding:24px;border-radius:32px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
-.tiles img{display:block;width:100%;height:100%;object-fit:contain}.tiles img.mono{filter:brightness(0) invert(.92)}
+.tiles .t{width:120px;height:120px;padding:24px;border-radius:32px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border}}
+.tiles img{display:block;width:100%;height:100%;object-fit:contain}.tiles img.mono{filter:${P.mono}}
 .pcs{display:flex;gap:26px;margin-top:64px}
-.pc2{display:flex;align-items:center;gap:14px;padding:16px 26px;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:26px;font-weight:600}
-.pc2 svg{width:34px;height:34px;color:#c9d1d9;fill:currentColor}.pc2 i{width:11px;height:11px;border-radius:50%;background:#3fb950;margin-left:4px}
-.end .icon{width:210px;height:210px;border-radius:48px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.pc2{display:flex;align-items:center;gap:14px;padding:16px 26px;border-radius:18px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border};color:${P.text};font-size:26px;font-weight:600}
+.pc2 svg{width:34px;height:34px;color:${P.muted};fill:currentColor}.pc2 i{width:11px;height:11px;border-radius:50%;background:#3fb950;margin-left:4px}
+.end .icon{width:210px;height:210px;border-radius:48px;box-shadow:0 0 0 1px ${P.border},0 24px 60px ${P.shadow}}
 .end h2{margin-top:30px;font-size:96px;font-weight:800;letter-spacing:-.02em}
-.end p{margin-top:16px;font-size:36px;font-weight:600;color:#79c0ff}
+.end p{margin-top:16px;font-size:36px;font-weight:600;color:${P.accent}}
 .plats{display:flex;gap:18px;margin-top:48px}
-.plat{display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:14px;background:rgba(255,255,255,.09);font-size:24px;font-weight:600;color:#e6edf3}
-.plat svg{width:28px;height:28px;color:#e6edf3;fill:currentColor}
+.plat{display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:14px;background:${P.bg};box-shadow:inset 0 0 0 1px ${P.border};font-size:24px;font-weight:600;color:${P.muted}}
+.plat svg{width:28px;height:28px;color:${P.text};fill:currentColor}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute">${SYMBOLS}</svg>
 ${CAP.map(([a, b], i) => `<div class="cap${i === 6 ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
+<div id="stage">
 ${devHtml('mac', `<div class="mscr"></div>
   <div class="menubar"><svg viewBox="0 0 24 24"><use href="#p-apple"/></svg><b id="mapp">Terminal</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
     <span class="r"><span>${lang === 'zh' ? '12月3日 周三 9:41' : 'Wed Dec 3  9:41 AM'}</span></span></div>
@@ -205,6 +213,7 @@ ${devHtml('phone', `<img class="app" id="phoneapp">${status(402, 'ph')}<div clas
 ${devHtml('ipad', `<img class="app" id="ipadapp">${status(1210, 'ip').replace('<span class="tm">9:41</span>', `<span class="tm">9:41&nbsp;&nbsp;${lang === 'zh' ? '12月3日周三' : 'Wed Dec 3'}</span>`)}${rings('ipad')}`)}
 ${devHtml('duoOut', `<img class="app" id="duoOutapp"><svg class="clk" style="position:absolute;left:0;top:0" width="466" height="678"><text x="418" y="98" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>`)}
 ${devHtml('duoIn', `<img class="app" id="duoInapp"><svg class="clk" style="position:absolute;left:0;top:0" width="951" height="669"><text x="903" y="45.3" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>${rings('duoIn')}`)}
+</div>
 <div class="layer" id="agents"><div class="tiles">${RUNTIMES.map(([f, m]) => `<span class="t"><img class="${m ? 'mono' : ''}" src="${A(f)}"></span>`).join('')}</div>
   <div class="pcs">${[['p-mac', L.computers[0]], ['p-linux', L.computers[1]], ['p-win', L.computers[2]]].map(([s, n]) => `<div class="pc2"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}<i></i></div>`).join('')}</div></div>
 <div class="layer end" id="end"><img class="icon" src="${ICON}"><h2>Baton</h2><p${lang === 'en' ? ' lang="en"' : ''}>${L.tag}</p>
@@ -274,7 +283,7 @@ window.render = async (t) => {
 </script></body></html>`;
 
 (async () => {
-  const tmp = path.join(root, `film-${lang}.html`);
+  const tmp = path.join(root, `film-${lang}-${THEME}.html`);
   fs.writeFileSync(tmp, html);
   const browser = await pw.chromium.launch({ args: ['--allow-file-access-from-files'] });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
@@ -283,11 +292,11 @@ window.render = async (t) => {
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => document.querySelectorAll('.cap:not(.top)').forEach((c) => { c.style.opacity = 1;
     const w = Math.max(...[...c.children].map((d) => { const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().width; }));
-    if (w > 560) c.style.fontSize = 76 * 560 / w + 'px'; c.style.opacity = 0; }));
+    if (w > 440) c.style.fontSize = 76 * 440 / w + 'px'; c.style.opacity = 0; }));
   if (lang === 'en') await page.evaluate(() => { const p = document.querySelector('.end p'), row = document.querySelector('.end .plats');
     if (p.scrollWidth > row.offsetWidth) p.style.fontSize = parseFloat(getComputedStyle(p).fontSize) * row.offsetWidth / p.scrollWidth + 'px'; });
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-    '-vf', 'format=yuv420p', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', process.env.CRF || '12',
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', process.env.CRF || '12',
     '-r', String(FPS), '-frames:v', String(TOTAL), '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
   const STILL = (process.env.STILLS || '').split(',').filter(Boolean).map(Number);
   const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
