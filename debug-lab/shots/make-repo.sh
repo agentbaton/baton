@@ -10,7 +10,7 @@ w README.md '# Storefront\n\nThe Acme web shop.\n'; c 2026-11-20T10:00 "Initial 
 w src/cart.ts 'export const total = (c) => c.items.reduce((s, i) => s + i.price * i.qty, 0);\n'; c 2026-11-21T09:00 "Cart model"
 w src/catalog.ts 'export const products = [];\n'; c 2026-11-22T14:20 "Product catalog"
 w src/search.ts 'export const search = (q) => q;\n'; c 2026-11-24T11:05 "Search products by name"
-w src/shipping.ts 'export const shipping = (t) => (t > 50 ? 0 : 4.99);\n'; c 2026-11-26T09:12 "Free shipping over \$50"
+w src/shipping.ts 'export const shipping = (t) => (t > 50 ? 0 : 4.99);\n'; c 2026-11-26T09:12 "Shipping rates"
 git checkout -q -b feat/coupons; w src/coupons.ts 'export const coupon = (c) => (c === "SAVE10" ? 0.1 : 0);\n'; c 2026-11-27T15:40 "Add coupon codes"
 w src/coupons.test.ts 'test("SAVE10", () => {});\n'; c 2026-11-27T17:10 "Test coupon codes"
 git checkout -q main; w src/tax.ts 'export const tax = (t) => t * 0.08;\n'; c 2026-11-28T08:05 "Cart totals"

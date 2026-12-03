@@ -59,25 +59,24 @@ const TRACKS = PORTRAIT ? (() => {
   const A = (t, d, o, f, sAbs, dx = 0, c = 0) => ({ t, f, s: sAbs, x: CX + dx, y: CY, o, c, k: c ? 1 : 0 });
   // MacBook close-ups: left and top bezel, the notch and the whole window (bezel px).
   const MOPEN = [1291, 1150], MREL = [1264, 1122];
-  // Docked panel only: the device fades out left of the divider (bezel px), framed on the panel plus the right bezel.
-  const panel = (d, x) => { const D = DEV[d], c = D.hole[0] + x * D.hole[2] / D.pt[0]; return [[(c + D.body[0] + D.body[2]) / 2, D.body[1] + D.body[3] / 2], c]; };
-  const [IPAD, IPC] = panel('ipad', 581), [DUO, DUC] = panel('duoIn', 455);
-  const MERM = [1867, 764]; // the Markdown preview: diagram and table, with the top-right corner
   const whole = (d) => center(DEV[d]), sw = (d) => Math.min(854 / DEV[d].body[2], 843 / DEV[d].body[3]);
+  // iPad and the open Duo: whole, as wide as the frame (the side fades narrow while they show, see render)
+  const swL = (d) => Math.min(1015 / DEV[d].body[2], 843 / DEV[d].body[3]);
+  // iPhone close-up: the whole bottom of the phone (bezel, both corners) inside the frame, the top in the soft fade
+  const PHONE = [DEV.phone.body[0] + DEV.phone.body[2] / 2, DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / 0.46];
   
   return {
     mac: [P(0, 'mac', 0, 756, 491, macW), P(0.35, 'mac', 1, 756, 491, macW), P(1.0, 'mac', 1, 756, 491, macW), A(1.8, 'mac', 1, MOPEN, 0.45),
       A(5.2, 'mac', 1, MOPEN, 0.45), A(5.75, 'mac', 0, MOPEN, 0.41, -200), A(30.4, 'mac', 0, whole('mac'), sw('mac'), 160), A(30.85, 'mac', 1, whole('mac'), sw('mac')), A(31.2, 'mac', 1, whole('mac'), sw('mac')),
       A(31.9, 'mac', 1, MREL, 0.463), A(36.6, 'mac', 1, MREL, 0.463), A(36.95, 'mac', 0, MREL, 0.42)],
-    phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), P(7.9, 'phone', 1, 201, 614),
-      P(20.2, 'phone', 1, 201, 614), P(20.7, 'phone', 0, 201, 614, 1, -200)],
-    ipad: [A(20.2, 'ipad', 0, whole('ipad'), sw('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), sw('ipad')), A(21.0, 'ipad', 1, whole('ipad'), sw('ipad')),
-      A(21.6, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.2, 'ipad', 1, IPAD, 0.44, 0, IPC), A(24.8, 'ipad', 1, MERM, 0.555, 0, IPC),
-      A(26.9, 'ipad', 1, MERM, 0.555, 0, IPC), A(27.2, 'ipad', 0, MERM, 0.555, -200, IPC)],
+    phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), A(7.9, 'phone', 1, PHONE, 0.46),
+      A(20.2, 'phone', 1, PHONE, 0.46), A(20.7, 'phone', 0, PHONE, 0.46, -200)],
+    ipad: [A(20.2, 'ipad', 0, whole('ipad'), swL('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.9, 'ipad', 1, whole('ipad'), swL('ipad')),
+      A(27.2, 'ipad', 0, whole('ipad'), swL('ipad'), -200)],
     duoOut: [A(26.9, 'duoOut', 0, whole('duoOut'), sw('duoOut'), 200), A(27.2, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
-      ...fold(sw('duoIn'))],
-    duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), sw('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), sw('duoIn')), A(28.3, 'duoIn', 1, whole('duoIn'), sw('duoIn')), A(28.55, 'duoIn', 1, whole('duoIn'), sw('duoIn'), 0, DUC),
-      A(29.0, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.4, 'duoIn', 1, DUO, 0.385, 0, DUC), A(30.8, 'duoIn', 0, DUO, 0.385, -200, DUC)],
+      ...fold(swL('duoIn'))],
+    duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(30.4, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
+      A(30.8, 'duoIn', 0, whole('duoIn'), swL('duoIn'), -200)],
   };
 })() : {
   mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), K(5.2, 'mac'), K(5.75, 'mac', 0, -260), K(30.4, 'mac', 0, 220), K(30.85, 'mac'), K(36.6, 'mac'),
@@ -98,11 +97,11 @@ const CAP = {
   zh: [['在电脑上', '开始'], ['手机上', '接着用'], ['随时随地', '审批'], ['实时', '双向'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['支持你正在用的', '各种 Agent']],
 }[lang];
 const L = {
-  en: { commit: 'Yes, commit and push it.', done1: 'Fixed. checkout() now waits for the gateway to confirm the charge. Shall I commit this to fix/checkout and push it?', away: 'Away from desk', now: 'now', date: 'Wednesday, December 3', needs: 'Needs input', tag: 'Free · No sign-up · End-to-end encrypted',
+  en: { commit: 'Yes, commit and push it.', done1: 'Fixed. checkout() now waits for the gateway to confirm the charge. Shall I commit this to fix/checkout and push it?', away: 'Away from desk', now: 'now', date: 'Wednesday, December 3', needs: 'Needs input', tag: 'No sign-up · End-to-end encrypted',
     pushed: 'Pushed <code>fix/checkout</code>. Shall I open a pull request?', reply: 'Yes, open a PR.', intro: 'Opening a pull request for <code>fix/checkout</code>.',
     done: 'Opened PR #42: <b>Wait for the payment confirmation</b>.', desk: 'Add a changelog entry too.', deskReply: 'Adding it under 1.4.1.',
     computers: ['MacBook Pro', 'Build Server', 'Gaming PC'], tab2: 'Upgrade to React Native 0.80' },
-  zh: { commit: '好的，提交并推送。', done1: 'Fixed. checkout() now waits for the gateway to confirm the charge. Shall I commit this to fix/checkout and push it?', away: '离开电脑', now: '现在', date: '12月3日 星期三', needs: '需要输入', tag: '免费 · 无需注册 · 端到端加密',
+  zh: { commit: '好的，提交并推送。', done1: 'Fixed. checkout() now waits for the gateway to confirm the charge. Shall I commit this to fix/checkout and push it?', away: '离开电脑', now: '现在', date: '12月3日 星期三', needs: '需要输入', tag: '无需注册 · 端到端加密',
     pushed: '已推送 <code>fix/checkout</code>。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 <code>fix/checkout</code> 开一个 PR。',
     done: '已开好 PR #42：<b>Wait for the payment confirmation</b>。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。',
     computers: ['MacBook Pro', 'Build Server', 'Gaming PC'], tab2: 'Upgrade to React Native 0.80' },
@@ -123,7 +122,7 @@ const RELAY = [
   [32.1, '<div class="cw"><b>✻</b> Welcome to Claude Code!<p>/help for help, /status for your current setup</p><p>cwd: ~/code/storefront</p></div>'],
   [32.1, '<div class="cl">Fixed. <span class="cc">checkout()</span> now waits for the gateway to confirm the charge. Shall I commit this to <span class="cc">fix/checkout</span> and push it?</div>'],
   [32.1, `<div class="cu ph">&gt; ${L.commit}</div>`],
-  [32.1, '<div class="cl ok ph"><b>Bash</b>(git commit -m "Wait for the payment confirmation before marking an order paid")</div><div class="cr ph">[fix/checkout 2b3d7e6] 1 file changed, 3 insertions(+), 2 deletions(-)</div>'],
+  [32.1, '<div class="cl ok ph"><b>Bash</b>(git commit -m "Wait for the payment confirmation before marking an order paid")</div><div class="cr ph">[fix/checkout 75867fc] 1 file changed, 3 insertions(+), 2 deletions(-)</div>'],
   [32.1, '<div class="cl ok ph"><b>Bash</b>(git push origin fix/checkout)</div><div class="cr ph">To github.com:alex/storefront.git<br> * [new branch] fix/checkout -&gt; fix/checkout</div>'],
   [32.1, `<div class="cl ph">${L.pushed.replace(/<code>/g, '<span class="cc">').replace(/<\/code>/g, '</span>')}</div>`],
   [32.1, `<div class="cu ph">&gt; ${L.reply}</div>`],
@@ -299,8 +298,10 @@ const phoneN = (t) => Math.max(0, Math.min(META.phone.frames - 1, Math.round((t 
 function typed(s, t0, t1, t) { return s.slice(0, Math.round(s.length * clamp((t - t0) / (t1 - t0)))); }
 window.render = async (t) => {
   // 4:5 phone close-up: a longer top fade, so no half line of chat ends on a hard edge.
+  // iPad and the open Duo: narrower side fades, so the landscape devices can be as wide as the frame.
   if (PT) { const k = Math.min(ease((t - 7.3) / .6), 1 - ease((t - 20.2) / .5)), a = 23 - 2 * k, b = 27 + 5 * k;
-    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent 92%)'; }
+    const w = Math.min(ease((t - 19.9) / .4), 1 - ease((t - 30.6) / .4)), l0 = 8 - 6.5 * w, l1 = 10.5 - 7.5 * w;
+    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent 92%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];
