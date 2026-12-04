@@ -17,6 +17,7 @@ import { resolveEditLocation } from './edit-location.js';
 import { imageMimeType } from '../components/image-type.js';
 import { previewType, transfer } from '../../../bridge/transfer-store.mjs';
 import { mediaUrl, releasePlayback } from '../media/serve.js';
+import '../components/path-links.js';
 
 var FILE_REQ_TIMEOUT = 20000;
 // Code view draws at most this much; previews always get the whole file.
@@ -487,12 +488,23 @@ function bindDocumentLinks(container, dir, rootPromise) {
 function openProjectDirectory(path, projectHash) {
   if (!window.openProjectFolder) return false;
   var relative = /^(?:\/|[a-z]:[\\/])/i.test(path)
-    ? relativeProjectImagePath(path.replace(/\/?$/, '/'), projectHash)
+    ? relativeProjectImagePath(path.replace(/\/?$/, '/'), projectHash) ?? path
     : path;
-  if (relative == null) return false;
   if (!window.openProjectFolder(projectHash, relative)) return false;
   closeFileViewer({ refresh: false });
   return true;
+}
+
+// A path in chat text (its kind from the Bridge's stat): a folder opens in the Files browser, whose list resolves "~".
+export async function openLocalPath(path, line, kind) {
+  if (kind === 'dir') {
+    try {
+      var listed = await requestProjectFiles('list', { ...fileContext(), path: path });
+      if (openProjectDirectory(listed.path || path, fileContext().projectHash)) return;
+    } catch (error) {}
+  }
+  var clean = path.replace(/[\\/]+$/, '') || path;
+  openFile(clean, clean.split(/[\\/]/).pop() || clean, line || '');
 }
 
 function syncedImageUrl(path, context, cache, svgScheme) {
@@ -1031,6 +1043,7 @@ document.addEventListener('keydown', function (e) {
 
 Object.assign(window, {
   openFile: openFile,
+  openLocalPath,
   closeFileViewer: closeFileViewer,
   clearAttachmentPreviewCache,
   setFileViewMode: setFileViewMode,
