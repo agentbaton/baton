@@ -22,6 +22,7 @@ import '../components/path-links.js';
 var FILE_REQ_TIMEOUT = 20000;
 // Code view draws at most this much; previews always get the whole file.
 var SOURCE_LIMIT = 1024 * 1024;
+var CSV_WHOLE_LIMIT = 20 * 1024 * 1024;
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -218,7 +219,10 @@ function setActiveTab(mode) {
 function isHtml(path) { return /\.html?$/i.test(path || ''); }
 function isMarkdown(path) { return /\.(md|markdown)$/i.test(path || ''); }
 function isImage(path) { return !!imageMimeType(path); }
-function isPreviewable(path) { return isHtml(path) || isMarkdown(path); }
+function isCsv(path) { return /\.(csv|tsv)$/i.test(path || ''); }
+function isPreviewable(path) { return isHtml(path) || isMarkdown(path) || isCsv(path); }
+// Larger tables preview their first 1 MB instead of downloading the whole file.
+function wholeForPreview(path, size) { return isPreviewable(path) && !(isCsv(path) && size > CSV_WHOLE_LIMIT); }
 
 // Like SwiftChat's generated apps: a virtual https origin per file keeps its site storage across reopening.
 function nativeHtmlPreview() {
@@ -311,6 +315,25 @@ function setFileViewMode(mode) {
     + loadingSpinner({ label: 'Loading preview' }) + '</div>');
   // An attachment has no folder beside it, so its relative images, CSS and scripts are not loaded.
   var attachment = _view.path.startsWith('baton-file:');
+  if (isCsv(_current.path)) {
+    var csv = _current;
+    import('../components/csv-preview.js').then(function (module) {
+      if (token !== _previewToken) return;
+      var parsed = module.parseCsv(csv.text, csv.path);
+      // Like GitHub: the reason above the raw text.
+      if (parsed.error) {
+        return setBody('<div class="git-diff-warning">' + esc(parsed.error) + '</div><pre class="csv-raw">'
+          + esc(csv.text.slice(0, SOURCE_LIMIT)) + '</pre>');
+      }
+      setBody('<div class="csv-preview"></div>');
+      var body = document.getElementById('fileOverlayBody');
+      module.renderCsv(body.firstChild, body, parsed.rows,
+        csv.truncated ? 'Showing the first 1 MB. Download the file for all rows.' : '');
+    }).catch(function (error) {
+      if (token === _previewToken) setBody('<div class="file-error">' + esc(error.message) + '</div>');
+    });
+    return;
+  }
   if (isMarkdown(_current.path)) {
     var current = _current;
     var documentModule;
@@ -783,7 +806,7 @@ async function showAttachment(key, again, uncached) {
       // Documents are read whole for their preview; other text only as far as the code view shows it.
       const shown = Math.min(file.size, SOURCE_LIMIT);
       const content = file.blob ? { text: await file.blob.text(), truncated: false }
-        : isPreviewable(file.name) ? { text: await attachmentText(key, file), truncated: false }
+        : wholeForPreview(file.name, file.size) ? { text: await attachmentText(key, file), truncated: false }
         : file.url ? await readAttachmentText(file.url, SOURCE_LIMIT) : { truncated: file.size > shown,
           text: shown ? new TextDecoder().decode(await transfer.range(key, 0, shown, file.stored)) : '' };
       if (token !== _fileRequestToken) return;
@@ -1011,7 +1034,7 @@ function handleFileResponse(msg, line, snippet, token) {
 
   // Inline text already arrived over WS. Uploaded text has a content-derived key, so the shared
   // attachment cache never goes stale. A document over 1 MB is uploaded whole for its preview.
-  var whole = msg.truncated && isPreviewable(msg.path) && _downloadTarget;
+  var whole = msg.truncated && wholeForPreview(msg.path, msg.size) && _downloadTarget;
   var version = msg.contentVersion;
   var contentPromise = msg.content != null ? Promise.resolve(msg.content)
     : whole ? uploadedKey(_downloadTarget).then(function (key) { version = key; return attachmentText(key); })
