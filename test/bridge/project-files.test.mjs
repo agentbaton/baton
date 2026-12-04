@@ -435,3 +435,13 @@ test('Apps without sealed media support are told to update instead of getting a 
     assert.match(result.at(-1).error, /Update Baton/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('mkdir creates a folder once and refuses a taken or unsafe name', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-mkdir-'));
+  const mkdir = async (name) => { const frames = []; await handleProjectFilesMessage({ operation: 'mkdir', projectHash: 'p', path: '', name }, { send: (f) => frames.push(f), resolveProjectRoot: () => root }); return frames[0]; };
+  assert.equal((await mkdir('new folder')).ok, true);
+  assert.ok(fs.statSync(path.join(root, 'new folder')).isDirectory());
+  assert.equal((await mkdir('new folder')).exists, true);
+  assert.match((await mkdir('../x')).error, /Invalid name/);
+  fs.rmSync(root, { recursive: true, force: true });
+});

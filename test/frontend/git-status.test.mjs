@@ -159,10 +159,8 @@ test('Git file rows keep the filename, directory, status, and actions on one com
 
 test('Session detail keeps Project Files and Git as separate actions', () => {
   const app = fs.readFileSync(path.join(ROOT, 'web/js/app.js'), 'utf8');
-  const project = fs.readFileSync(path.join(ROOT, 'web/js/project/browser.js'), 'utf8');
   assert.match(app, /topRight\.innerHTML = runtimeMark \+ filesButton \+ gitButton/);
   assert.match(app, /onclick="openGitStatusPage\(\)"/);
-  assert.match(project, /deactivateProjectFiles\(true\);[\s\S]*?openGitStatusPage/);
 });
 
 test('Git page header shows the project refresh chip and the working branch', () => {
@@ -179,7 +177,7 @@ test('Git page header shows the project refresh chip and the working branch', ()
 
 test('Git sections start expanded every time the page opens', () => {
   const status = fs.readFileSync(path.join(ROOT, 'web/js/git/status.js'), 'utf8');
-  assert.match(status, /export function openGitStatus\(options\)[\s\S]*?collapsed = new Set\(\);/);
+  assert.match(status, /export function openGitStatus\(\)[\s\S]*?collapsed = new Set\(\);/);
   assert.doesNotMatch(status, /baton-git-sections|sessionStorage/);
   assert.doesNotMatch(status, /saveCollapsed|restoreCollapsed/);
 });
@@ -318,14 +316,3 @@ test('Diff back consumes Escape before Git page can close', () => {
   assert.match(page, /getElementById\('fileOverlay'\)\?\.style\.display !== 'flex'/);
 });
 
-test('Files and Git preserve one level of secondary-page return history', () => {
-  const app = fs.readFileSync(path.join(ROOT, 'web/js/app.js'), 'utf8');
-  const git = fs.readFileSync(path.join(ROOT, 'web/js/git/status.js'), 'utf8');
-  const files = fs.readFileSync(path.join(ROOT, 'web/js/project/browser.js'), 'utf8');
-  assert.match(app, /function openGitStatusPage\(options\)/);
-  assert.match(git, /returnToFiles/);
-  assert.match(git, /openProjectFilesFromGit/);
-  assert.match(git, /resumeProjectFilesFromGit/);
-  assert.match(files, /returnToGit/);
-  assert.match(files, /if \(returning\) window\.openGitStatusPage/);
-});
