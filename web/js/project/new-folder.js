@@ -40,10 +40,6 @@ export function openNewFolderDialog(create) {
     event.preventDefault();
     const name = input.value.trim();
     if (busy || !name) return;
-    if (/[\\/\x00-\x1f\x7f]/.test(name) || name === '.' || name === '..') {
-      error.textContent = 'A folder name cannot contain “/” or “\\”.';
-      return;
-    }
     busy = true;
     input.disabled = cancel.disabled = confirm.disabled = true;
     setButtonLoading(confirm, 'Creating');

@@ -205,13 +205,13 @@ function renderEntries(entries) {
   }
   content.innerHTML = '<div class="project-file-list">'
     + uploading.map(uploadRowHtml).join('') + entries.map(rowHtml).join('') + '</div>';
-  content.querySelectorAll('.project-upload-row').forEach(function (row) {
-    var upload = uploads.find(function (item) { return String(item.id) === row.dataset.upload; });
-    if (upload) updateUploadRow(upload, row);
+  content.querySelectorAll('.project-upload-row').forEach(function (row, index) {
+    var upload = uploading[index];
+    updateUploadRow(upload, row);
     // Tapping cancels an upload (until the Bridge is saving it), or dismisses a failed one.
     row.addEventListener('click', function () {
-      if (upload?.saving && !upload.error) return;
-      upload?.controller.abort();
+      if (upload.saving && !upload.error) return;
+      upload.controller.abort();
       removeUpload(upload);
     });
   });
@@ -263,10 +263,28 @@ function updateUploadRow(upload, row) {
     : 'Uploading ' + upload.label + (upload.saving ? '' : '. Cancel'));
 }
 
+// Many uploads starting or ending together redraw the listing once.
+var uploadsRender = false;
 function renderUploads() {
-  if (state.projectFilesOpen && shownDirectory === directoryCacheKey(filesProject()?.hash || '', currentPath)) {
-    renderEntries(shownEntries);
-  }
+  if (uploadsRender) return;
+  uploadsRender = true;
+  queueMicrotask(function () {
+    uploadsRender = false;
+    if (state.projectFilesOpen && shownDirectory === directoryCacheKey(filesProject()?.hash || '', currentPath)) {
+      renderEntries(shownEntries);
+    }
+  });
+}
+
+// One listing request at a time however many uploads end; one more follows if any ended meanwhile.
+var listingRefresh = { running: false, again: false };
+function refreshAfterUpload() {
+  if (listingRefresh.running) { listingRefresh.again = true; return; }
+  listingRefresh.running = true;
+  refreshProjectFiles().finally(function () {
+    listingRefresh.running = false;
+    if (listingRefresh.again) { listingRefresh.again = false; refreshAfterUpload(); }
+  });
 }
 
 function removeUpload(upload) {
@@ -276,15 +294,8 @@ function removeUpload(upload) {
   renderUploads();
 }
 
-// As Finder: one question for every name that is taken; questions wait for the one shown.
-var asking = Promise.resolve();
+// As Finder: one question for every name that is taken.
 function askConflict(names) {
-  var next = asking.then(function () { return conflictDialog(names); });
-  asking = next.catch(function () {});
-  return next;
-}
-
-function conflictDialog(names) {
   var title = names.length === 1
     ? 'An item named “' + names[0] + '” already exists in this location. Do you want to replace it?'
     : names.length + ' items with these names already exist in this location. Do you want to replace them?';
@@ -357,7 +368,6 @@ async function droppedItems(entries) {
       files.push({ file: await new Promise(function (resolve, reject) { entry.file(resolve, reject); }), dir: dir });
       return;
     }
-    if (!entry.isDirectory) return;
     var path = dir ? dir + '/' + entry.name : entry.name;
     folders.push(path);
     var reader = entry.createReader();
@@ -396,12 +406,7 @@ function acceptDrops() {
     active(false);
     document.dispatchEvent(new Event('dragend'));
     // Entries must be taken while the drop event runs.
-    var items = Array.from(event.dataTransfer.items || []);
-    var entries = items.map(function (item) { return item.webkitGetAsEntry?.(); }).filter(Boolean);
-    if (!entries.length) {
-      uploadFiles(Array.from(event.dataTransfer.files || []).map(function (file) { return { file: file, dir: '' }; }));
-      return;
-    }
+    var entries = Array.from(event.dataTransfer.items).map(function (item) { return item.webkitGetAsEntry(); }).filter(Boolean);
     droppedItems(entries).then(function (dropped) { return uploadFiles(dropped.files, dropped.folders); });
   });
 }
@@ -454,26 +459,16 @@ async function uploadFile(file, device, projectHash, path, conflict, view, prefi
     upload.progress = 100;
     upload.saving = true;
     updateUploadRow(upload);
-    for (;;) {
-      try {
-        await requestProjectFiles('upload', {
-          device: device, projectHash: projectHash, path: path, upload: { name: file.name, key: prepared.key, conflict: conflict },
-        });
-        break;
-      } catch (error) {
-        // The listing was out of date: the name was taken after all.
-        if (!error.response?.exists || signal.aborted) throw error;
-        conflict = await askConflict([file.name]);
-        if (conflict === 'stop') throw error;
-      }
-    }
+    // A name taken since the listing was read fails with "already exists".
+    await requestProjectFiles('upload', {
+      device: device, projectHash: projectHash, path: path, upload: { name: file.name, key: prepared.key, conflict: conflict },
+    });
     removeUpload(upload);
     directoryCache.delete(directoryCacheKey(projectHash, path, device));
     directoryCache.delete(directoryCacheKey(projectHash, view, device));
-    if (shownUpload(upload)) refreshProjectFiles();
+    if (shownUpload(upload)) refreshAfterUpload();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;
-    if (error.response?.exists) return removeUpload(upload);
     upload.error = error.message || 'Upload failed';
     renderUploads();
   } finally {

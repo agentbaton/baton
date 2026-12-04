@@ -88,36 +88,30 @@ export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
     await fs.promises.mkdir(staging, { recursive: true, mode: 0o700 });
     await sweepStaging(staging);
     const temporary = path.join(staging, `upload-${crypto.randomUUID()}`);
-    // On another disk the file is copied beside the target first, so the target appears only complete.
     let beside = null;
-    const besideCopy = async () => {
-      beside = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
-      await fs.promises.copyFile(temporary, beside, fs.constants.COPYFILE_EXCL);
-      return beside;
-    };
     try {
       await write(temporary, 0o666);
+      // A rename or link stays on one disk: from another one the file is first copied beside the target.
+      if ((await fs.promises.stat(staging)).dev !== (await fs.promises.stat(directory)).dev) {
+        beside = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
+        await fs.promises.copyFile(temporary, beside, fs.constants.COPYFILE_EXCL);
+      }
+      const source = beside || temporary;
       if (conflict === 'replace') {
         const target = path.join(directory, name);
         if ((await fs.promises.lstat(target).catch(() => null))?.isDirectory()) {
           throw new Error(`A folder named "${name}" already exists`);
         }
-        await fs.promises.rename(temporary, target).catch(async (error) => {
-          if (error.code !== 'EXDEV') throw error;
-          await fs.promises.rename(await besideCopy(), target);
-        });
+        await fs.promises.rename(source, target);
         return name;
       }
       for (let n = 1; n < 10_000; n++) {
         const target = path.join(directory, numberedName(name, n));
         try {
           // A link never replaces a file that appeared meanwhile; a disk without links gets a plain copy.
-          await fs.promises.link(beside || temporary, target).catch(async (error) => {
+          await fs.promises.link(source, target).catch((error) => {
             if (error.code === 'EEXIST') throw error;
-            if (!beside && error.code === 'EXDEV') {
-              try { return await fs.promises.link(await besideCopy(), target); } catch (again) { if (again.code === 'EEXIST') throw again; }
-            }
-            return fs.promises.copyFile(beside || temporary, target, fs.constants.COPYFILE_EXCL);
+            return fs.promises.copyFile(source, target, fs.constants.COPYFILE_EXCL);
           });
           return path.basename(target);
         } catch (error) {
