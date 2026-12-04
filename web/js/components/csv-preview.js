@@ -8,7 +8,7 @@ function esc(s) {
 
 function delimiter(text, path) {
   if (/\.tsv$/i.test(path)) return '\t';
-  const line = text.slice(0, 4096).split(/\r?\n/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
+  const line = text.slice(0, 4096).split(/\r?\n/, 1)[0].replace(/(^|[,;\t|])"(?:[^"]|"")*"/g, '$1');
   let best = ',', most = 0;
   for (const d of [',', ';', '\t', '|']) {
     const count = line.split(d).length - 1;
