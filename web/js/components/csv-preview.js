@@ -18,33 +18,35 @@ function delimiter(text, path) {
 }
 
 export function parseCsv(text, path) {
-  const d = delimiter(text, path);
-  const rows = [];
-  let row = [], cell = '', i = text.charCodeAt(0) === 0xfeff ? 1 : 0, start = 0;
-  const n = text.length;
+  // One cell per pass, unquoted text sliced at once (as d3-dsv); text after a closing quote is kept.
+  const D = delimiter(text, path).charCodeAt(0);
+  const n = text.length, rows = [];
+  let row = [], i = text.charCodeAt(0) === 0xfeff ? 1 : 0, c = 10;
   while (i < n) {
-    const c = text[i];
-    if (c === '"' && cell === '') {
-      start = i;
-      for (i++; ; i += 2) {
+    let cell = '';
+    if (text.charCodeAt(i) === 34) {
+      const start = i++;
+      for (;;) {
         const q = text.indexOf('"', i);
         if (q < 0) return { error: 'Unclosed quote on line ' + text.slice(0, start).split('\n').length + '.' };
         cell += text.slice(i, q);
-        if (text[q + 1] !== '"') { i = q + 1; break; }
+        i = q + 1;
+        if (text.charCodeAt(i) !== 34) break;
         cell += '"';
-        i = q;
+        i++;
       }
-      if (cell === '') cell = '\0'; // keeps a quoted empty cell from reopening a quote
-    } else if (c === d) {
-      row.push(cell === '\0' ? '' : cell); cell = ''; i++;
-    } else if (c === '\n' || c === '\r') {
-      row.push(cell === '\0' ? '' : cell); rows.push(row); row = []; cell = '';
-      i += c === '\r' && text[i + 1] === '\n' ? 2 : 1;
-    } else {
-      cell = (cell === '\0' ? '' : cell) + c; i++;
     }
+    let j = i;
+    while (j < n && (c = text.charCodeAt(j)) !== D && c !== 10 && c !== 13) j++;
+    row.push(cell + text.slice(i, j));
+    i = j + 1;
+    if (j >= n) c = 10;
+    if (c === D) continue;
+    if (c === 13 && text.charCodeAt(i) === 10) i++;
+    rows.push(row);
+    row = [];
   }
-  if (cell !== '' || row.length) { row.push(cell === '\0' ? '' : cell); rows.push(row); }
+  if (c === D) rows.push([...row, '']);
   return { rows };
 }
 
