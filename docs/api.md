@@ -510,7 +510,7 @@ At most 100 files per pick (more uploads nothing and says so); three upload at o
 inside it) answers `{ok:true, entries: {<path>: "file" | "dir"}}` for the ones that exist. The App uses
 it to link paths in assistant text (code spans): a folder opens the Files browser there (docked where the
 side panel docks), a file the viewer. A Bridge without `stat` answers `unsupported operation`; the App then
-links only absolute paths under common roots. `read`, `list` and `download` also accept `~/…`.
+links nothing. `read`, `list` and `download` also accept `~/…`.
 
 ---
 

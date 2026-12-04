@@ -495,18 +495,16 @@ function openProjectDirectory(path, projectHash) {
   return true;
 }
 
-// A path in chat text: a folder opens in the Files browser (the Bridge resolves "~" and reports a missing one),
-// anything else in the viewer, which turns to the browser when the path is a directory.
+// A path in chat text (its kind from the Bridge's stat): a folder opens in the Files browser, whose list resolves "~".
 export async function openLocalPath(path, line, kind) {
-  var folder = kind ? kind === 'dir' : /[\\/]$/.test(path);
-  if (folder) {
+  if (kind === 'dir') {
     try {
       var listed = await requestProjectFiles('list', { ...fileContext(), path: path });
       if (openProjectDirectory(listed.path || path, fileContext().projectHash)) return;
     } catch (error) {}
   }
   var clean = path.replace(/[\\/]+$/, '') || path;
-  openFile(clean, clean.split(/[\\/]/).pop() || clean, line || '', null, { localLink: !folder });
+  openFile(clean, clean.split(/[\\/]/).pop() || clean, line || '');
 }
 
 function syncedImageUrl(path, context, cache, svgScheme) {
@@ -714,7 +712,6 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
     handleFileResponse(message, line, snippet, token);
   } catch (error) {
     if (token !== _fileRequestToken) return;
-    if (error.message === 'is a directory' && _view?.options.localLink) return openLocalPath(absPath, '', 'dir');
     if (error.message === 'is a directory' && _view?.options.fromDocument
       && openProjectDirectory(absPath, fileContext().projectHash)) return;
     if (retriesLeft > 0) {

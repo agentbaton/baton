@@ -8,7 +8,7 @@ const RETRY_MS = 10_000;
 const known = new Map();     // context \0 path → { kind: 'file' | 'dir' | null, at }
 const queued = new Map();    // context → { device, projectHash, paths }
 const checking = new Set();  // context \0 path with a request in flight
-const legacy = new Set();    // contexts whose Bridge has no stat
+const legacy = new Set();    // contexts whose Bridge has no stat (for this page)
 const failed = new Map();    // context → time of the last failed request
 let timer = 0;
 
@@ -18,12 +18,11 @@ function current() {
   return { key: JSON.stringify([state.SERVER, device, projectHash]), device, projectHash };
 }
 
-// 'file' | 'dir' | null (missing) | undefined (being checked) | 'legacy' (Bridge cannot check).
+// 'file' | 'dir' | null (missing, or the Bridge cannot check) | undefined (being checked).
 export function localPathKind(path) {
   const ctx = current();
-  if (!ctx.projectHash) return 'legacy';
-  if (ctx.projectHash.includes(':')) return null; // virtual projects have no Files browser
-  if (legacy.has(ctx.key)) return 'legacy';
+  // Virtual projects have no Files browser.
+  if (!ctx.projectHash || ctx.projectHash.includes(':') || legacy.has(ctx.key)) return null;
   const id = ctx.key + '\0' + path;
   const hit = known.get(id);
   if (hit && (hit.kind || Date.now() - hit.at < MISSING_MS)) return hit.kind;
@@ -68,8 +67,7 @@ function apply(paths) {
   document.querySelectorAll('code[data-local-path]').forEach((code) => {
     const path = code.dataset.localPath;
     if (paths && !paths.has(path)) return;
-    let kind = localPathKind(path);
-    if (kind === 'legacy') kind = window.localPathTarget?.(code.textContent) ? '' : null;
+    const kind = localPathKind(path);
     if (kind === undefined) return;
     code.removeAttribute('data-local-path');
     if (kind === null) return;
