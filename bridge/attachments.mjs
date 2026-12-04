@@ -15,7 +15,8 @@ export function attachmentPreviewText(text) {
     });
 }
 
-export async function downloadAttachment(key, options = {}) {
+// GETs an attachment; `save(size, write)` decides where it goes, `write(file, mode)` streams it into a new file.
+async function fetchAttachment(key, options, save) {
   if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error('Invalid attachment key');
   const store = options.store || transfer;
   const fetchFn = options.fetchFn || fetch;
@@ -29,6 +30,22 @@ export async function downloadAttachment(key, options = {}) {
   try {
     if (!Number.isSafeInteger(stored) || stored < 0 || size > MAX_BYTES) throw new Error('Invalid attachment size');
     if (!sealed && await store.plainRefused?.()) throw new Error('Attachment is not sealed. Update Baton on the sending device and send it again.');
+    return await save(size, async (file, mode) => {
+      let received = 0;
+      const counted = new Transform({
+        transform(chunk, encoding, callback) { received += chunk.length; callback(null, chunk); },
+      });
+      await pipeline(sealed ? Readable.from(store.openBody(key, stored, response.body)) : Readable.fromWeb(response.body),
+        counted, fs.createWriteStream(file, { flags: 'wx', mode }));
+      if (received !== size) throw new Error('Attachment download is incomplete');
+    });
+  } finally {
+    response.body.cancel().catch(() => {});
+  }
+}
+
+export function downloadAttachment(key, options = {}) {
+  return fetchAttachment(key, options, async (size, write) => {
     const directory = path.join(options.home || os.homedir(), '.baton-bridge', 'attachments');
     const localPath = path.join(directory, key);
     await fs.promises.mkdir(path.dirname(localPath), { recursive: true, mode: 0o700 });
@@ -36,21 +53,78 @@ export async function downloadAttachment(key, options = {}) {
     if (existing?.isFile() && existing.size === size) return localPath;
     const temporary = `${localPath}.${crypto.randomUUID()}.part`;
     try {
-      let received = 0;
-      const counted = new Transform({
-        transform(chunk, encoding, callback) { received += chunk.length; callback(null, chunk); },
-      });
-      await pipeline(sealed ? Readable.from(store.openBody(key, stored, response.body)) : Readable.fromWeb(response.body),
-        counted, fs.createWriteStream(temporary, { flags: 'wx', mode: 0o600 }));
-      if (received !== size) throw new Error('Attachment download is incomplete');
+      await write(temporary, 0o600);
       await fs.promises.rename(temporary, localPath);
       return localPath;
     } finally {
       await fs.promises.rm(temporary, { force: true });
     }
-  } finally {
-    response.body.cancel().catch(() => {});
-  }
+  });
+}
+
+// Downloads a crash or restart left behind, after a day.
+async function sweepStaging(staging) {
+  const names = await fs.promises.readdir(staging).catch(() => []);
+  await Promise.all(names.filter((name) => name.startsWith('upload-')).map(async (name) => {
+    const file = path.join(staging, name);
+    const stat = await fs.promises.stat(file).catch(() => null);
+    if (stat && Date.now() - stat.mtimeMs > 86_400_000) await fs.promises.rm(file, { force: true });
+  }));
+}
+
+// "name.ext", "name 2.ext", "name 3.ext", … as Finder's Keep Both.
+function numberedName(name, n) {
+  if (n === 1) return name;
+  const extension = name.startsWith('.') && name.indexOf('.', 1) < 0 ? '' : path.extname(name);
+  return `${name.slice(0, name.length - extension.length)} ${n}${extension}`;
+}
+
+// Saves an attachment as `directory/name`. An existing file is replaced (`replace`), kept beside a
+// numbered copy (`keep`), or left alone (`null` is returned). Returns the name written. The download
+// waits in the Bridge's own folder, so the user's folder never holds a partial file.
+export function saveAttachmentAs(key, directory, name, conflict, options = {}) {
+  return fetchAttachment(key, options, async (size, write) => {
+    const staging = path.join(options.home || os.homedir(), '.baton-bridge', 'tmp');
+    await fs.promises.mkdir(staging, { recursive: true, mode: 0o700 });
+    await sweepStaging(staging);
+    const temporary = path.join(staging, `upload-${crypto.randomUUID()}`);
+    let beside = null;
+    try {
+      await write(temporary, 0o666);
+      // A rename or link stays on one disk: from another one the file is first copied beside the target.
+      if ((await fs.promises.stat(staging)).dev !== (await fs.promises.stat(directory)).dev) {
+        beside = path.join(directory, `.baton-${crypto.randomBytes(4).toString('hex')}.tmp`);
+        await fs.promises.copyFile(temporary, beside, fs.constants.COPYFILE_EXCL);
+      }
+      const source = beside || temporary;
+      if (conflict === 'replace') {
+        const target = path.join(directory, name);
+        if ((await fs.promises.lstat(target).catch(() => null))?.isDirectory()) {
+          throw new Error(`A folder named "${name}" already exists`);
+        }
+        await fs.promises.rename(source, target);
+        return name;
+      }
+      for (let n = 1; n < 10_000; n++) {
+        const target = path.join(directory, numberedName(name, n));
+        try {
+          // A link never replaces a file that appeared meanwhile; a disk without links gets a plain copy.
+          await fs.promises.link(source, target).catch((error) => {
+            if (error.code === 'EEXIST') throw error;
+            return fs.promises.copyFile(source, target, fs.constants.COPYFILE_EXCL);
+          });
+          return path.basename(target);
+        } catch (error) {
+          if (error.code !== 'EEXIST') throw error;
+          if (conflict !== 'keep') return null;
+        }
+      }
+      throw new Error('Too many copies of this name');
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+      if (beside) await fs.promises.rm(beside, { force: true });
+    }
+  });
 }
 
 export async function resolveBridgeAttachments(text, options) {

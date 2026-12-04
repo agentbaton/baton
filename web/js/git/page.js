@@ -1,6 +1,6 @@
 import { backButtonHtml } from '../components/back-button.js';
 import { setBreadcrumbItemsLoading } from '../components/breadcrumb.js';
-import { FOLDER_ICON_SVG, GIT_BRANCH_ICON_SVG } from '../components/icons.js';
+import { GIT_BRANCH_ICON_SVG } from '../components/icons.js';
 
 var page;
 var content;
@@ -11,7 +11,6 @@ var groupsContent;
 var commitBarContent;
 var historyContent;
 var onBack;
-var onFiles;
 var onRefresh;
 var returnFocus;
 var scrollLayoutPending = false;
@@ -47,9 +46,7 @@ function ensurePage() {
     + ' aria-label="Refresh Git changes"></button>'
     + '<span class="git-status-branch" hidden><span class="path-breadcrumb-separator">›</span>'
     + GIT_BRANCH_ICON_SVG + '<span class="git-status-branch-name"></span>'
-    + '<span class="git-status-sync"></span></span></div>'
-    + '<button class="workspace-switch" type="button" aria-label="Project files">'
-    + FOLDER_ICON_SVG + '</button></div>'
+    + '<span class="git-status-sync"></span></span></div></div>'
     + '<div class="git-status-content"><div class="git-status-list">'
     + '<div class="git-commit-bar" hidden></div><div class="git-status-groups"></div>'
     + '<div class="git-history"></div></div></div>';
@@ -77,7 +74,6 @@ function ensurePage() {
     attributeFilter: ['class', 'hidden'],
   });
   page.querySelector('.git-status-back').addEventListener('click', function () { onBack?.(); });
-  page.querySelector('.workspace-switch').addEventListener('click', function () { onFiles?.(); });
   projectLabel.addEventListener('click', function () { onRefresh?.(); });
   document.addEventListener('keydown', function (event) {
     if (!page.hidden
@@ -93,7 +89,6 @@ export function openGitPage(options) {
   ensurePage();
   if (page.hidden) returnFocus = document.activeElement;
   onBack = options.onBack;
-  onFiles = options.onFiles;
   onRefresh = options.onRefresh;
   page.hidden = false;
   window.attachScrollIndicator?.(content);
@@ -105,7 +100,6 @@ export function closeGitPage() {
   setGitLoading(false);
   page.hidden = true;
   onBack = null;
-  onFiles = null;
   onRefresh = null;
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;

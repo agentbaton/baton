@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { finished } from 'stream/promises';
 import { WS_FRAME_LIMIT } from '../config.mjs';
+import { saveAttachmentAs } from '../attachments.mjs';
 import { contentHash, forgetContentHash } from '../content-hash.mjs';
 import { PUT_MAX, transfer, transferKeys } from '../transfer-store.mjs';
 import { projectHashToPath } from '../session.mjs';
@@ -274,6 +275,37 @@ async function readProjectFile(message, context) {
   send(metadata);
 }
 
+// The folder `path` and a plain `name` inside it, for upload and mkdir.
+async function newEntry(message, projectRoot) {
+  const name = typeof message.name === 'string' ? message.name : '';
+  if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)
+    || (process.platform === 'win32' && (/[<>:"|?*\x00-\x1f]|[. ]$/.test(name)
+      || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)))) throw new Error('Invalid name');
+  const directory = resolveReadablePath(projectRoot, message.path || '.');
+  if (!(await fs.promises.stat(directory)).isDirectory()) throw new Error('not a directory');
+  return { name, directory };
+}
+
+async function makeDirectory(message, { projectRoot, send }) {
+  const { name, directory } = await newEntry(message, projectRoot);
+  try {
+    await fs.promises.mkdir(path.join(directory, name));
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return send(responseBase(message, { ok: false, exists: true, error: `"${name}" already exists` }));
+  }
+  send(responseBase(message, { ok: true, name, path: path.join(directory, name) }));
+}
+
+// A file uploaded to the transfer area becomes `name` in the folder `path`.
+async function uploadProjectFile(message, { projectRoot, send, ...options }) {
+  const { name, directory } = await newEntry(message, projectRoot);
+  const conflict = ['replace', 'keep'].includes(message.conflict) ? message.conflict : '';
+  const saved = await saveAttachmentAs(message.key, directory, name, conflict, options);
+  if (!saved) return send(responseBase(message, { ok: false, exists: true, error: `"${name}" already exists` }));
+  send(responseBase(message, { ok: true, name: saved, path: path.join(directory, saved) }));
+}
+
 function errorResponse(message, error) {
   const detail = error?.message || String(error);
   return responseBase(message, {
@@ -310,6 +342,14 @@ export async function handleProjectFilesMessage(message, options = {}) {
         entries: result.entries,
         ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
       });
+      return;
+    }
+    if (operation === 'mkdir') {
+      await makeDirectory(message, { send, projectRoot });
+      return;
+    }
+    if (operation === 'upload') {
+      await uploadProjectFile(message, { ...options, send, projectRoot });
       return;
     }
     if (operation === 'read') {
