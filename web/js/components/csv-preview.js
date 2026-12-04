@@ -8,7 +8,7 @@ function esc(s) {
 
 function delimiter(text, path) {
   if (/\.tsv$/i.test(path)) return '\t';
-  const line = text.slice(0, 4096).split(/\r?\n/, 1)[0];
+  const line = text.slice(0, 4096).split(/\r?\n/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
   let best = ',', most = 0;
   for (const d of [',', ';', '\t', '|']) {
     const count = line.split(d).length - 1;
@@ -17,17 +17,20 @@ function delimiter(text, path) {
   return best;
 }
 
-export function parseCsv(text, path) {
+export function parseCsv(text, path, truncated) {
   // One cell per pass, unquoted text sliced at once (as d3-dsv); text after a closing quote is kept.
   const D = delimiter(text, path).charCodeAt(0);
   const n = text.length, rows = [];
   let row = [], i = text.charCodeAt(0) === 0xfeff ? 1 : 0, c = 10;
   while (i < n) {
     let cell = '';
+    const at = i;
     if (text.charCodeAt(i) === 34) {
       const start = i++;
       for (;;) {
         const q = text.indexOf('"', i);
+        // A cut file may end inside a quoted cell: drop that last record.
+        if (q < 0 && truncated) return { rows };
         if (q < 0) return { error: 'Unclosed quote on line ' + text.slice(0, start).split('\n').length + '.' };
         cell += text.slice(i, q);
         i = q + 1;
@@ -43,7 +46,7 @@ export function parseCsv(text, path) {
     if (j >= n) c = 10;
     if (c === D) continue;
     if (c === 13 && text.charCodeAt(i) === 10) i++;
-    rows.push(row);
+    if (row.length > 1 || j > at) rows.push(row); // blank lines are skipped
     row = [];
   }
   if (c === D) rows.push([...row, '']);

@@ -319,7 +319,7 @@ function setFileViewMode(mode) {
     var csv = _current;
     import('../components/csv-preview.js').then(function (module) {
       if (token !== _previewToken) return;
-      var parsed = module.parseCsv(csv.text, csv.path);
+      var parsed = module.parseCsv(csv.text, csv.path, csv.truncated);
       // Like GitHub: the reason above the raw text.
       if (parsed.error) {
         return setBody('<div class="git-diff-warning">' + esc(parsed.error) + '</div><pre class="csv-raw">'
