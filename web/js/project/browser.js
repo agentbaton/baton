@@ -392,20 +392,24 @@ function acceptDrops() {
   var isFileDrag = function (event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); };
   var active = function (on) { page.classList.toggle('file-drop-active', on); if (!on) hoverOn(null); };
   // As Finder's spring-loaded folders: resting 1 s on a folder row or a breadcrumb level opens it.
+  // Only rows take drops, so only rows are highlighted; after a folder opens, the pointer must move before the next.
   var hover = null;
-  var timer = 0;
+  var timer;
+  var opened = null;
   var hoverOn = function (el) {
     if (el === hover) return;
     hover?.classList.remove('file-drop-target');
     clearTimeout(timer);
     hover = el;
     if (!el) return;
-    el.classList.add('file-drop-target');
+    if (el.dataset.name) el.classList.add('file-drop-target');
     timer = setTimeout(function () {
       hoverOn(null);
+      opened = pointer;
       openProjectFilesPath(el.dataset.value ?? joinFilesPath(filesRoot(), currentPath, el.dataset.name));
     }, 1000);
   };
+  var pointer = null;
   var folderRow = function (event) { return event.target.closest?.('.project-file-row[data-type="directory"]'); };
   page.addEventListener('dragover', function (event) {
     if (!isFileDrag(event)) return;
@@ -413,6 +417,9 @@ function acceptDrops() {
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
     active(true);
+    pointer = event.clientX + ',' + event.clientY;
+    if (opened === pointer) return;
+    opened = null;
     var crumb = event.target.closest?.('.path-breadcrumb-item');
     hoverOn(folderRow(event) || (crumb && crumb.dataset.value !== currentPath ? crumb : null));
   });
@@ -487,7 +494,7 @@ async function uploadFile(file, device, projectHash, path, conflict, view, prefi
     removeUpload(upload);
     directoryCache.delete(directoryCacheKey(projectHash, path, device));
     directoryCache.delete(directoryCacheKey(projectHash, view, device));
-    if (shownUpload(upload)) refreshAfterUpload();
+    if (shownUpload(upload) || shownUpload({ ...upload, view: path })) refreshAfterUpload();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;
     upload.error = error.message || 'Upload failed';
