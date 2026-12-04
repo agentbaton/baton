@@ -350,7 +350,7 @@
   }
 
   // Old Bridges cannot check paths: a code span that is exactly one local absolute path is linked as is.
-  var LOCAL_ROOTS = /^(?:~[\\/]|\/(?:Users|home|tmp|private|var|opt|Volumes|mnt|usr|root|Applications|Library|System|nix|etc|srv|workspace)\/|[a-z]:[\\/])/i;
+  var LOCAL_ROOTS = /^(?:\/(?:Users|home|tmp|private|var|opt|Volumes|mnt|usr|root|Applications|Library|System|nix|etc|srv|workspace)\/|[a-z]:[\\/])/i;
   function localPathTarget(text) {
     var target = splitLine(text);
     var value = target.path;
@@ -393,7 +393,9 @@
   // Assistant text only: tool cards render their own paths. Unchecked paths wait as data-local-path (path-links.js).
   function linkLocalPaths(html) {
     if (html.indexOf('<code>') < 0) return html;
-    return html.replace(/(?<!<pre>)<code>([^<]+)<\/code>/g, function (m, label) {
+    // Code inside a link keeps that link's target.
+    return html.replace(/<a\b[\s\S]*?<\/a>|<span class="file-link"[^>]*>[\s\S]*?<\/span>|(?<!<pre>)<code>([^<]+)<\/code>/g, function (m, label) {
+      if (label == null) return m;
       var text = label.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
       var target = pathCandidate(text);
       if (!target) return m;

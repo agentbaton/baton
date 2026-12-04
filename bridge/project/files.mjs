@@ -318,7 +318,7 @@ async function statPaths(message, { send, projectRoot }) {
     if (typeof requested !== 'string' || !requested || requested.includes('\0')) return;
     try {
       const stat = await fs.promises.stat(resolveReadablePath(projectRoot, requested));
-      entries[requested] = stat.isDirectory() ? 'dir' : 'file';
+      if (stat.isDirectory() || stat.isFile()) entries[requested] = stat.isDirectory() ? 'dir' : 'file';
     } catch {}
   }));
   send(responseBase(message, { ok: true, entries }));
