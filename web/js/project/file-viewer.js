@@ -11,7 +11,7 @@ import { renderSourceView } from './source-view.js';
 import { escapeAttachment, isTextAttachment, readAttachmentText } from '../components/attachment.js';
 import { cancelNativeDownload, downloadFailure, downloadFile, nativeDownloadsStopOnClose } from './download.js';
 import { loadOfficeViewer, mountOfficePreview, officeKind } from '../components/office-preview.js';
-import { CACHED_PREVIEW_TYPES, cacheAttachment, cachedAttachment } from '../components/attachment-cache.js';
+import { cacheAttachment, cachedAttachment, cachedAttachmentBlob } from '../components/attachment-cache.js';
 import { toolDetailsSource } from '../tool-details.js';
 import { resolveEditLocation } from './edit-location.js';
 import { imageMimeType } from '../components/image-type.js';
@@ -19,6 +19,8 @@ import { previewType, transfer } from '../../../bridge/transfer-store.mjs';
 import { mediaUrl, releasePlayback } from '../media/serve.js';
 
 var FILE_REQ_TIMEOUT = 20000;
+// Code view draws at most this much; previews always get the whole file.
+var SOURCE_LIMIT = 1024 * 1024;
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -747,27 +749,31 @@ export function openFile(absPath, displayName, lineHint, matchId, options) {
   return true;
 }
 
-async function showAttachment(key, again) {
+async function showAttachment(key, again, uncached) {
   const token = ++_fileRequestToken;
   let pdfFallbackUrl = '';
   let cachedPdf = false;
+  let usedCache = false;
   try {
     if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error('Invalid file key');
     const office = officeKind(key);
     if (office) return await showOfficeAttachment(key, office, token);
-    const cachedType = CACHED_PREVIEW_TYPES[key.split('.').pop()];
-    const cached = cachedType && await cachedAttachment(key);
+    // Media plays from the stored copy as before.
+    const blob = !uncached && !/^(video|audio)\//.test(previewType(key)) && await cachedAttachmentBlob(key);
     if (token !== _fileRequestToken) return;
-    const file = cached
-      ? { name: _view?.name || cached.name, size: cached.data.byteLength, previewType: cachedType, data: cached.data }
+    usedCache = !!blob;
+    const file = blob
+      ? { name: _view?.name || key, size: blob.size, contentType: blob.type, previewType: previewType(key), blob }
       : await transfer.fileInfo(key, _view?.name);
     if (token !== _fileRequestToken) return;
     document.getElementById('fileOverlayTitle').textContent = file.name;
     if (isTextAttachment(file)) {
-      // A sealed file is read by range: only the shown part is fetched.
-      const shown = Math.min(file.size, 5 * 1024 * 1024);
-      const content = file.url ? await readAttachmentText(file.url) : { truncated: file.size > shown,
-        text: shown ? new TextDecoder().decode(await transfer.range(key, 0, shown, file.stored)) : '' };
+      // Documents are read whole for their preview; other text only as far as the code view shows it.
+      const shown = Math.min(file.size, SOURCE_LIMIT);
+      const content = file.blob ? { text: await file.blob.text(), truncated: false }
+        : isPreviewable(file.name) ? { text: await attachmentText(key, file), truncated: false }
+        : file.url ? await readAttachmentText(file.url, SOURCE_LIMIT) : { truncated: file.size > shown,
+          text: shown ? new TextDecoder().decode(await transfer.range(key, 0, shown, file.stored)) : '' };
       if (token !== _fileRequestToken) return;
       if (!content.text.includes('\0')) {
         render(file.name, content.text, content.truncated, '', '');
@@ -778,7 +784,7 @@ async function showAttachment(key, again) {
     const url = escapeAttachment(file.previewUrl || '');
     if (file.previewType === 'application/pdf') {
       pdfFallbackUrl = url;
-      cachedPdf = !!file.data || !!file.sealed; // no URL yet for the browser's own viewer
+      cachedPdf = !!file.blob || !!file.sealed; // no URL yet for the browser's own viewer
       // Without PDF.js support, the fallback below opens the browser's own viewer.
       if (!window.ResizeObserver || !window.requestAnimationFrame) throw new Error('Could not preview this file. Download to open it.');
       const { mountPdfPreview, clearPdfRangeCache } = await import('../components/pdf-preview.js');
@@ -804,8 +810,9 @@ async function showAttachment(key, again) {
           return range(begin, end, false);
         }
       } : file.previewUrl;
+      const data = file.blob && await file.blob.arrayBuffer();
       const pdfPreview = await mountPdfPreview(body, source, file.size, controller.signal, cacheKey, {
-        data: file.data, onFile: !file.data && (bytes => cacheAttachment(key, file.name, bytes)),
+        data, onFile: !data && (bytes => cacheAttachment(key, file.name, bytes)),
       });
       if (_pdfLoadController === controller) _pdfLoadController = null;
       if (token !== _fileRequestToken) { pdfPreview.destroy(); return; }
@@ -813,7 +820,7 @@ async function showAttachment(key, again) {
       await pdfPreview.ready;
       return;
     } else if (file.previewType?.startsWith('image/')) {
-      const data = file.data || await downloadAttachment(key, file);
+      const data = file.blob || await downloadAttachment(key, file);
       if (token !== _fileRequestToken) return;
       const objectUrl = URL.createObjectURL(new Blob([data], { type: file.previewType }));
       setBody('<img class="file-image" alt="" src="' + objectUrl + '">');
@@ -828,6 +835,8 @@ async function showAttachment(key, again) {
     setBody(preview);
   } catch (error) {
     if (token !== _fileRequestToken) return;
+    // A cached copy that no longer reads is a miss.
+    if (usedCache) return showAttachment(key, again, true);
     const next = !again && error.message === 'File not found' && uploadAgain(_downloadTarget, _view?.options.local);
     if (next) {
       return next.then(key => token === _fileRequestToken && showAttachment(key, true), retry => {
@@ -856,6 +865,15 @@ async function downloadAttachment(key, file) {
   const buffer = await response.arrayBuffer();
   cacheAttachment(key, file.name, buffer);
   return buffer;
+}
+
+// A stored file's whole text: a readable cached copy (this device's own upload included), else one download.
+async function attachmentText(key, file) {
+  const text = await cachedAttachmentBlob(key).then(blob => blob?.text()).catch(() => null);
+  if (text != null) return text;
+  const bytes = await transfer.bytes(key, file?.sealed);
+  cacheAttachment(key, file?.name || _view?.name || key, bytes);
+  return new TextDecoder().decode(bytes);
 }
 
 // Office files are parsed in the page: a cached copy opens without any request, otherwise the viewer
@@ -924,6 +942,11 @@ async function renderSource(absPath, text, truncated, lineHint, snippet) {
     } catch { ranges = []; }
   }
   if (_view !== view || _current !== current || token !== _previewToken || view.mode !== 'source') return;
+  if (text.length > SOURCE_LIMIT) {
+    const end = text.lastIndexOf('\n', SOURCE_LIMIT);
+    text = text.slice(0, end > 0 ? end : SOURCE_LIMIT);
+    truncated = true;
+  }
   clearFileBody();
   renderSourceView(body, {
     path: absPath,
@@ -980,19 +1003,15 @@ function handleFileResponse(msg, line, snippet, token) {
   }
 
   // Inline text already arrived over WS. Uploaded text has a content-derived key, so the shared
-  // attachment cache never goes stale and keeps it out of memory.
-  var contentPromise = msg.content != null
-    ? Promise.resolve(msg.content)
-    : cachedAttachment(msg.key).then(function (cached) {
-      if (cached) return new TextDecoder().decode(cached.data);
-      return transfer.text(msg.key).then(function (text) {
-        cacheAttachment(msg.key, (msg.path || '').split('/').pop() || msg.key, new Blob([text]));
-        return text;
-      });
-    });
+  // attachment cache never goes stale. A document over 1 MB is uploaded whole for its preview.
+  var whole = msg.truncated && isPreviewable(msg.path) && _downloadTarget;
+  var version = msg.contentVersion;
+  var contentPromise = msg.content != null ? Promise.resolve(msg.content)
+    : whole ? uploadedKey(_downloadTarget).then(function (key) { version = key; return attachmentText(key); })
+      : attachmentText(msg.key);
   contentPromise.then(function (text) {
     if (token !== _fileRequestToken) return;
-    render(msg.path, text, msg.truncated, line, snippet, msg.contentVersion);
+    render(msg.path, text, msg.truncated && !whole, line, snippet, version);
   }).catch(function () {
     if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download file.</div>');
   });

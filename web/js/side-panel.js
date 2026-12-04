@@ -69,7 +69,7 @@ function panelWidth() {
 }
 
 function canDock() {
-  return large() && !!state.appState.device && state.appState.session !== '__new__';
+  return large() && !!state.appState.device;
 }
 
 function ensureToggle(el) {
@@ -117,7 +117,8 @@ function bookPose(now) {
     }
     return;
   }
-  if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session) return;
+  if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session
+    || state.appState.session === '__new__') return;
   auto = localStorage.getItem(LAST_TOOL_KEY + device) || 'projectFilesPage';
   window[OPENERS[auto]]?.();
 }
