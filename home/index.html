@@ -100,6 +100,7 @@ html[lang|=zh] .agents p{letter-spacing:.2em}
 /* demo film (dark/light versions match the page background) */
 .demo{position:relative;max-width:1120px;margin:40px auto 0}
 .demo video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);cursor:pointer;outline:none}.demo video:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dp{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .15s}.dp.off{opacity:0}
 .play{all:unset;position:absolute;left:50%;top:50%;display:grid;place-items:center;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:#fff;color:#0d1117;box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer;transition:transform .2s}
 .play svg{width:26px;height:26px;margin-left:4px}.play:hover{transform:scale(1.07)}.play:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.play[hidden]{display:none}
 .snd{all:unset;position:absolute;right:6%;bottom:6%;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.55);color:#fff;cursor:pointer;opacity:.85;transition:opacity .2s}
@@ -358,7 +359,8 @@ section{padding-top:76px}
 </div>
 
 <div class="demo" id="demo">
-<video id="dv" muted playsinline loop preload="metadata" tabindex="0" poster="https://dl.agentbaton.app/home/v1/home-en-dark-wide.avif"></video>
+<video id="dv" muted playsinline preload="metadata" tabindex="0"></video>
+<img class="dp" id="dp" alt="" aria-hidden="true"><script>document.getElementById('dp').src='https://dl.agentbaton.app/home/v1/home-'+(document.documentElement.lang.indexOf('zh')===0?'zh':'en')+'-'+(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')+'-'+(matchMedia('(max-width: 640px)').matches?'portrait':'wide')+'-start.avif'</script><noscript><img class="dp" alt="" src="https://dl.agentbaton.app/home/v1/home-en-dark-wide-start.avif"></noscript>
 <button type="button" class="play" id="play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
 <button type="button" class="snd" id="snd" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="m" d="m16 9 6 6M22 9l-6 6"/></svg></button>
 </div>
@@ -508,25 +510,32 @@ function fallback(){var a=document.createElement('textarea');a.value=t;a.style.p
 var io='IntersectionObserver' in window&&new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.12});
 $$('.rv').forEach(function(el){io?io.observe(el):el.classList.add('in')});
 
-// demo film: language x colour scheme x cut (4:5 on phones). Muted loop while on screen; a tap restarts it with sound,
-// then taps pause/resume; the end goes back to the muted loop. Reduced motion: poster + play button instead of the loop.
-var dv=$('#dv'),play=$('#play'),snd=$('#snd'),MEDIA='https://dl.agentbaton.app/home/v1/',dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
+// demo film: language x colour scheme x cut (4:5 on phones). The start frame (START) is also the poster image laid over the
+// video until it plays, so playback begins on exactly the picture already shown. Muted loop while on screen; a tap restarts
+// it with sound, then taps pause/resume; the end goes back to the muted loop. Reduced motion: poster + play button.
+var dv=$('#dv'),dp=$('#dp'),play=$('#play'),snd=$('#snd'),MEDIA='https://dl.agentbaton.app/home/v1/',START=0.4,dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
 var LABEL={en:['Demo: Claude Code starts a task on a Mac, Baton continues it on iPhone, iPad and iPhone Duo, and the Session resumes on the Mac','Play the demo with sound','Sound'],
 zh:['演示：Claude Code 在 Mac 上开始任务，Baton 在 iPhone、iPad 和 iPhone Duo 上接着做，最后回到 Mac 继续','带声音播放演示','声音']};
-var inView=false,held=false;
+var inView=false,held=false,started=false;
 function name(){return 'home-'+(zh()?'zh':'en')+'-'+(dark.matches?'dark':'light')+'-'+(narrow.matches?'portrait':'wide')}
 function go(){if(inView&&!held&&(!reduce||!dv.muted))dv.play().catch(function(){})}
+function cover(on){dp.classList.toggle('off',!on)}
+function reveal(){if(started||dv.paused)return;if(dv.requestVideoFrameCallback)dv.requestVideoFrameCallback(function(t,m){if(m.mediaTime>START+0.05&&!dv.paused){started=true;cover(false)}else reveal()});
+else if(dv.currentTime>START+0.1){started=true;cover(false)}}
 function load(){var n=name(),l=LABEL[zh()?'zh':'en'];dv.setAttribute('aria-label',l[0]);play.setAttribute('aria-label',l[1]);snd.setAttribute('aria-label',l[2]);
-dv.poster=MEDIA+n+'.avif';if(dv.dataset.n===n)return;var t=dv.currentTime||0;dv.dataset.n=n;dv.src=MEDIA+n+'.mp4';if(t)dv.currentTime=t;go()}
-function sound(){dv.muted=false;dv.loop=false;held=false;snd.setAttribute('aria-pressed','true');play.hidden=true;dv.currentTime=0;dv.play().catch(function(){})}
-function mute(){dv.muted=true;dv.loop=true;snd.setAttribute('aria-pressed','false');if(reduce){dv.pause();play.hidden=false}else go()}
+var img=MEDIA+n+'-start.avif';dv.poster=img;dp.src=img;if(dv.dataset.n===n)return;var t=dv.currentTime;dv.dataset.n=n;dv.src=MEDIA+n+'.mp4';
+dv.currentTime=Math.max(t||0,START);if(!started)cover(true);go()}
+function restart(){dv.currentTime=START}
+function sound(){dv.muted=false;held=false;snd.setAttribute('aria-pressed','true');play.hidden=true;restart();dv.play().catch(function(){})}
+function mute(){dv.muted=true;snd.setAttribute('aria-pressed','false');if(reduce){dv.pause();play.hidden=false}else go()}
 play.hidden=!reduce;
 load();[dark,narrow].forEach(function(m){m.addEventListener&&m.addEventListener('change',load)});window.onLang=load;
+dv.addEventListener('timeupdate',reveal);dv.addEventListener('playing',reveal);['canplay','canplaythrough'].forEach(function(e){dv.addEventListener(e,function(){if(!started||dv.paused)go()})});
 play.onclick=sound;
 snd.onclick=function(e){e.stopPropagation();dv.muted?sound():mute()};
 dv.onclick=function(){if(dv.muted)return sound();if(dv.paused){held=false;dv.play().catch(function(){})}else{held=true;dv.pause()}};
 dv.onkeydown=function(e){if(e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(dv.paused){held=false;dv.play().catch(function(){})}else{held=true;dv.pause()}};
-dv.addEventListener('ended',function(){if(reduce){dv.muted=true;dv.loop=true;snd.setAttribute('aria-pressed','false');dv.load();play.hidden=false}else mute()});
+dv.addEventListener('ended',function(){restart();if(reduce){dv.muted=true;snd.setAttribute('aria-pressed','false');started=false;cover(true);play.hidden=false}else if(dv.muted)go();else mute()});
 if('IntersectionObserver' in window){
 new IntersectionObserver(function(es){if(es[0].isIntersecting)dv.preload='auto'},{rootMargin:'100% 0px'}).observe(dv);
 new IntersectionObserver(function(es){inView=es[0].isIntersecting;if(inView)go();else if(!dv.paused)dv.pause()},{threshold:.25}).observe(dv)}
