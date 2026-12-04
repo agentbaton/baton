@@ -102,7 +102,9 @@ html[lang|=zh] .agents p{letter-spacing:.2em}
 .demo video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);cursor:pointer}
 .play{all:unset;position:absolute;left:50%;top:50%;display:grid;place-items:center;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:#fff;color:#0d1117;box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer;transition:transform .2s}
 .play svg{width:26px;height:26px;margin-left:4px}.play:hover{transform:scale(1.07)}.play:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.play[hidden]{display:none}
-@media (max-width:640px){.play{width:60px;height:60px;margin:-30px 0 0 -30px}.play svg{width:22px;height:22px}}
+.snd{all:unset;position:absolute;right:6%;bottom:6%;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.55);color:#fff;cursor:pointer;opacity:.85;transition:opacity .2s}
+.snd:hover{opacity:1}.snd:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.snd svg{width:18px;height:18px}.snd .w{display:none}.snd[aria-pressed=true] .w{display:inline}.snd[aria-pressed=true] .m{display:none}
+@media (max-width:640px){.play{width:60px;height:60px;margin:-30px 0 0 -30px}.play svg{width:22px;height:22px}.snd{right:14px;bottom:12px;width:30px;height:30px}.snd svg{width:16px;height:16px}}
 @media (max-width:640px){.demo{margin:28px -18px 0}.demo video{aspect-ratio:4/5}}
 /* sections */
 section{padding:96px 0 0}
@@ -356,8 +358,9 @@ section{padding-top:76px}
 </div>
 
 <div class="demo" id="demo">
-<video id="dv" playsinline preload="metadata"></video>
-<button type="button" class="play" id="play" aria-label="Play the demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
+<video id="dv" muted playsinline loop preload="metadata"></video>
+<button type="button" class="play" id="play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
+<button type="button" class="snd" id="snd" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="m" d="m16 9 6 6M22 9l-6 6"/></svg></button>
 </div>
 </div>
 </div>
@@ -505,21 +508,28 @@ function fallback(){var a=document.createElement('textarea');a.value=t;a.style.p
 var io='IntersectionObserver' in window&&new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.12});
 $$('.rv').forEach(function(el){io?io.observe(el):el.classList.add('in')});
 
-// demo film: language x colour scheme x cut (4:5 on phones); metadata first, buffered when near, plays with sound on the button
-var dv=$('#dv'),play=$('#play'),MEDIA='https://dl.agentbaton.app/home/v1/',dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
-var LABEL={en:['Demo: Claude Code starts a task on a Mac, Baton continues it on iPhone, iPad and iPhone Duo, and the Session resumes on the Mac','Play the demo'],
-zh:['演示：Claude Code 在 Mac 上开始任务，Baton 在 iPhone、iPad 和 iPhone Duo 上接着做，最后回到 Mac 继续','播放演示']};
+// demo film: language x colour scheme x cut (4:5 on phones). Muted loop while on screen; a tap restarts it with sound,
+// then taps pause/resume; the end goes back to the muted loop. Reduced motion: poster + play button instead of the loop.
+var dv=$('#dv'),play=$('#play'),snd=$('#snd'),MEDIA='https://dl.agentbaton.app/home/v1/',dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
+var LABEL={en:['Demo: Claude Code starts a task on a Mac, Baton continues it on iPhone, iPad and iPhone Duo, and the Session resumes on the Mac','Play the demo with sound','Sound'],
+zh:['演示：Claude Code 在 Mac 上开始任务，Baton 在 iPhone、iPad 和 iPhone Duo 上接着做，最后回到 Mac 继续','带声音播放演示','声音']};
+var inView=false,held=false;
 function name(){return 'home-'+(zh()?'zh':'en')+'-'+(dark.matches?'dark':'light')+'-'+(narrow.matches?'portrait':'wide')}
-function load(){var n=name(),l=LABEL[zh()?'zh':'en'];dv.setAttribute('aria-label',l[0]);play.setAttribute('aria-label',l[1]);
-dv.poster=MEDIA+n+'.avif';if(dv.dataset.n===n)return;var t=dv.currentTime||0,on=!dv.paused;
-dv.dataset.n=n;dv.src=MEDIA+n+'.mp4';if(t)dv.currentTime=t;if(on)dv.play().catch(function(){})}
+function go(){if(inView&&!held&&(!reduce||!dv.muted))dv.play().catch(function(){})}
+function load(){var n=name(),l=LABEL[zh()?'zh':'en'];dv.setAttribute('aria-label',l[0]);play.setAttribute('aria-label',l[1]);snd.setAttribute('aria-label',l[2]);
+dv.poster=MEDIA+n+'.avif';if(dv.dataset.n===n)return;var t=dv.currentTime||0;dv.dataset.n=n;dv.src=MEDIA+n+'.mp4';if(t)dv.currentTime=t;go()}
+function sound(){dv.muted=false;dv.loop=false;held=false;snd.setAttribute('aria-pressed','true');play.hidden=true;dv.currentTime=0;dv.play().catch(function(){})}
+function mute(){dv.muted=true;dv.loop=true;snd.setAttribute('aria-pressed','false');if(reduce){dv.pause();play.hidden=false}else go()}
+play.hidden=!reduce;
 load();[dark,narrow].forEach(function(m){m.addEventListener&&m.addEventListener('change',load)});window.onLang=load;
-play.onclick=function(){play.hidden=true;dv.play().catch(function(){play.hidden=false})};
-dv.onclick=function(){if(play.hidden)dv.paused?dv.play().catch(function(){}):dv.pause()};
-dv.addEventListener('ended',function(){dv.load();play.hidden=false});
+play.onclick=sound;
+snd.onclick=function(e){e.stopPropagation();dv.muted?sound():mute()};
+dv.onclick=function(){if(dv.muted)return sound();if(dv.paused){held=false;dv.play().catch(function(){})}else{held=true;dv.pause()}};
+dv.addEventListener('ended',function(){if(reduce){dv.muted=true;dv.loop=true;snd.setAttribute('aria-pressed','false');dv.load();play.hidden=false}else mute()});
 if('IntersectionObserver' in window){
 new IntersectionObserver(function(es){if(es[0].isIntersecting)dv.preload='auto'},{rootMargin:'100% 0px'}).observe(dv);
-new IntersectionObserver(function(es){if(!es[0].isIntersecting&&!dv.paused)dv.pause()},{threshold:.2}).observe(dv)}
+new IntersectionObserver(function(es){inView=es[0].isIntersecting;if(inView)go();else if(!dv.paused)dv.pause()},{threshold:.25}).observe(dv)}
+else{inView=true;go()}
 
 })();
 </script>
