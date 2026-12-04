@@ -60,20 +60,22 @@ const TRACKS = PORTRAIT ? (() => {
   
   // MacBook (both moments): the whole device, the base end to end, as wide as the frame
   const MAC = [DEV.mac.full[0] + DEV.mac.full[2] / 2, DEV.mac.full[1] + DEV.mac.full[3] / 2], MS = 1015 / DEV.mac.full[2];
+  // relay: from the whole MacBook to the whole screen (four bezels, notch centred), the base dropping into the bottom fade
+  const MREL = [DEV.mac.body[0] + DEV.mac.body[2] / 2, 1065], SREL = 995 / DEV.mac.body[2];
   // lock screen: the whole phone, its bottom where the close-up's is
   const LS = 800 / DEV.phone.body[3], LOCK = [PHONE[0], DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / LS];
   // Hand-overs: one device fades out, then the next fades in (no translucent overlap).
   return {
-    mac: [A(0, 'mac', 0, MAC, MS), A(0.35, 'mac', 1, MAC, MS), A(5.2, 'mac', 1, MAC, MS), A(5.45, 'mac', 0, MAC, MS, -120),
-      A(30.5, 'mac', 0, MAC, MS, 120), A(30.8, 'mac', 1, MAC, MS), A(36.55, 'mac', 1, MAC, MS), A(36.8, 'mac', 0, MAC, MS * .96)],
-    phone: [A(5.45, 'phone', 0, LOCK, LS, 120), A(5.75, 'phone', 1, LOCK, LS), A(7.3, 'phone', 1, LOCK, LS), A(7.9, 'phone', 1, PHONE, 0.46),
-      A(20.0, 'phone', 1, PHONE, 0.46), A(20.25, 'phone', 0, PHONE, 0.46, -120)],
-    ipad: [A(20.25, 'ipad', 0, whole('ipad'), swL('ipad'), 120), A(20.55, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.85, 'ipad', 1, whole('ipad'), swL('ipad')),
-      A(27.05, 'ipad', 0, whole('ipad'), swL('ipad'), -120)],
-    duoOut: [A(27.05, 'duoOut', 0, whole('duoOut'), sw('duoOut'), 120), A(27.25, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
+    mac: [A(0, 'mac', 0, MAC, MS), A(0.35, 'mac', 1, MAC, MS), A(5.2, 'mac', 1, MAC, MS), A(5.45, 'mac', 0, MAC, MS),
+      A(30.5, 'mac', 0, MAC, MS), A(30.8, 'mac', 1, MAC, MS), A(31.2, 'mac', 1, MAC, MS), A(31.9, 'mac', 1, MREL, SREL), A(36.55, 'mac', 1, MREL, SREL), A(36.8, 'mac', 0, MREL, SREL)],
+    phone: [A(5.45, 'phone', 0, LOCK, LS), A(5.75, 'phone', 1, LOCK, LS), A(7.3, 'phone', 1, LOCK, LS), A(7.9, 'phone', 1, PHONE, 0.46),
+      A(20.0, 'phone', 1, PHONE, 0.46), A(20.25, 'phone', 0, PHONE, 0.46)],
+    ipad: [A(20.25, 'ipad', 0, whole('ipad'), swL('ipad')), A(20.55, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.85, 'ipad', 1, whole('ipad'), swL('ipad')),
+      A(27.05, 'ipad', 0, whole('ipad'), swL('ipad'))],
+    duoOut: [A(27.05, 'duoOut', 0, whole('duoOut'), sw('duoOut')), A(27.25, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
       ...fold(swL('duoIn'))],
     duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(30.3, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
-      A(30.5, 'duoIn', 0, whole('duoIn'), swL('duoIn'), -120)],
+      A(30.5, 'duoIn', 0, whole('duoIn'), swL('duoIn'))],
   };
 })() : {
   mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(5.2, 'mac'), K(5.45, 'mac', 0, -150), K(30.5, 'mac', 0, 150), K(30.8, 'mac'), K(36.55, 'mac'),
@@ -119,7 +121,7 @@ const RELAY = [
   [32.1, '<div class="cw"><b>✻</b> Welcome to Claude Code!<p>/help for help, /status for your current setup</p><p>cwd: ~/code/storefront</p></div>'],
   [32.1, '<div class="cl">Fixed. <span class="cc">checkout()</span> now waits for the gateway to confirm the charge. Shall I commit this to <span class="cc">fix/checkout</span> and push it?</div>'],
   [32.1, `<div class="cu ph">&gt; ${L.commit}</div>`],
-  [32.1, '<div class="cl ok ph"><b>Bash</b>(git commit -m "Wait for the payment confirmation before marking an order paid")</div><div class="cr ph">[fix/checkout 75867fc] 1 file changed, 3 insertions(+), 2 deletions(-)</div>'],
+  [32.1, '<div class="cl ok ph"><b>Bash</b>(git commit -m "Wait for the payment confirmation before marking an order paid")</div><div class="cr ph">[fix/checkout f2f0766] 1 file changed, 3 insertions(+), 2 deletions(-)</div>'],
   [32.1, '<div class="cl ok ph"><b>Bash</b>(git push origin fix/checkout)</div><div class="cr ph">To github.com:alex/storefront.git<br> * [new branch] fix/checkout -&gt; fix/checkout</div>'],
   [32.1, `<div class="cl ph">${L.pushed.replace(/<code>/g, '<span class="cc">').replace(/<\/code>/g, '</span>')}</div>`],
   [32.1, `<div class="cu ph">&gt; ${L.reply}</div>`],
@@ -145,7 +147,7 @@ const status = (w, cls) => `<div class="sb ${cls}"><span class="tm">9:41</span><
 const rel = (d) => path.relative(root, path.join(root, d));
 DEV.duoInL = DEV.duoIn; // the inner display's left half while it unfolds
 const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="${k}" style="width:${d.w}px;height:${d.h}px">
-  <div style="position:absolute;left:${d.hole[0] + 2}px;top:${d.hole[1] + 2}px;width:${d.hole[2] - 4}px;height:${d.hole[3] - 4}px;background:#000"></div>
+  <canvas class="ul" width="${d.w}" height="${d.h}" data-x="${d.hole[0] + d.hole[2] / 2}" data-y="${d.hole[1] + d.hole[3] / 2}" style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas>
   <div class="scr" style="left:${d.hole[0]}px;top:${d.hole[1]}px;width:${d.hole[2]}px;height:${d.hole[3]}px;border-radius:${d.r}px">
   <div class="pt" style="width:${d.pt[0]}px;height:${d.pt[1]}px;transform:scale(${d.hole[2] / d.pt[0]})">${inner}</div></div>
   <img class="bz" src="${png(path.join(B, d.file))}"></div>`; };
@@ -289,7 +291,7 @@ async function setImg(id, src) { const el = document.getElementById(id); if (el.
 function frameOf(k, t) { const n = Math.max(0, Math.min(META[k].frames - 1, Math.round((t - (START[k] || 0)) * 30))); return DIRS[k] + '/f' + String(n).padStart(4, '0') + '.png'; }
 function ringsAt(k, t) { (META[k].taps || []).forEach((tp, i) => { const r = document.getElementById(k + '-r' + i); if (!r) return;
   const mk = META[k].marks || {}, send = tp.frame === mk.send || tp.frame === mk.send2, closes = tp.frame === mk.takeover || tp.frame === mk.yes;
-  const lead = send ? 13 : 9, dur = closes ? lead + 1 : lead + 7, q = ((t - START[k]) * 30 - tp.frame + lead) / dur, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
+  const lead = send ? 13 : 9, dur = closes ? lead : lead + 7, q = ((t - START[k]) * 30 - tp.frame + lead) / dur, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
   r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')'; }); }
 const kbPan = (top, n) => { const rb = META.phone.rowB && META.phone.rowB[n]; return !rb || top >= 873 ? 0 : Math.min(0, top - 6 - rb); };
 const phoneN = (t) => Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30)));
@@ -326,7 +328,7 @@ window.render = async (t) => {
   const note = document.getElementById('note'), lock = document.getElementById('lock'), nin = ease((t - 6.0) / .45);
   note.style.transform = 'translateY(' + (1 - nin) * -60 + 'px) scale(' + (1 + .06 * ease((t - 7.2) / .4)) + ')'; note.style.opacity = nin;
   lock.style.opacity = 1 - ease((t - 7.25) / .35);
-  const nr = document.getElementById('note-r'), q = (t - 6.75) / .55; nr.style.left = '201px'; nr.style.top = '612px';
+  const nr = document.getElementById('note-r'), q = (t - 6.95) / .55; nr.style.left = '201px'; nr.style.top = '612px';
   nr.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; nr.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')';
   // MacBook screen: opening (terminal centred, then the user leaves) and the relay (resume, then the Baton window).
   const twin = document.getElementById('twin'), tlog = document.getElementById('tlog'), tshell = document.getElementById('tshell'), tbody = document.getElementById('tbody');
@@ -370,6 +372,16 @@ window.render = async (t) => {
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.goto('file://' + path.resolve(tmp));
   await page.evaluate(() => document.fonts.ready);
+  // Black under each screen, exactly the bezel's screen opening (its see-through pixels connected to the screen's centre):
+  // no page colour at the screen's corners, nothing past the bezel's rounded outline.
+  await page.evaluate(async () => { for (const c of document.querySelectorAll('canvas.ul')) {
+    const bz = c.parentElement.querySelector('img.bz'); await bz.decode(); const w = c.width, h = c.height;
+    const t = new OffscreenCanvas(w, h).getContext('2d'); t.drawImage(bz, 0, 0); const a = t.getImageData(0, 0, w, h).data;
+    const out = new ImageData(w, h), o = out.data, seen = new Uint8Array(w * h), st = new Int32Array(w * h); let n = 0;
+    st[n++] = Math.round(+c.dataset.y) * w + Math.round(+c.dataset.x); seen[st[0]] = 1;
+    while (n) { const i = st[--n]; o[i * 4 + 3] = 255; const x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h && !seen[j]) { seen[j] = 1; if (a[j * 4 + 3] < 250) st[n++] = j; else o[j * 4 + 3] = 255; } }
+    c.getContext('2d').putImageData(out, 0, 0); } });
   await page.evaluate(() => document.querySelectorAll('.cap').forEach((c) => { c.style.opacity = 1;
     const w = Math.max(...[...c.children].map((d) => { const r = document.createRange(); r.selectNodeContents(d); return r.getBoundingClientRect().width; }));
     const max = c.classList.contains('top') ? document.body.clientWidth - 220 : 440; if (w > max) c.style.fontSize = 76 * max / w + 'px'; c.style.opacity = 0; }));

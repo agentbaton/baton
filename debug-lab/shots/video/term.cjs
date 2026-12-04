@@ -1,9 +1,9 @@
 // Terminal mock for the video: the open sequence with a short screen, then `npm test` output arriving live.
 const P = '\x1b[1;34m~/storefront\x1b[0m \x1b[35mfix/checkout\x1b[0m \x1b[1;32m❯\x1b[0m ';
 const SNAP = [P + 'git log --oneline -3',
-  '\x1b[33m75867fc\x1b[0m Wait for the payment confirmation before marking an order paid',
-  '\x1b[33mca89f97\x1b[0m Add checkout test',
-  '\x1b[33m585c27e\x1b[0m Bump vite to 6.2',
+  '\x1b[33mf2f0766\x1b[0m Wait for the payment confirmation before marking an order paid',
+  '\x1b[33m66535c2\x1b[0m Add checkout test',
+  '\x1b[33m4c6d394\x1b[0m Bump vite to 6.2',
   P].join('\r\n');
 // [delay ms after the previous piece, text]
 const LIVE = [[100, 'n'], [40, 'p'], [40, 'm'], [40, ' '], [40, 't'], [40, 'e'], [40, 's'], [40, 't'], [120, '\r\n\r\n'],

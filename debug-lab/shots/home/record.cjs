@@ -36,6 +36,8 @@ const say = (uuid, text, s, at = fx) => ({ uuid, type: 'assistant', content: [{ 
 const bash = (uuid, id, command, description, s) => ({ uuid, type: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command, description } }], timestamp: fx(s), stopReason: 'tool_use' });
 const result = (uuid, id, text, s) => ({ uuid, type: 'user', content: [{ tool_use_id: id, type: 'tool_result', content: text, is_error: false }], timestamp: fx(s) });
 const PR_ID = 'toolu_01pr42create0000000';
+const CHANGELOG = path.join(__dirname, '..', 'h-mac', 'storefront', 'CHANGELOG.md');
+const CHANGELOG_TEXT = '# Changelog\n\n## 1.4.1\n\n## 1.4.0\n\n- Vite 6.2.\n'; // as make-repo.sh commits it
 const later = (pushId) => [
   result('b3e2d4f1-0000-4000-8000-000000000002', pushId, 'To github.com:alex/storefront.git\n * [new branch]      fix/checkout -> fix/checkout', 34),
   say('c4f3e5a2-0000-4000-8000-000000000003', T.pushed, 35),
@@ -198,7 +200,7 @@ const later = (pushId) => [
     await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null, input: pushUse.content[0].input });
     await until(180, 20);
     mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
-    await until(182); await push('permission_resolved', { requestId: 'r-push' });
+    await push('permission_resolved', { requestId: 'r-push', activity: 'running' }); // as the Bridge answers an approval
     await until(188); await push('messages', { messages: [stamp(L[0])] });
     await until(193); await streamText(T.pushed, 2, L[1].uuid);
     await until(Math.max(f + 2, 222)); await push('stream_end', { continued: false });
@@ -249,7 +251,11 @@ const later = (pushId) => [
   } else if (scene === 'mac') {
     await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50, ts)]);
     await until(126); await rows([{ ...say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52, ts), stopReason: null }]);
-    await until(138); await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
+    await until(138);
+    // the agent's edit lands in the working tree, and the Git page shows it
+    fs.writeFileSync(CHANGELOG, CHANGELOG_TEXT.replace('## 1.4.1\n', '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n'));
+    await page.evaluate(() => { window.refreshGitStatus?.(); }); await settle(600); await settle(600);
+    await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
       name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use', timestamp: ts(54) })]);
     await until(142, 25);
     // a line the chat's top edge cuts: scroll the rest by the cut part, so that line is hidden whole
@@ -260,6 +266,7 @@ const later = (pushId) => [
       if (cut) { const last = c.lastElementChild; if (last) last.style.marginBottom = (parseFloat(getComputedStyle(last).marginBottom) + cut + 2) + 'px'; c.scrollTop = c.scrollHeight; } });
     await until(180, 25);
   }
+  if (scene === 'mac') fs.writeFileSync(CHANGELOG, CHANGELOG_TEXT);
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB, rowB }));
   await browser.close();
 })();

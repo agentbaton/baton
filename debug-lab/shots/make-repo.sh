@@ -1,7 +1,7 @@
 #!/bin/bash
 # The storefront demo repository the Git and Files screens read (real git, fixed dates).
 set -e
-HERE="$(cd "$(dirname "$0")" && pwd)"; R="$1/storefront"; mkdir -p "$R"; cd "$R"; rm -rf .git src docs public package.json README.md
+HERE="$(cd "$(dirname "$0")" && pwd)"; R="$1/storefront"; mkdir -p "$R"; cd "$R"; rm -rf .git src docs public package.json README.md CHANGELOG.md
 git init -q -b main; git config user.name "Alex Chen"; git config user.email alex@example.com; mkdir -p src docs public
 c(){ export GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1"; git add -A; git commit -q -m "$2"; }
 w(){ mkdir -p "$(dirname "$1")"; printf "$2" > "$1"; }
@@ -15,7 +15,8 @@ git checkout -q -b feat/coupons; w src/coupons.ts 'export const coupon = (c) => 
 w src/coupons.test.ts 'test("SAVE10", () => {});\n'; c 2026-11-27T17:10 "Test coupon codes"
 git checkout -q main; w src/tax.ts 'export const tax = (t) => t * 0.08;\n'; c 2026-11-28T08:05 "Cart totals"
 export GIT_AUTHOR_DATE=2026-11-28T10:00 GIT_COMMITTER_DATE=2026-11-28T10:00; git merge -q --no-ff feat/coupons -m "Merge feat/coupons"; git branch -q -D feat/coupons
-w package.json '{ "name": "storefront", "version": "1.4.0", "scripts": { "dev": "vite", "test": "vitest run" } }\n'; c 2026-11-28T11:30 "Bump vite to 6.2"
+w package.json '{ "name": "storefront", "version": "1.4.0", "scripts": { "dev": "vite", "test": "vitest run" } }\n'
+w CHANGELOG.md '# Changelog\n\n## 1.4.1\n\n## 1.4.0\n\n- Vite 6.2.\n'; c 2026-11-28T11:30 "Bump vite to 6.2"
 git update-ref refs/remotes/origin/main HEAD
 git checkout -q -b fix/checkout
 w src/checkout.ts 'export async function checkout(cart, gateway) {\n  const order = { total: cart.total, status: "pending" };\n  const charge = gateway.charge(order.total);\n  return { ...order, status: "paid" };\n}\n'
