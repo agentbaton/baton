@@ -307,8 +307,8 @@ var UPLOAD_MAX_FILES = 100;
 
 // `files` are `{ file, dir }`, `dir` relative to the folder shown ('' for its own files); `folders` are the
 // dropped folders' paths, parents first. Names taken there are asked about once: a folder kept both becomes
-// "name 2", one replaced is merged into, replacing the files it already has.
-async function uploadFiles(files, folders) {
+// "name 2", one replaced is merged into, replacing the files it already has. `into` is a folder shown to drop them in.
+async function uploadFiles(files, folders, into) {
   folders = folders || [];
   var projectHash = filesProject()?.hash;
   var device = state.appState.device || '';
@@ -318,7 +318,8 @@ async function uploadFiles(files, folders) {
       'Choose fewer files and try again.');
     return;
   }
-  var path = currentPath;
+  var view = currentPath;
+  var path = into ? joinFilesPath(filesRoot(), view, into) : view;
   // Case-insensitive, as the macOS and Windows disks are.
   var key = function (name) { return name.toLowerCase(); };
   var taken = new Set((cachedDirectory(projectHash, path)?.entries || []).map(function (entry) { return key(entry.name); }));
@@ -354,7 +355,8 @@ async function uploadFiles(files, folders) {
   files.forEach(function (item) {
     var top = item.dir ? item.dir.split('/')[0] : item.file.name;
     var own = !clashes.has(top) ? '' : item.dir ? (conflict === 'replace' ? 'replace' : '') : conflict;
-    uploadFile(item.file, device, projectHash, target(relative(item.dir)), own, path, item.dir ? relative(item.dir) + '/' : '');
+    uploadFile(item.file, device, projectHash, target(relative(item.dir)), own, view,
+      (into ? into + '/' : '') + (item.dir ? relative(item.dir) + '/' : ''));
   });
 }
 
@@ -388,13 +390,38 @@ function acceptDrops() {
   dropReady = true;
   var page = projectFilesPageElement();
   var isFileDrag = function (event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); };
-  var active = function (on) { page.classList.toggle('file-drop-active', on); };
+  var active = function (on) { page.classList.toggle('file-drop-active', on); if (!on) { hoverOn(null); opened = null; } };
+  // As Finder's spring-loaded folders: resting 1 s on a folder row or a breadcrumb level opens it.
+  // Only rows take drops, so only rows are highlighted; after a folder opens, the pointer must move before the next.
+  var hover = null;
+  var timer;
+  var pointer = null;
+  var opened = null;
+  var hoverOn = function (el) {
+    if (el === hover) return;
+    hover?.classList.remove('file-drop-target');
+    clearTimeout(timer);
+    hover = el;
+    if (!el) return;
+    if (el.dataset.name) el.classList.add('file-drop-target');
+    timer = setTimeout(function () {
+      hoverOn(null);
+      opened = pointer;
+      openProjectFilesPath(el.dataset.value ?? joinFilesPath(filesRoot(), currentPath, el.dataset.name));
+    }, 1000);
+  };
+  var folderRow = function (event) { return event.target.closest?.('.project-file-row[data-type="directory"]'); };
   page.addEventListener('dragover', function (event) {
     if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
     active(true);
+    pointer = event.clientX + ',' + event.clientY;
+    if (opened === pointer) return;
+    opened = null;
+    var crumb = event.target.closest?.('.path-breadcrumb-item');
+    hoverOn(folderRow(event) || (crumb && crumb.dataset.value !== currentPath ? crumb : null));
   });
   page.addEventListener('dragleave', function (event) {
     if (!page.contains(event.relatedTarget)) active(false);
@@ -403,11 +430,13 @@ function acceptDrops() {
     if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
+    // Not moved since a folder opened: the drop goes into that folder, not the unhighlighted row under the pointer.
+    var into = opened ? '' : folderRow(event)?.dataset.name || '';
     active(false);
     document.dispatchEvent(new Event('dragend'));
     // Entries must be taken while the drop event runs.
     var entries = Array.from(event.dataTransfer.items).map(function (item) { return item.webkitGetAsEntry(); }).filter(Boolean);
-    droppedItems(entries).then(function (dropped) { return uploadFiles(dropped.files, dropped.folders); });
+    droppedItems(entries).then(function (dropped) { return uploadFiles(dropped.files, dropped.folders, into); });
   });
 }
 
@@ -466,7 +495,7 @@ async function uploadFile(file, device, projectHash, path, conflict, view, prefi
     removeUpload(upload);
     directoryCache.delete(directoryCacheKey(projectHash, path, device));
     directoryCache.delete(directoryCacheKey(projectHash, view, device));
-    if (shownUpload(upload)) refreshAfterUpload();
+    if (shownUpload(upload) || shownUpload({ ...upload, view: path })) refreshAfterUpload();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;
     upload.error = error.message || 'Upload failed';

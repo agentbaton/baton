@@ -1002,13 +1002,8 @@ function handleFileResponse(msg, line, snippet, token) {
   if (msg.image) {
     return window.getImageUrl(msg.key, msg.attachment).then(function (url) {
       if (token !== _fileRequestToken) return;
-      // Docked beside the chat, the image stays in the panel and opens the full viewer on click.
-      if (document.body.classList.contains('side-dock')) {
-        setBody('<img class="file-image-docked" alt="" src="' + esc(url) + '" onclick="viewImage(this.src)">');
-        return;
-      }
-      closeFileViewer({ refresh: false });
-      if (window.viewImage) window.viewImage(url);
+      // The image shows in the viewer (docked or full page) and opens the full viewer on click.
+      setBody('<img class="file-image-preview" alt="" src="' + esc(url) + '" onclick="viewImage(this.src)">');
     }).catch(function () {
       if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download image.</div>');
     });
