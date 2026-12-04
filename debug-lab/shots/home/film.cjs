@@ -61,7 +61,7 @@ const TRACKS = PORTRAIT ? (() => {
   // MacBook (both moments): the whole device, the base end to end, as wide as the frame
   const MAC = [DEV.mac.full[0] + DEV.mac.full[2] / 2, DEV.mac.full[1] + DEV.mac.full[3] / 2], MS = 1015 / DEV.mac.full[2];
   // relay: from the whole MacBook to the whole screen (four bezels, notch centred), the base dropping into the bottom fade
-  const MREL = [DEV.mac.body[0] + DEV.mac.body[2] / 2, 1065], SREL = 995 / DEV.mac.body[2];
+  const MREL = [DEV.mac.body[0] + DEV.mac.body[2] / 2, 1110], SREL = 995 / DEV.mac.body[2];
   // lock screen: the whole phone, its bottom where the close-up's is
   const LS = 800 / DEV.phone.body[3], LOCK = [PHONE[0], DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / LS];
   // Hand-overs: one device fades out, then the next fades in (no translucent overlap).
@@ -292,7 +292,7 @@ function frameOf(k, t) { const n = Math.max(0, Math.min(META[k].frames - 1, Math
 function ringsAt(k, t) { (META[k].taps || []).forEach((tp, i) => { const r = document.getElementById(k + '-r' + i); if (!r) return;
   const mk = META[k].marks || {}, send = tp.frame === mk.send || tp.frame === mk.send2, closes = tp.frame === mk.takeover || tp.frame === mk.yes;
   const lead = send ? 13 : 9, dur = closes ? lead : lead + 7, q = ((t - START[k]) * 30 - tp.frame + lead) / dur, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
-  r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')'; }); }
+  r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (send ? .9 + .8 * clamp(q) : .7 + .5 * clamp(q)) + ')'; }); }
 const kbPan = (top, n) => { const rb = META.phone.rowB && META.phone.rowB[n]; return !rb || top >= 873 ? 0 : Math.min(0, top - 6 - rb); };
 const phoneN = (t) => Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30)));
 function typed(s, t0, t1, t) { return s.slice(0, Math.round(s.length * clamp((t - t0) / (t1 - t0)))); }
@@ -300,8 +300,9 @@ window.render = async (t) => {
   // 4:5 phone close-up: a longer top fade, so no half line of chat ends on a hard edge.
   // iPad, the open Duo and the relay MacBook screen: narrower side fades, so they can be as wide as the frame.
   if (PT) { const k = Math.min(ease((t - 7.3) / .6), 1 - ease((t - 20.2) / .5)), a = 23 - 2 * k, b = 27 + 5 * k;
-    const l0 = 1.5, l1 = 3;
-    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent 92%)'; }
+    // relay close-up: the frame ends exactly at the lid's bottom edge, so the base never shows half faded
+    const l0 = 1.5, l1 = 3, rel = Math.min(ease((t - 31.2) / .7), 1 - ease((t - 36.55) / .25)), z = 92 - 2.4 * rel;
+    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent ' + z + '%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];

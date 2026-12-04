@@ -200,7 +200,8 @@ const later = (pushId) => [
     await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null, input: pushUse.content[0].input });
     await until(180, 20);
     mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
-    await push('permission_resolved', { requestId: 'r-push', activity: 'running' }); // as the Bridge answers an approval
+    await settle(120); // the App's own reply round trip first, then the Bridge's answer (still running)
+    await push('permission_resolved', { requestId: 'r-push', activity: 'running' });
     await until(188); await push('messages', { messages: [stamp(L[0])] });
     await until(193); await streamText(T.pushed, 2, L[1].uuid);
     await until(Math.max(f + 2, 222)); await push('stream_end', { continued: false });
