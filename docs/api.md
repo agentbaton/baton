@@ -506,6 +506,12 @@ At most 100 files per pick (more uploads nothing and says so); three upload at o
 `{ok:true, name, path}`, or `{ok:false, exists:true}` when the name is taken by a file or folder. The
 `+` menu offers Upload Files and New Folder; the new folder appears in the folder shown, highlighted.
 
+`operation: "stat"` with `paths: [...]` (≤ 200; absolute, `~/…`, or relative to the project and kept
+inside it) answers `{ok:true, entries: {<path>: "file" | "dir"}}` for the ones that exist. The App uses
+it to link paths in assistant text (code spans): a folder opens the Files browser there (docked where the
+side panel docks), a file the viewer. A Bridge without `stat` answers `unsupported operation`; the App then
+links nothing. `read`, `list` and `download` also accept `~/…`.
+
 ---
 
 #### list_commands

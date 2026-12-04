@@ -280,6 +280,17 @@ test('project file listing can leave the project folder', async () => {
   }
 });
 
+test('stat reports only existing paths; relative ones stay inside the project', async () => {
+  const { root } = fixture();
+  try {
+    const nested = path.join(root, 'folder', 'nested.txt');
+    const [response] = await request(root, { operation: 'stat', paths: ['folder/', 'small.md', nested, '../', 'gone.md', '~'] });
+    assert.deepEqual(response.entries, { 'folder/': 'dir', 'small.md': 'file', [nested]: 'file', '~': 'dir' });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('project-relative HTML preview reads reject symlinks outside the project', async () => {
   const { root } = fixture();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-preview-outside-'));
