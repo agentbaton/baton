@@ -167,7 +167,7 @@ const later = (pushId) => [
     const tu = row.content[0];
     await push('stream_block_start', { kind: 'tool_use', name: tu.name });
     const json = JSON.stringify(tu.input);
-    for (let i = 0; i < json.length; i += 24) { await push('stream_tool_input', { chunk: json.slice(i, i + 24) }); if (i % 72 === 48) await frame(); }
+    for (let i = 0; i < json.length; i += 24) await push('stream_tool_input', { chunk: json.slice(i, i + 24) }); // whole before the next frame: no half-parsed JSON on screen
     await push('messages', { messages: [stamp(row)] });
     await push('stream_block_stop');
   }
@@ -184,24 +184,24 @@ const later = (pushId) => [
     mark('send'); await tap(page.locator('#send-btn'));
     await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('input-bar')?.classList.remove('kb-up'); });
     await keyboard(false);
-    await until(81, 25);
+    await until(111, 25);
     mark('takeover'); await tap(page.locator('#codexTakeoverConfirm'));
     await frame(60);
     turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
-    await until(90);
+    await until(116);
     await push('stream_turn_start');
     await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.commit, timestamp: new Date(now0 + vt).toISOString() }] });
-    await until(93); await streamTool(commitUse);
-    await until(120); await push('messages', { messages: [stamp(commitResult)] });
-    await until(126); await streamTool(pushUse);
-    await until(138);
+    await until(119); await streamTool(commitUse);
+    await until(131); await push('messages', { messages: [stamp(commitResult)] });
+    await until(135); await streamTool(pushUse);
+    await until(142);
     await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null, input: pushUse.content[0].input });
-    await until(171, 20);
+    await until(180, 20);
     mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
-    await until(173); await push('permission_resolved', { requestId: 'r-push' });
-    await until(180); await push('messages', { messages: [stamp(L[0])] });
-    await until(186); await streamText(T.pushed, 2, L[1].uuid);
-    await until(216); await push('stream_end', { continued: false });
+    await until(182); await push('permission_resolved', { requestId: 'r-push' });
+    await until(188); await push('messages', { messages: [stamp(L[0])] });
+    await until(193); await streamText(T.pushed, 2, L[1].uuid);
+    await until(Math.max(f + 2, 222)); await push('stream_end', { continued: false });
     await until(234);
     mark('compose2'); await tap(page.locator('#msg-input'));
     await keyboard(true);
@@ -236,7 +236,7 @@ const later = (pushId) => [
     await page.addStyleTag({ content: '#fileOverlay .mermaid-svg{height:auto!important;contain:none!important}' });
     await settle(300);
     await page.evaluate(() => { const els = [...document.querySelectorAll('#fileOverlay *')].filter((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
-      const el = els.sort((a, b) => b.clientHeight - a.clientHeight)[0]; if (el) el.scrollTop = 92; });
+      const el = els.sort((a, b) => b.clientHeight - a.clientHeight)[0]; if (el) el.scrollTop = 60; });
     await settle(300);
     await until(186, 25);
   } else if (scene === 'duo') {
@@ -248,9 +248,16 @@ const later = (pushId) => [
     await frame(100);
   } else if (scene === 'mac') {
     await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50, ts)]);
-    await until(126); await rows([say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52, ts)]);
+    await until(126); await rows([{ ...say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52, ts), stopReason: null }]);
     await until(138); await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
       name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use', timestamp: ts(54) })]);
+    await until(142, 25);
+    // a line the chat's top edge cuts: scroll the rest by the cut part, so that line is hidden whole
+    await page.evaluate(() => { const c = document.getElementById('content'), top = c.getBoundingClientRect().top; let cut = 0;
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { const rg = document.createRange(); rg.selectNodeContents(n);
+        for (const q of rg.getClientRects()) if (q.top < top && q.bottom > top + 1) cut = Math.max(cut, q.bottom - top); }
+      if (cut) { const last = c.lastElementChild; if (last) last.style.marginBottom = (parseFloat(getComputedStyle(last).marginBottom) + cut + 2) + 'px'; c.scrollTop = c.scrollHeight; } });
     await until(180, 25);
   }
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB, rowB }));

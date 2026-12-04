@@ -26,7 +26,7 @@ const RUNTIMES = [['claude-code.svg'], ['codex.svg', 1], ['runtime-dsh.svg'], ['
   ['runtime-hermes.svg', 1], ['runtime-kiro.svg'], ['runtime-pi.svg'], ['runtime-grok.svg', 1]];
 // Bezels: natural size, screen hole and the logical screen (pt) inside it.
 const DEV = {
-  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], s: 0.3381, r: 24 },
+  mac: { file: 'mac.png', w: 3860, h: 2540, hole: [418, 288, 3024, 1964], pt: [1512, 982], body: [362, 232, 3135, 2278], full: [27, 232, 3805, 2297], s: 0.3381, r: 24 }, // body = lid, full = with the base
   phone: { file: 'iphone.png', w: 1350, h: 2760, hole: [72, 69, 1206, 2622], pt: [402, 874], body: [24, 21, 1302, 2717], s: 0.3092, r: 160 },
   ipad: { file: 'ipad.png', w: 2640, h: 1880, hole: [110, 106, 2420, 1668], pt: [1210, 834], body: [19, 15, 2602, 1850], s: 0.4074, r: 70 },
   duoIn: { file: 'duo-inner.png', w: 3093, h: 2247, hole: [120, 120, 2853, 2007], pt: [951, 669], body: [58, 70, 2977, 2107], s: 0.3561, r: 110 },
@@ -40,7 +40,7 @@ if (!PORTRAIT) DEV.mac.s *= 0.97;
 if (PORTRAIT) { const k = 1.75; for (const [d, b] of [['mac', 2], ['phone', 3], ['ipad', 2], ['duoIn', 3], ['duoOut', 3]]) DEV[d].s = k / b; }
 const CX = PORTRAIT ? 540 : 1185, CY = PORTRAIT ? 808 : 540;
 // The MacBook's windows (pt): the terminal at the start and in the relay, and the Baton window.
-const WIN = PORTRAIT ? { open: [30, 56, 760, 680], relay: [40, 70, 540, 700], baton: [24, 52] } : { open: [356, 76, 800, 800], relay: [24, 64, 660, 760], baton: [335, 88] };
+const WIN = PORTRAIT ? { open: [30, 56, 760, 680], relay: [40, 70, 600, 700], baton: [24, 52] } : { open: [356, 76, 800, 800], relay: [24, 64, 660, 760], baton: [335, 88] };
 const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
 const ptAt = (d, x, y) => [d.hole[0] + x * d.hole[2] / d.pt[0], d.hole[1] + y * d.hole[3] / d.pt[1]];
 // Keyframes per device: t, focus point (bezel px), scale, canvas point, opacity.
@@ -51,48 +51,43 @@ const fold = (sIn) => { const D = DEV.duoIn, hinge = D.body[0] + D.body[2] / 2, 
   const sOut = sIn * D.body[3] / DEV.duoOut.body[3], at = { f: center(DEV.duoOut), s: sOut, x: CX + (right - hinge) * sIn, y: CY };
   return [{ t: 27.6, ...at, o: 1 }, { t: 27.78, ...at, o: 1 }, { t: 27.79, ...at, o: 0 }]; };
 const TRACKS = PORTRAIT ? (() => {
-  const fit = (d, w) => w / DEV[d].body[2] / DEV[d].s; // scale multiplier that shows the whole body w px wide
-  const P = (t, d, o, x, y, sm = 1, dx = 0) => ({ t, f: ptAt(DEV[d], x, y), s: DEV[d].s * sm, x: CX + dx, y: CY, o });
-  const macW = fit('mac', 880), phW = 880 / DEV.phone.body[3] / DEV.phone.s;
-  const T = [300, 640]; // opening: terminal lines near its prompt
-  // iPad, Duo and the relay: open on the whole device, then zoom to a whole UI unit with the bezel on two sides and a corner.
-  const A = (t, d, o, f, sAbs, dx = 0, c = 0) => ({ t, f, s: sAbs, x: CX + dx, y: CY, o, c, k: c ? 1 : 0 });
-  // MacBook close-ups: left and top bezel, the notch and the whole window (bezel px).
-  const MOPEN = [1291, 1150];
-  // relay: the whole screen (four bezels, notch centred), the base dropping into the bottom fade
-  const MREL = [DEV.mac.body[0] + DEV.mac.body[2] / 2, 1065], SREL = 995 / DEV.mac.body[2];
+  const A = (t, d, o, f, sAbs, dx = 0) => ({ t, f, s: sAbs, x: CX + dx, y: CY, o });
   const whole = (d) => center(DEV[d]), sw = (d) => Math.min(854 / DEV[d].body[2], 843 / DEV[d].body[3]);
-  // iPad and the open Duo: whole, as wide as the frame (the side fades narrow while they show, see render)
+  // iPad and the open Duo: whole, as wide as the frame (4:5 side fades are narrow, see render)
   const swL = (d) => Math.min(1015 / DEV[d].body[2], 843 / DEV[d].body[3]);
   // iPhone close-up: the whole bottom of the phone (bezel, both corners) inside the frame, the top in the soft fade
   const PHONE = [DEV.phone.body[0] + DEV.phone.body[2] / 2, DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / 0.46];
   
+  // MacBook (both moments): the whole device, the base end to end, as wide as the frame
+  const MAC = [DEV.mac.full[0] + DEV.mac.full[2] / 2, DEV.mac.full[1] + DEV.mac.full[3] / 2], MS = 1015 / DEV.mac.full[2];
+  // lock screen: the whole phone, its bottom where the close-up's is
+  const LS = 800 / DEV.phone.body[3], LOCK = [PHONE[0], DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / LS];
+  // Hand-overs: one device fades out, then the next fades in (no translucent overlap).
   return {
-    mac: [P(0, 'mac', 0, 756, 491, macW), P(0.35, 'mac', 1, 756, 491, macW), P(1.0, 'mac', 1, 756, 491, macW), A(1.8, 'mac', 1, MOPEN, 0.45),
-      A(5.2, 'mac', 1, MOPEN, 0.45), A(5.75, 'mac', 0, MOPEN, 0.41, -200), A(30.4, 'mac', 0, whole('mac'), sw('mac'), 160), A(30.85, 'mac', 1, whole('mac'), sw('mac')), A(31.2, 'mac', 1, whole('mac'), sw('mac')),
-      A(31.9, 'mac', 1, MREL, SREL), A(36.6, 'mac', 1, MREL, SREL), A(36.95, 'mac', 0, MREL, SREL * .92)],
-    phone: [P(5.2, 'phone', 0, 201, 437, phW, 200), P(5.75, 'phone', 1, 201, 437, phW), P(7.3, 'phone', 1, 201, 437, phW), A(7.9, 'phone', 1, PHONE, 0.46),
-      A(20.2, 'phone', 1, PHONE, 0.46), A(20.7, 'phone', 0, PHONE, 0.46, -200)],
-    ipad: [A(20.2, 'ipad', 0, whole('ipad'), swL('ipad'), 200), A(20.7, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.9, 'ipad', 1, whole('ipad'), swL('ipad')),
-      A(27.2, 'ipad', 0, whole('ipad'), swL('ipad'), -200)],
-    duoOut: [A(26.9, 'duoOut', 0, whole('duoOut'), sw('duoOut'), 200), A(27.2, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
+    mac: [A(0, 'mac', 0, MAC, MS), A(0.35, 'mac', 1, MAC, MS), A(5.2, 'mac', 1, MAC, MS), A(5.45, 'mac', 0, MAC, MS, -120),
+      A(30.5, 'mac', 0, MAC, MS, 120), A(30.8, 'mac', 1, MAC, MS), A(36.55, 'mac', 1, MAC, MS), A(36.8, 'mac', 0, MAC, MS * .96)],
+    phone: [A(5.45, 'phone', 0, LOCK, LS, 120), A(5.75, 'phone', 1, LOCK, LS), A(7.3, 'phone', 1, LOCK, LS), A(7.9, 'phone', 1, PHONE, 0.46),
+      A(20.0, 'phone', 1, PHONE, 0.46), A(20.25, 'phone', 0, PHONE, 0.46, -120)],
+    ipad: [A(20.25, 'ipad', 0, whole('ipad'), swL('ipad'), 120), A(20.55, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.85, 'ipad', 1, whole('ipad'), swL('ipad')),
+      A(27.05, 'ipad', 0, whole('ipad'), swL('ipad'), -120)],
+    duoOut: [A(27.05, 'duoOut', 0, whole('duoOut'), sw('duoOut'), 120), A(27.25, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
       ...fold(swL('duoIn'))],
-    duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(30.4, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
-      A(30.8, 'duoIn', 0, whole('duoIn'), swL('duoIn'), -200)],
+    duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(30.3, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
+      A(30.5, 'duoIn', 0, whole('duoIn'), swL('duoIn'), -120)],
   };
 })() : {
-  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(1.0, 'mac'), K(5.2, 'mac'), K(5.75, 'mac', 0, -260), K(30.4, 'mac', 0, 220), K(30.85, 'mac'), K(36.6, 'mac'),
-    { ...K(36.95, 'mac', 0, 80, BOTH, 0.98) }],
-  phone: [K(5.2, 'phone', 0, 260), K(5.75, 'phone'), K(20.2, 'phone'), K(20.7, 'phone', 0, -260)],
-  ipad: [K(20.2, 'ipad', 0, 260), K(20.7, 'ipad'), K(26.9, 'ipad'), K(27.2, 'ipad', 0, -220)],
-  duoOut: [K(26.9, 'duoOut', 0, 260), K(27.2, 'duoOut'), K(27.4, 'duoOut'), ...fold(DEV.duoIn.s)],
-  duoIn: [K(27.58, 'duoIn', 0), K(27.6, 'duoIn'), K(30.4, 'duoIn'), K(30.8, 'duoIn', 0, -220)],
+  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(5.2, 'mac'), K(5.45, 'mac', 0, -150), K(30.5, 'mac', 0, 150), K(30.8, 'mac'), K(36.55, 'mac'),
+    { ...K(36.8, 'mac', 0, 60, BOTH, 0.98) }],
+  phone: [K(5.45, 'phone', 0, 150), K(5.75, 'phone'), K(20.0, 'phone'), K(20.25, 'phone', 0, -150)],
+  ipad: [K(20.25, 'ipad', 0, 150), K(20.55, 'ipad'), K(26.85, 'ipad'), K(27.05, 'ipad', 0, -150)],
+  duoOut: [K(27.05, 'duoOut', 0, 150), K(27.25, 'duoOut'), K(27.4, 'duoOut'), ...fold(DEV.duoIn.s)],
+  duoIn: [K(27.58, 'duoIn', 0), K(27.6, 'duoIn'), K(30.3, 'duoIn'), K(30.5, 'duoIn', 0, -150)],
 };
 // App frames: film time of each recording's frame 0.
 const START = { phone: 7.6, ipad: 20.2, duoIn: 27.9, mac: 30.6 };
 const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: 'mac', duoOut: 'duo-outer' };
 const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.parse(fs.readFileSync(path.join(root, d, 'taps.json')))]));
-const SEG = [[0, 5.2], [5.2, 11.6], [11.6, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.95], [36.95, 40.15]];
+const SEG = [[0, 5.2], [5.2, 12.3], [12.3, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.95], [36.95, 40.15]];
 const CAP = {
   en: [['Start on', 'your computer'], ['Pick it up', 'on your phone'], ['Approve from', 'anywhere'], ['Live,', 'both ways'],
     ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'], ['Works with the agents', 'you already use']],
@@ -150,6 +145,7 @@ const status = (w, cls) => `<div class="sb ${cls}"><span class="tm">9:41</span><
 const rel = (d) => path.relative(root, path.join(root, d));
 DEV.duoInL = DEV.duoIn; // the inner display's left half while it unfolds
 const devHtml = (k, inner) => { const d = DEV[k]; return `<div class="dev" id="${k}" style="width:${d.w}px;height:${d.h}px">
+  <div style="position:absolute;left:${d.hole[0] + 2}px;top:${d.hole[1] + 2}px;width:${d.hole[2] - 4}px;height:${d.hole[3] - 4}px;background:#000"></div>
   <div class="scr" style="left:${d.hole[0]}px;top:${d.hole[1]}px;width:${d.hole[2]}px;height:${d.hole[3]}px;border-radius:${d.r}px">
   <div class="pt" style="width:${d.pt[0]}px;height:${d.pt[1]}px;transform:scale(${d.hole[2] / d.pt[0]})">${inner}</div></div>
   <img class="bz" src="${png(path.join(B, d.file))}"></div>`; };
@@ -158,7 +154,7 @@ const html = `<!doctype html><html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"><hea
 *{box-sizing:border-box;margin:0}
 body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text};--bg:${P.bg};font-family:-apple-system,"SF Pro Display","PingFang SC","Noto Sans CJK SC",sans-serif;
   background:radial-gradient(${PORTRAIT ? 620 : 1000}px 560px at 50% 46%,${P.glow},transparent 70%),radial-gradient(${PORTRAIT ? 400 : 700}px 420px at ${PORTRAIT ? 58 : 64}% 52%,${P.glow2},transparent 70%),${P.bg}}
-#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%),linear-gradient(180deg,transparent ${PORTRAIT ? '23%' : '8%'},#000 ${PORTRAIT ? '27%' : '10.5%'},#000 89.5%,transparent 92%);-webkit-mask-composite:source-in;mask-composite:intersect}
+#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 8%,#000 10.5%,#000 ${PORTRAIT ? '89.5%,transparent 92%' : '95%,transparent 97.5%'}),linear-gradient(180deg,transparent ${PORTRAIT ? '23%' : '8%'},#000 ${PORTRAIT ? '27%' : '10.5%'},#000 89.5%,transparent 92%);-webkit-mask-composite:source-in;mask-composite:intersect}
 .cap{position:absolute;left:170px;width:470px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
   font-weight:800;font-size:76px;line-height:1.1;letter-spacing:-.02em;opacity:0;z-index:5;white-space:nowrap}
 .cap.top{left:0;width:${W}px;height:auto;top:${PORTRAIT ? 120 : 150}px}
@@ -178,7 +174,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .kbd .k.on{background:#a6a6a9}
 .kbd .bot{display:flex;justify-content:space-between;padding:6px 26px 0;color:#d0d0d0}
 .dev img.bz{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.38);box-shadow:0 0 0 2px rgba(255,255,255,.6);opacity:0;z-index:9}
+.ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgba(255,255,255,.8),0 0 10px 2px rgba(0,0,0,.45);opacity:0;z-index:9}
 .sb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;color:#fff;fill:#fff;font-weight:600;z-index:8}
 .sb .ic{display:flex;gap:6px;align-items:center}
 .sb.ph{height:62px;padding:8px 32px 0 52px;font-size:17px}
@@ -222,7 +218,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .tin>b{font-weight:400;color:#8b949e;margin-right:1ch}
 .cur{display:inline-block;width:.6em;height:1.15em;vertical-align:-.22em;background:#e6edf3}
 .hint{flex:none;padding:.3em 2ch 0;color:#6e7681;font-size:.9em}
-.shell{flex:1;min-height:0;padding:12px 18px;white-space:pre-wrap}
+.shell{flex:1;min-height:0;padding:12px 18px;white-space:pre-wrap;word-break:break-all}
 .pp{color:#58a6ff;font-weight:700}.pb{color:#bc8cff}.pg{color:#3fb950;font-weight:700}
 .dim{position:absolute;inset:0;background:#000;opacity:0;z-index:6}
 .away{position:absolute;left:${PORTRAIT ? 420 : 756}px;top:${PORTRAIT ? 768 : 930}px;transform:translate(-50%,-50%);padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);
@@ -286,7 +282,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 function track(k, t) {
   const tr = TRACKS[k]; if (t <= tr[0].t) return tr[0]; if (t >= tr[tr.length - 1].t) return tr[tr.length - 1];
   for (let i = 0; i < tr.length - 1; i++) if (t <= tr[i + 1].t) { const a = tr[i], b = tr[i + 1], e = ease((t - a.t) / (b.t - a.t));
-    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e), c: b.c || a.c || 0, k: lerp(a.k || 0, b.k || 0, Math.min(1, e * 3)) }; }
+    return { f: [lerp(a.f[0], b.f[0], e), lerp(a.f[1], b.f[1], e)], s: lerp(a.s, b.s, e), x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), o: lerp(a.o, b.o, e) }; }
 }
 const imgs = {};
 async function setImg(id, src) { const el = document.getElementById(id); if (el.getAttribute('src') !== src) { el.src = src; imgs[id] = el.decode().catch(() => {}); await imgs[id]; } }
@@ -302,13 +298,12 @@ window.render = async (t) => {
   // 4:5 phone close-up: a longer top fade, so no half line of chat ends on a hard edge.
   // iPad, the open Duo and the relay MacBook screen: narrower side fades, so they can be as wide as the frame.
   if (PT) { const k = Math.min(ease((t - 7.3) / .6), 1 - ease((t - 20.2) / .5)), a = 23 - 2 * k, b = 27 + 5 * k;
-    const w = Math.max(Math.min(ease((t - 19.9) / .4), 1 - ease((t - 30.6) / .4)), Math.min(ease((t - 31.2) / .7), 1 - ease((t - 36.6) / .35))), l0 = 8 - 6.5 * w, l1 = 10.5 - 7.5 * w;
+    const l0 = 1.5, l1 = 3;
     document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent 92%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];
   for (const k of Object.keys(TRACKS)) { const d = DEV[k], v = track(k, t), el = document.getElementById(k);
-    el.style.webkitMaskImage = v.k > 0.001 ? 'linear-gradient(90deg,rgba(0,0,0,' + (1 - v.k) + ') ' + v.c + 'px,#000 ' + (v.c + 30) + 'px)' : 'none';
     el.style.opacity = v.o; el.style.visibility = v.o > 0.001 ? 'visible' : 'hidden';
     el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
     if (v.o > 0.001 && k !== 'mac') { waits.push(setImg(k + 'app', frameOf(k, t))); if (k === 'phone') waits.push(setImg('phonetopimg', frameOf(k, t))); } if (META[k]) ringsAt(k, t); }
@@ -317,11 +312,11 @@ window.render = async (t) => {
     const inn = document.getElementById('duoIn'), L = document.getElementById('duoInL'), out = document.getElementById('duoOut');
     const hinge = (x, y, deg) => ' translate(' + x + 'px,' + y + 'px) perspective(9000px) rotateY(' + deg + 'deg) translate(' + -x + 'px,' + -y + 'px)';
     const open = a > -0.1 && a < 1, p1 = ease(clamp(a / .45)), p2 = ease(clamp((a - .45) / .55));
-    inn.style.clipPath = open ? 'inset(0 0 0 ' + hx + 'px)' : 'none';
-    if (open && a < .45) { out.style.transform += hinge(O.body[0], O.body[1] + O.body[3] / 2, -90 * p1); out.style.filter = 'brightness(' + (1 - .55 * p1) + ')'; out.style.opacity = 1 - .75 * clamp((p1 - .75) / .25); } else out.style.filter = '';
+    inn.style.clipPath = open ? 'inset(' + D.body[1] + 'px 0 ' + (D.h - D.body[1] - D.body[3]) + 'px ' + hx + 'px)' : 'none';
+    if (open && a < .45) { out.style.transform += hinge(O.body[0], O.body[1] + O.body[3] / 2, -90 * p1); out.style.filter = 'brightness(' + (1 - .55 * p1) + ')'; } else out.style.filter = '';
     L.style.opacity = open && a >= .45 ? 1 : 0; L.style.visibility = open && a >= .45 ? 'visible' : 'hidden';
-    if (open && a >= .45) { L.style.transform = inn.style.transform + hinge(hx, cy, 90 * (1 - p2)); L.style.clipPath = 'inset(0 ' + (D.w - hx) + 'px 0 0)';
-      L.style.filter = 'brightness(' + (.45 + .55 * p2) + ')'; L.style.opacity = .25 + .75 * clamp(p2 / .25); waits.push(setImg('duoInLapp', frameOf('duoIn', t))); } }
+    if (open && a >= .45) { L.style.transform = inn.style.transform + hinge(hx, cy, 90 * (1 - p2)); L.style.clipPath = 'inset(' + D.body[1] + 'px ' + (D.w - hx) + 'px ' + (D.h - D.body[1] - D.body[3]) + 'px 0)';
+      L.style.filter = 'brightness(' + (.45 + .55 * p2) + ')'; waits.push(setImg('duoInLapp', frameOf('duoIn', t))); } }
   // Phone keyboard: where the recorded viewport ended that frame; the key just typed lights up.
   { const n = Math.max(0, Math.min(META.phone.frames - 1, Math.round((t - START.phone) * 30))), kb = document.getElementById('kbd');
     const top = META.phone.vh ? META.phone.vh[n] : 874; kb.style.top = top + 'px'; document.getElementById('phoneapp').style.transform = 'translateY(' + kbPan(top, n) + 'px)'; kb.style.display = t >= START.phone && top < 873 ? 'block' : 'none';
@@ -348,7 +343,7 @@ window.render = async (t) => {
   tlog.querySelectorAll('.ph').forEach((el) => { el.style.background = 'rgba(121,192,255,' + (0.16 * clamp(1 - Math.abs(t - 32.7) / .7)) + ')'; });
   const ty = relay ? (t < 33.3 ? typed(DESK, 32.4, 33.2, t) : '') : '';
   document.getElementById('ttype').textContent = ty;
-  document.getElementById('tsp').style.visibility = (!relay && t < 3.95) || (relay && t >= 33.3 && t < 34.1) ? 'visible' : 'hidden';
+  document.getElementById('tsp').style.visibility = (!relay && t < 3.95) || (relay && t >= 33.3) ? 'visible' : 'hidden';
   const bw = document.getElementById('bwin'), bk = ease((t - 34.0) / .5);
   bw.style.opacity = relay ? bk : 0; bw.style.transform = 'translateY(' + (1 - bk) * 40 + 'px) scale(' + (.96 + .04 * bk) + ')';
   document.getElementById('mapp').textContent = relay && t >= 34.1 ? 'Baton' : 'Terminal';

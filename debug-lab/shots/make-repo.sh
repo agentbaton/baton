@@ -22,4 +22,3 @@ w src/checkout.ts 'export async function checkout(cart, gateway) {\n  const orde
 w src/checkout.test.ts 'test("pays once per order", async () => {});\n'; c 2026-11-29T08:50 "Add checkout test"
 w src/checkout.ts 'export async function checkout(cart, gateway) {\n  const order = { total: cart.total, status: "pending" };\n  const charge = await gateway.charge(order.total);\n  await charge.confirmed();\n  return { ...order, status: charge.status };\n}\n'
 git add src/checkout.ts
-printf '\n## Payments\n\nSee docs/payments.md.\n' >> README.md
