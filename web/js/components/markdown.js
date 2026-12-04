@@ -112,7 +112,7 @@
   function chatMarkdown(text) {
     var previous = _chatCode;
     _chatCode = true;
-    try { return window.renderMd(text); } finally { _chatCode = previous; }
+    try { return linkLocalPaths(window.renderMd(text)); } finally { _chatCode = previous; }
   }
 
   function mermaidCodeHtml(code) {
@@ -342,9 +342,68 @@
       if (colon) { path = colon[1]; hash = hash || colon[2]; }
       if (!path) return m;
       var line = hash.replace(/L/g, '').replace(',', '-');
+      if (/\/$/.test(path)) return localPathLink('span', label, path, '', 'dir');
       var safe = path.replace(/'/g, "\\'");
       var base = (path.split('/').pop() || path).replace(/'/g, "\\'");
       return '<span class="file-link" onclick="openFile(\'' + safe + '\',\'' + base + '\',\'' + line + '\')">' + label + '</span>';
+    });
+  }
+
+  // Old Bridges cannot check paths: a code span that is exactly one local absolute path is linked as is.
+  var LOCAL_ROOTS = /^(?:~[\\/]|\/(?:Users|home|tmp|private|var|opt|Volumes|mnt|usr|root|Applications|Library|System|nix|etc|srv|workspace)\/|[a-z]:[\\/])/i;
+  function localPathTarget(text) {
+    var target = splitLine(text);
+    var value = target.path;
+    if (!LOCAL_ROOTS.test(value) || /[\t\n\r*?<>|"'`$(){}[\]:\x00-\x1f—–]|\.\.\.|…|\/\//.test(value.slice(2))) return null;
+    if (/ /.test(value) && !spaceInName(value)) return null;
+    return target;
+  }
+  // A space inside a name ("Application Support"), not before an argument: no flag, second path, double space,
+  // program/script head, or a last segment ending in lowercase subcommand words ("baton pair").
+  function spaceInName(value) {
+    return !/ [-/~]|\s{2}|\s$|^\S*(?:\/s?bin\/|\.bin\/)\S* |^\S+\.(?:sh|mjs|cjs|js|ts|py|rb|pl|exe|cmd|ps1|bat) /i.test(value)
+      && !/[\\/][^\\/]* [a-z0-9_-]+(?: [a-z0-9_-]+)*$/.test(value);
+  }
+  window.localPathTarget = localPathTarget;
+
+  function splitLine(text) {
+    var value = text.trim();
+    var m = /^(.*?)(?::(\d+)(?:[-,:]\d+)*|#L(\d+)(?:-L?\d+)?)$/.exec(value);
+    return m ? { path: m[1], line: m[2] || m[3] } : { path: value, line: '' };
+  }
+
+  // Anything that may name a path; the Bridge then says which exist. Relative ones are one word with a folder or extension.
+  function pathCandidate(text) {
+    var target = splitLine(text);
+    var value = target.path;
+    if (!value || value.length > 300 || /[\t\n\r*?<>|"'`$(){}[\]=;&#,\x00-\x1f—–…]|\.\.\.|:\/\/|\/\//.test(value)
+      || /:/.test(value.replace(/^[a-z]:(?=[\\/])/i, '')) || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(value)) return null;
+    if (/^(?:\/|~[\\/]|[a-z]:[\\/])/i.test(value)) return value.length > 1 && !/ [-/~\\]|\s{2}|\s$/.test(value) ? target : null;
+    return !/\s|^[-~]/.test(value) && /[\\/]|\.[a-z0-9]{1,10}$/i.test(value) ? target : null;
+  }
+
+  function attr(s) { return escHtml(s).replace(/"/g, '&quot;'); }
+
+  function localPathLink(tag, label, path, line, kind) {
+    return '<' + tag + ' class="file-link" data-path="' + attr(path) + '" data-line="' + attr(line || '')
+      + (kind ? '" data-kind="' + kind : '')
+      + '" onclick="event.stopPropagation();openLocalPath(this.dataset.path,this.dataset.line,this.dataset.kind)">' + label + '</' + tag + '>';
+  }
+
+  // Assistant text only: tool cards render their own paths. Unchecked paths wait as data-local-path (path-links.js).
+  function linkLocalPaths(html) {
+    if (html.indexOf('<code>') < 0) return html;
+    return html.replace(/(?<!<pre>)<code>([^<]+)<\/code>/g, function (m, label) {
+      var text = label.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      var target = pathCandidate(text);
+      if (!target) return m;
+      var kind = window.localPathKind ? window.localPathKind(target.path) : 'legacy';
+      if (kind === 'legacy') kind = localPathTarget(text) ? '' : null;
+      if (kind === null) return m;
+      if (kind === undefined) {
+        return '<code data-local-path="' + attr(target.path) + '" data-line="' + attr(target.line) + '">' + label + '</code>';
+      }
+      return localPathLink('code', label, target.path, target.line, kind);
     });
   }
 

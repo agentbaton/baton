@@ -17,6 +17,7 @@ import { resolveEditLocation } from './edit-location.js';
 import { imageMimeType } from '../components/image-type.js';
 import { previewType, transfer } from '../../../bridge/transfer-store.mjs';
 import { mediaUrl, releasePlayback } from '../media/serve.js';
+import '../components/path-links.js';
 
 var FILE_REQ_TIMEOUT = 20000;
 // Code view draws at most this much; previews always get the whole file.
@@ -487,12 +488,25 @@ function bindDocumentLinks(container, dir, rootPromise) {
 function openProjectDirectory(path, projectHash) {
   if (!window.openProjectFolder) return false;
   var relative = /^(?:\/|[a-z]:[\\/])/i.test(path)
-    ? relativeProjectImagePath(path.replace(/\/?$/, '/'), projectHash)
+    ? relativeProjectImagePath(path.replace(/\/?$/, '/'), projectHash) ?? path
     : path;
-  if (relative == null) return false;
   if (!window.openProjectFolder(projectHash, relative)) return false;
   closeFileViewer({ refresh: false });
   return true;
+}
+
+// A path in chat text: a folder opens in the Files browser (the Bridge resolves "~" and reports a missing one),
+// anything else in the viewer, which turns to the browser when the path is a directory.
+export async function openLocalPath(path, line, kind) {
+  var folder = kind ? kind === 'dir' : /[\\/]$/.test(path);
+  if (folder) {
+    try {
+      var listed = await requestProjectFiles('list', { ...fileContext(), path: path });
+      if (openProjectDirectory(listed.path || path, fileContext().projectHash)) return;
+    } catch (error) {}
+  }
+  var clean = path.replace(/[\\/]+$/, '') || path;
+  openFile(clean, clean.split(/[\\/]/).pop() || clean, line || '', null, { localLink: !folder });
 }
 
 function syncedImageUrl(path, context, cache, svgScheme) {
@@ -700,6 +714,7 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
     handleFileResponse(message, line, snippet, token);
   } catch (error) {
     if (token !== _fileRequestToken) return;
+    if (error.message === 'is a directory' && _view?.options.localLink) return openLocalPath(absPath, '', 'dir');
     if (error.message === 'is a directory' && _view?.options.fromDocument
       && openProjectDirectory(absPath, fileContext().projectHash)) return;
     if (retriesLeft > 0) {
@@ -1031,6 +1046,7 @@ document.addEventListener('keydown', function (e) {
 
 Object.assign(window, {
   openFile: openFile,
+  openLocalPath,
   closeFileViewer: closeFileViewer,
   clearAttachmentPreviewCache,
   setFileViewMode: setFileViewMode,

@@ -92,8 +92,12 @@ function inside(root, target) {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
+// "~/x" (as chat text writes it) is in the home folder.
+const HOME_PATH = /^~(?:[/\\]|$)/;
+
 function resolveReadablePath(root, requestedPath) {
   if (!requestedPath) throw new Error('path is required');
+  if (HOME_PATH.test(requestedPath)) return resolveProjectPath(requestedPath);
   if (path.isAbsolute(requestedPath)) return path.resolve(requestedPath);
   const resolvedRoot = fs.realpathSync(root);
   const target = path.resolve(resolvedRoot, requestedPath);
@@ -306,6 +310,20 @@ async function uploadProjectFile(message, { projectRoot, send, ...options }) {
   send(responseBase(message, { ok: true, name: saved, path: path.join(directory, saved) }));
 }
 
+// Which of `paths` exist, so chat text links only those (relative ones only inside the project).
+async function statPaths(message, { send, projectRoot }) {
+  const paths = Array.isArray(message.paths) ? message.paths.slice(0, 200) : [];
+  const entries = {};
+  await Promise.all(paths.map(async (requested) => {
+    if (typeof requested !== 'string' || !requested || requested.includes('\0')) return;
+    try {
+      const stat = await fs.promises.stat(resolveReadablePath(projectRoot, requested));
+      entries[requested] = stat.isDirectory() ? 'dir' : 'file';
+    } catch {}
+  }));
+  send(responseBase(message, { ok: true, entries }));
+}
+
 function errorResponse(message, error) {
   const detail = error?.message || String(error);
   return responseBase(message, {
@@ -335,7 +353,7 @@ export async function handleProjectFilesMessage(message, options = {}) {
     // Relative paths start at the project folder; absolute paths may leave it.
     if (operation === 'list') {
       const root = await fs.promises.realpath(projectRoot);
-      const envelope = responseBase(message, { ok: true, root, path: path.resolve(root, message.path || '.') });
+      const envelope = responseBase(message, { ok: true, root, path: HOME_PATH.test(message.path || '') ? resolveProjectPath(message.path) : path.resolve(root, message.path || '.') });
       const result = await listProjectDirectory(envelope.path, message.cursor, envelope);
       send({
         ...envelope,
@@ -350,6 +368,10 @@ export async function handleProjectFilesMessage(message, options = {}) {
     }
     if (operation === 'upload') {
       await uploadProjectFile(message, { ...options, send, projectRoot });
+      return;
+    }
+    if (operation === 'stat') {
+      await statPaths(message, { send, projectRoot });
       return;
     }
     if (operation === 'read') {
