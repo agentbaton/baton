@@ -203,3 +203,4 @@ html.native-mobile .project-files-menu-item { min-height: 44px; font-size: 16px;
   outline: 2px dashed var(--accent);
   outline-offset: -6px;
 }
+.project-files-page .file-drop-target { background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--accent); }
