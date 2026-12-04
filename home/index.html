@@ -91,7 +91,9 @@ html[lang|=zh] .agents p{letter-spacing:.2em}
 .ag:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ag[data-n]:hover,.ag[data-n]:focus-visible{border-color:var(--faint);transform:translateY(-2px)}
 @media (hover:hover) and (max-width:767px){.ag[data-n]:after{content:attr(data-n);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px);padding:4px 9px;border-radius:7px;background:var(--btn);color:var(--on-btn);font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
-.ag[data-n]:hover:after,.ag[data-n]:focus-visible:after{opacity:1;transform:translate(-50%,0)}}
+.ag[data-n]:hover:after,.ag[data-n]:focus-visible:after{opacity:1;transform:translate(-50%,0)}
+.ags li:first-child .ag[data-n]:after{left:0;transform:translate(0,4px)}.ags li:last-child .ag[data-n]:after{left:auto;right:0;transform:translate(0,4px)}
+.ags li:is(:first-child,:last-child) .ag[data-n]:is(:hover,:focus-visible):after{transform:translate(0,0)}}
 #start{scroll-margin-top:64px}
 @media (min-width:768px){#start .go{max-width:none;margin-top:40px;padding:28px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--surface) 40%,var(--bg)))}
 #start .gs+.gs{margin-top:24px;padding-top:24px;border-top:1px solid var(--border2)}}
@@ -424,14 +426,13 @@ footer{margin-top:110px;border-top:1px solid var(--border2);padding:28px 0 40px;
 .cmd{font-size:12.5px}
 section{padding-top:76px}
 .card{padding:22px 18px}
-.go{margin-top:26px}.ags{gap:4px}.ags li{width:40px}.ag{width:40px;height:40px;border-radius:11px}.ag svg{width:24px;height:24px}.ags small{font-size:9.5px;letter-spacing:-.02em}.cta{margin-top:26px}.agents{margin-top:38px}.os button{padding:0 6px}.go .cmd{font-size:12px}.go .cmd code{padding:8px 6px}.plat{gap:5px}.plat a{padding:11px 0 8px;gap:6px;font-size:10.5px;letter-spacing:-.01em;border-radius:10px}.plat svg{width:24px;height:24px}
+.go{margin-top:26px}.ags{flex-wrap:nowrap;gap:4px}.ags li{width:auto}.ag{--t:min(40px,calc((100vw - 68px)/9));width:var(--t);height:var(--t);border-radius:11px}.ag svg{width:60%;height:60%}.ags small{display:none}.cta{margin-top:26px}.agents{margin-top:38px}.os button{padding:0 6px}.go .cmd{font-size:12px}.go .cmd code{padding:8px 6px}.plat{gap:5px}.plat a{padding:11px 0 8px;gap:6px;font-size:10.5px;letter-spacing:-.01em;border-radius:10px}.plat svg{width:24px;height:24px}
 .feat .txt{padding:22px 20px 24px}
 .vis{margin:16px 14px 0;height:370px}
 .foot{gap:16px 20px}.foot .sp{flex-basis:100%;height:0}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}}
 @media (max-width:620px){.plat{grid-template-columns:repeat(6,1fr)}.plat a[data-os="linux"]{display:none}}@media (max-width:360px){.plat{gap:6px}.plat a{font-size:10px;letter-spacing:-.02em}}
-@media (max-width:429px){.ags{max-width:280px;margin:0 auto;gap:12px 16px}}
 </style>
 </head>
 <body>
