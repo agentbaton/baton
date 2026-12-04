@@ -390,11 +390,12 @@ function acceptDrops() {
   dropReady = true;
   var page = projectFilesPageElement();
   var isFileDrag = function (event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); };
-  var active = function (on) { page.classList.toggle('file-drop-active', on); if (!on) hoverOn(null); };
+  var active = function (on) { page.classList.toggle('file-drop-active', on); if (!on) { hoverOn(null); opened = null; } };
   // As Finder's spring-loaded folders: resting 1 s on a folder row or a breadcrumb level opens it.
   // Only rows take drops, so only rows are highlighted; after a folder opens, the pointer must move before the next.
   var hover = null;
   var timer;
+  var pointer = null;
   var opened = null;
   var hoverOn = function (el) {
     if (el === hover) return;
@@ -409,7 +410,6 @@ function acceptDrops() {
       openProjectFilesPath(el.dataset.value ?? joinFilesPath(filesRoot(), currentPath, el.dataset.name));
     }, 1000);
   };
-  var pointer = null;
   var folderRow = function (event) { return event.target.closest?.('.project-file-row[data-type="directory"]'); };
   page.addEventListener('dragover', function (event) {
     if (!isFileDrag(event)) return;
@@ -430,7 +430,8 @@ function acceptDrops() {
     if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    var into = folderRow(event)?.dataset.name || '';
+    // Not moved since a folder opened: the drop goes into that folder, not the unhighlighted row under the pointer.
+    var into = opened ? '' : folderRow(event)?.dataset.name || '';
     active(false);
     document.dispatchEvent(new Event('dragend'));
     // Entries must be taken while the drop event runs.
