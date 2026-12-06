@@ -157,7 +157,7 @@ export async function stopIfIdle(home, self = 0) {
     kill(record.pid);
     console.log(`[codex] stopped the idle private app-server for ${home}`);
     // New clients wait until it is gone instead of joining a server that is exiting.
-    current.stopping = (async () => { for (let i = 0; i < 100 && await connectable(privateSocketPath(home)); i++) await sleep(100); })();
+    current.stopping = (async () => { for (let i = 0; i < 100 && (readRecord(recordPath(home)) || await connectable(privateSocketPath(home))); i++) await sleep(100); })();
     await current.stopping;
     current.stopping = null;
     if (readRecord(recordPath(home))) return false; // still exiting: the next check retries
