@@ -244,11 +244,15 @@ const agyInteraction = defineInteractionAdapter({
   },
 
   async create({ cwd, text, streamId, onCreated, settings }) {
-    // `baton agent run --model/--effort`: checked like /model and /effort, kept for this Session only.
-    for (const [commandName, value] of Object.entries(settings || {})) {
-      const offered = await this.listCommandOptions({ cwd, commandName });
-      if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
-    }
+    // `baton agent run --model/--effort`: checked like /model then /effort (the levels of that model), kept for this Session only.
+    const check = `check:${streamId}`;
+    try {
+      for (const [commandName, value] of Object.entries(settings || {})) {
+        const offered = await this.listCommandOptions({ cwd, commandName, key: settings.model ? check : undefined });
+        if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
+        if (commandName === 'model') choices.grants[check] = { model: value };
+      }
+    } finally { delete choices.grants[check]; }
     const c = connect(APPS[0], cwd);
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
@@ -294,8 +298,8 @@ const agyInteraction = defineInteractionAdapter({
       ...(commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' }))], skills: [] };
   },
   // /model and /effort options for the chosen model; Current: the choice, else agy's default.
-  async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
-    const app = id ? recOf(id)?.app : APPS[0], key = id ? sid(id) : `new:${cwd}`, model = chosen(key).model;
+  async listCommandOptions({ nativeSessionId: id, cwd, commandName, key: asKey }) {
+    const app = id ? recOf(id)?.app : APPS[0], key = asKey || (id ? sid(id) : `new:${cwd}`), model = chosen(key).model;
     const cached = (m) => [app, APPS[0]].map((a) => configs.get(m ? `${a}:${m}` : a)).find(Boolean);
     while (app && !cached(model) && probe && probe.model !== model) await probe.catch(() => {}); // another Session's probe sets only its model
     if (app && !cached(model)) await (probe ||= Object.assign(probeOptions(key).finally(() => { probe = null; }), { model }));

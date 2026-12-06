@@ -37,14 +37,16 @@ const wakes = new Map(); // child turnId → { caller: { sessionId, project }, s
 let wakeTimer = null;
 function saveWakes() {
   try {
-    if (!wakes.size) fs.rmSync(WAKES_FILE, { force: true });
-    else fs.writeFileSync(WAKES_FILE, JSON.stringify([...wakes].map(([turnId, { caller, session, at }]) => ({ turnId, caller, session, at }))));
+    // Only wakes whose child is known: one whose send had not answered is dropped by a restart.
+    const known = [...wakes].filter(([, w]) => w.session).map(([turnId, { caller, session, at }]) => ({ turnId, caller, session, at }));
+    if (!known.length) fs.rmSync(WAKES_FILE, { force: true });
+    else fs.writeFileSync(WAKES_FILE, JSON.stringify(known));
   } catch {}
   if (wakes.size && !wakeTimer) { wakeTimer = setInterval(checkWakes, WAKE_CHECK_MS); wakeTimer.unref?.(); }
   if (!wakes.size && wakeTimer) { clearInterval(wakeTimer); wakeTimer = null; }
 }
 function loadWakes() {
-  try { for (const { turnId, ...w } of JSON.parse(fs.readFileSync(WAKES_FILE, 'utf8'))) wakes.set(turnId, w); } catch {}
+  try { for (const { turnId, ...w } of JSON.parse(fs.readFileSync(WAKES_FILE, 'utf8'))) if (w.session) wakes.set(turnId, w); } catch {}
   saveWakes();
 }
 // A missed stream_end (restart, a turn the Bridge did not run): the child is no longer active.
