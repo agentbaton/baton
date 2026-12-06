@@ -26,6 +26,7 @@ import {
   publishMessages,
 } from './ws.mjs';
 import { defineRuntimeWatcher } from './watcher-adapter.mjs';
+import { LineIndex } from './history-line-index.mjs';
 import { trackAgentSession } from './agent-counts.mjs';
 import { sessionIndex } from './session-index.mjs';
 import {
@@ -38,6 +39,34 @@ import {
 } from './claude-subagent.mjs';
 
 const _metaUuids = new Set(); // track isMeta message UUIDs to skip their replies
+const _lineIndexes = new Map(); // file → LineIndex, least recently used first
+const MAX_LINE_INDEXES = 16;
+const LINE_WINDOW = 1 << 20;
+
+// The transcript's line count and `line(i)`, as split('\n') would give them. Only bytes appended since
+// the last call are scanned, and lines are read through a 1 MB window, never the whole file.
+export function transcriptLines(filePath) {
+  let index = _lineIndexes.get(filePath);
+  if (index) _lineIndexes.delete(filePath);
+  else index = new LineIndex(filePath);
+  _lineIndexes.set(filePath, index);
+  if (_lineIndexes.size > MAX_LINE_INDEXES) _lineIndexes.delete(_lineIndexes.keys().next().value);
+  index.update();
+  const { starts, ends, count } = index;
+  let lo = 0;
+  let hi = 0;
+  let buf;
+  const line = (i) => {
+    if (i < lo || i >= hi) {
+      for (lo = i, hi = i + 1; hi < count && ends[hi] - starts[lo] <= LINE_WINDOW; hi++);
+      buf = Buffer.alloc(ends[hi - 1] - starts[lo]);
+      const fd = fs.openSync(filePath, 'r');
+      try { fs.readSync(fd, buf, 0, buf.length, starts[lo]); } finally { fs.closeSync(fd); }
+    }
+    return buf.utf8Slice(starts[i] - starts[lo], ends[i] - starts[lo]);
+  };
+  return { count, line };
+}
 // Roots whose children changed before the root itself was reported.
 const _subagentParents = new Map();
 const CLAUDE_INTERRUPT_TEXTS = new Set([
@@ -259,12 +288,11 @@ async function readClaudeFile(config, filename, sessionId, enqueue, ended) {
   // File creation may precede its first entrypoint by minutes. Recheck known
   // sessions on every event, including same-line-count transcript rewrites.
   exposeKnownClaudeSession(filePath, sessionId);
-  const lines = fs.readFileSync(filePath, 'utf-8').split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-
   const lastLine = recentSessions.has(sessionId) ? (synced.get(sessionId) ?? 0) : 0;
+  const { count, line } = transcriptLines(filePath);
+
   const parentUpdate = _subagentParents.get(sessionId) || 0;
-  if (lines.length <= lastLine && recentSessions.has(sessionId) && !parentUpdate) return;
+  if (count <= lastLine && recentSessions.has(sessionId) && !parentUpdate) return;
 
   const metadata = getSessionMetadata(filePath, { includeFirstPromptLine: true });
   if (!metadata.preview && _subagentParents.has(sessionId)) metadata.preview = 'New session';
@@ -278,11 +306,12 @@ async function readClaudeFile(config, filename, sessionId, enqueue, ended) {
   let lastStatus = null; // track status from parsed entries directly
   let notice = false;
 
-  for (let i = lastLine; i < lines.length; i++) {
+  for (let i = lastLine; i < count; i++) {
     synced.set(sessionId, i);
-    if (!lines[i].trim()) { lastParsedLine = i + 1; continue; }
+    const text = line(i);
+    if (!text.trim()) { lastParsedLine = i + 1; continue; }
     let raw;
-    try { raw = JSON.parse(lines[i]); } catch { break; }
+    try { raw = JSON.parse(text); } catch { break; }
     lastParsedLine = i + 1;
     enqueueEndedSubagent(raw, sessionId, path.join(path.dirname(filename), sessionId, 'subagents'), (...a) => ended.push(a));
 
@@ -366,24 +395,24 @@ async function readClaudeFile(config, filename, sessionId, enqueue, ended) {
 }
 
 async function readAndSendSubagent(config, filename, filePath, sessionId, enqueue) {
-  const lines = fs.readFileSync(filePath, 'utf-8').split('\n');
-  if (lines.at(-1) === '') lines.pop();
   const lastLine = synced.get(sessionId) ?? 0;
+  const { count, line } = transcriptLines(filePath);
   const meta = readClaudeSubagentMeta(filePath);
-  if (!lines.length || (lines.length <= lastLine
+  if (!count || (count <= lastLine
     && (lastKnownStatus.get(sessionId) === 'completed'
       || (meta.finished !== true && !claudeSubagentEnded(filePath, meta))))) return;
   const rootId = parseClaudeSubagentSessionId(sessionId)?.parentSessionId;
   let lastParsedLine = lastLine;
   let lastStatus = null;
-  for (let i = lastLine; i < lines.length; i++) {
+  for (let i = lastLine; i < count; i++) {
     synced.set(sessionId, i);
-    if (!lines[i].trim()) {
+    const text = line(i);
+    if (!text.trim()) {
       lastParsedLine = i + 1;
       continue;
     }
     let raw;
-    try { raw = JSON.parse(lines[i]); } catch { break; }
+    try { raw = JSON.parse(text); } catch { break; }
     lastParsedLine = i + 1;
     if (rootId) enqueueEndedSubagent(raw, rootId, path.dirname(filename), enqueue);
     const status = statusFromEntry(raw);

@@ -7,7 +7,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { githubStar } from './github-star.mjs';
-import { extractForApp, hasPendingImages, rowsWithImageKeys, synced, countJsonlLines } from './extract.mjs';
+import { extractForApp, hasPendingImages, preloadSharp, rowsWithImageKeys, synced, countJsonlLines } from './extract.mjs';
 import { toolPreviews } from './tool-preview.mjs';
 import {
   projectHashToPath,
@@ -153,7 +153,8 @@ function rememberTurnEvent(event) {
   if (!turn) turns.set(event.turnId, turn = { events: [], bytes: 0 });
   if (turn.bytes > REPLAY_LIMIT) return;
   turn.bytes += JSON.stringify(event).length;
-  turn.events = turn.bytes > REPLAY_LIMIT ? [] : [...turn.events, event];
+  if (turn.bytes > REPLAY_LIMIT) turn.events = [];
+  else turn.events.push(event);
 }
 
 // Which requests count against the Bridge's limit of reads that use the machine at once.
@@ -825,13 +826,14 @@ function connect() {
       limited: limitedRequest,
       streams: { terminal: terminalStream, preview: previewStream },
       handlers: {
-        home: async params => { await registerLateRuntimes(); historyService.warm(); return sessionIndex.home(params.revision); },
+        home: async params => { await registerLateRuntimes(); historyService.warm(); preloadSharp(); return sessionIndex.home(params.revision); },
         projects: params => sessionIndex.projects(params),
         sessions: params => sessionIndex.sessions(params),
         // Subscribing here, before the file is read, leaves no gap between the page and the pushes.
         // With `subscribe` this also does what opening with `subscribe` does, before the file is
         // read, so nothing falls between the page and the pushes.
         history: async (params, caller) => {
+          preloadSharp(); // the page may carry images to compress
           // A refresh of an open page only renews its lease; the replay and prompt are for opening.
           if (params.subscribe && _subscribers.has(params.sessionId, caller.replyTo)) _subscribers.add(params.sessionId, caller.replyTo, caller.deflate, params.rootSessionId);
           else if (params.subscribe) subscribeCaller(params, caller);
