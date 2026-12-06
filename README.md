@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
 Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 <p align="center">
-  <picture><source media="(max-width: 600px)" srcset="docs/assets/agents/works-with-mobile.svg" width="372"><img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build"></picture>
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/agents/works-with-mobile.svg" width="460"><img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build"></picture>
 </p>
 
 
