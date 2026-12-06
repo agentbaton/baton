@@ -66,7 +66,9 @@ function assistantText(payload) {
   return payload.content
     .filter((block) => block?.type === 'output_text' && typeof block.text === 'string')
     .map((block) => block.text)
-    .join('\n');
+    .join('\n')
+    // Plan mode wraps the plan in tag lines; Codex clients render without them, as the live plan item.
+    .replace(/^[ \t]*<\/?proposed_plan>[ \t]*(?:\r?\n|$)/gm, '');
 }
 
 function mapToolInput(name, raw) {

@@ -487,6 +487,7 @@ test('structured plan updates render as TodoWrite while duplicate snapshots are 
 
 test('legacy plan item deltas remain streamed plan text', async () => {
   const client = new FakeClient();
+  client.resumeModel = 'gpt-test';
   const interaction = new CodexInteraction({ client });
   const cb = callbacks();
 
@@ -533,6 +534,22 @@ test('legacy plan item deltas remain streamed plan text', async () => {
     cb.messages[0].message.content[0].text,
     '1. Inspect\n2. Implement',
   );
+  notify(client, 'turn/completed', {
+    threadId: 'thread-plan-legacy',
+    turn: { id: 'turn-plan-legacy', status: 'completed', items: [] },
+  });
+  assert.equal(cb.results[0].result.controlRequest.request.input.plan, '1. Inspect\n2. Implement');
+
+  await interaction.sendExisting({
+    sessionId: 'codex:thread-plan-legacy',
+    nativeSessionId: 'thread-plan-legacy',
+    streamId: 'stream-plan-implement',
+    text: 'Implement the plan.',
+    collaborationMode: 'default',
+    callbacks: callbacks().value,
+  });
+  const update = client.requests.findLast((request) => request.method === 'thread/settings/update');
+  assert.equal(update.params.collaborationMode.mode, 'default');
 });
 
 test('a failed turn/start never reports the turn as accepted', async () => {

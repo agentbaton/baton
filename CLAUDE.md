@@ -64,6 +64,10 @@ Brand name "Baton" is only in user-facing places. Internal code uses generic nam
   rows again and remains the fallback when no live row was observed.
 - Codex command/file/permissions/MCP approval variants are implemented. Automatic pending-request
   recovery immediately after a Bridge restart, before any send resumes the thread, remains Phase 3 work.
+- Plan mode: Codex's "Implement this plan?" is a TUI popup (the app-server sends no request), so a Baton
+  turn ending with a `plan` item raises it as the plan prompt; implement = Default mode + "Implement the
+  plan.", feedback is the next Plan-mode turn, typing dismisses it; lost on Bridge restart, as in the TUI.
+  History drops the `<proposed_plan>` tag lines, as the live plan item has none.
 - Detailed status and validation: `docs/codex.md`.
 
 ### Phase 2A: COMPLETE ✅ — Backend + API Verification

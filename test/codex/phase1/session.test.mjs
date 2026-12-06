@@ -1355,6 +1355,19 @@ test('CommandExecution metadata separates Ran commands from background wait stre
   }
 });
 
+test('Codex extraction drops proposed_plan tag lines', () => {
+  const { root, target } = tempRollout();
+  try {
+    const text = 'Here it is.\n<proposed_plan>\n# Plan\n1. Step\n</proposed_plan>';
+    fs.writeFileSync(target, JSON.stringify({ type: 'response_item', timestamp: '2026-12-06T00:00:00.000Z',
+      payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] } }));
+    assert.deepEqual(extractCodexMessages(target, SESSION_ID).messages[0].content,
+      [{ type: 'text', text: 'Here it is.\n# Plan\n1. Step\n' }]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Codex extraction emits ordered Review and rollback system events', () => {
   const { root, target } = tempRollout();
   try {
