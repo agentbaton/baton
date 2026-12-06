@@ -529,18 +529,17 @@ export class CodexInteraction {
       if (error.code !== 'CODEX_ACTIVE_WRITER') throw error;
       const writer = error.writer || {};
       // Baton's own server serves every Session: never stop it, it unloads an idle thread within 1 s.
-      if (!isPrivateServerPid(writer.pid)) {
-        const automaticTakeover = !options.takeover
-          && writer.canTerminate
-          && writer.pid
-          && writer.status === 'completed';
-        if (!options.takeover && !automaticTakeover) throw error;
-        await this.writerController.terminate(
-          session.nativeSessionId,
-          automaticTakeover ? writer.pid : Number(options.expectedWriterPid),
-          automaticTakeover ? { requireIdle: true } : {},
-        );
-      }
+      const ours = isPrivateServerPid(writer.pid);
+      const automaticTakeover = !options.takeover
+        && writer.canTerminate
+        && writer.pid
+        && writer.status === 'completed';
+      if (!ours && !options.takeover && !automaticTakeover) throw error;
+      if (!ours) await this.writerController.terminate(
+        session.nativeSessionId,
+        automaticTakeover ? writer.pid : Number(options.expectedWriterPid),
+        automaticTakeover ? { requireIdle: true } : {},
+      );
       const deadline = Date.now() + 3000;
       while (true) {
         try {
@@ -679,10 +678,8 @@ export class CodexInteraction {
       const active = session.active;
       if (!active) return this.#startTurn(session, inputTurn);
       // An adopted turn inside a long tool call has sent no event carrying its id yet.
-      if (!active.turnId && !(await this.#bindInProgressTurn(session, active))) {
-        this.#endStaleTurn(session, active);
-        continue;
-      }
+      if (!active.turnId) await this.#bindInProgressTurn(session, active);
+      if (!active.turnId) throw new Error('Codex active turn identity is not available yet.');
       try {
         await session.client.request('turn/steer', {
           threadId: session.nativeSessionId,
@@ -694,17 +691,14 @@ export class CodexInteraction {
         return;
       } catch (error) {
         if (error.code !== -32600 || !/no active turn|expected.*turn/i.test(error.message) || attempt) throw error;
-        if (!(await this.#bindInProgressTurn(session, active))) this.#endStaleTurn(session, active);
+        if (!(await this.#bindInProgressTurn(session, active)) && session.active === active) {
+          active.framer.finish();
+          active.ended = true;
+          this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
+          session.active = null;
+        }
       }
     }
-  }
-
-  #endStaleTurn(session, active) {
-    if (session.active !== active) return;
-    active.framer.finish();
-    active.ended = true;
-    this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
-    session.active = null;
   }
 
   async #bindInProgressTurn(session, active) {

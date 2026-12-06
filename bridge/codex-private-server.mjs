@@ -19,6 +19,8 @@ const base = (home) => path.join(DIR, crypto.createHash('sha256').update(path.re
 export const privateSocketPath = (home) => `${base(home)}.sock`;
 const recordPath = (home) => `${base(home)}.json`;
 const binStamp = (bin) => { try { const real = fs.realpathSync(bin); return `${real}:${fs.statSync(real).mtimeMs}`; } catch { return String(bin); } };
+// A changed CLI or PATH (a Bridge update moves its private Node) restarts the server once it is idle.
+const stampOf = ({ bin, env }) => `${binStamp(bin)}|${(env || process.env).PATH}`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const kill = (pid) => { try { process.kill(pid, 'SIGTERM'); } catch {} };
 
@@ -62,19 +64,20 @@ export function connectable(socketPath) {
   });
 }
 
-// The caller has already counted itself with acquirePrivateServer.
+// The caller has already counted itself with acquirePrivateServer; `start: false` only joins a running one.
 export async function ensurePrivateServer(home, options = {}) {
   const socketPath = privateSocketPath(home);
   const current = state(home);
-  const stamp = binStamp(options.bin);
+  const stamp = stampOf(options);
   await current.stopping;
   if (await connectable(socketPath)) {
-    if (current.checked === stamp) return socketPath;
+    if (current.checked === stamp || options.start === false) return socketPath;
     // An updated Codex CLI takes over once the server is idle, as each stdio process did per turn.
     const record = readRecord(recordPath(home));
     if (!record || record.bin === stamp) { current.checked = stamp; return socketPath; }
     if (!(await stopIfIdle(home, 1))) return socketPath;
   }
+  if (options.start === false) return '';
   // Codex creates a missing default home only when CODEX_HOME is unset: stdio does that first run.
   if (!fs.existsSync(home)) throw new Error(`${home} does not exist yet`);
   if (current.failed?.bin === options.bin && Date.now() - current.failed.at < RETRY_MS) throw current.failed.error;
@@ -82,7 +85,8 @@ export async function ensurePrivateServer(home, options = {}) {
   return current.starting;
 }
 
-async function start(home, socketPath, { bin, env, spawnFn }) {
+async function start(home, socketPath, options) {
+  const { bin, env, spawnFn } = options;
   if (!bin) throw new Error('Codex CLI not found');
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
   fs.chmodSync(DIR, 0o700);
@@ -90,23 +94,19 @@ async function start(home, socketPath, { bin, env, spawnFn }) {
   if (stale) kill(stale.pid);
   const logPath = `${base(home)}.log`;
   const log = fs.openSync(logPath, 'w');
-  let child;
-  try {
-    // Unloading a thread 1 s after its last subscriber releases its writer lock for the TUI.
-    child = spawnExecutable(bin, ['-c', 'thread_unload_delay_secs=1', 'app-server', '--listen', `unix://${socketPath}`], {
-      cwd: home, env: { ...(env || process.env), CODEX_HOME: home }, detached: true, stdio: ['ignore', 'ignore', log],
-    }, spawnFn);
-  } finally {
-    fs.closeSync(log);
-  }
+  // Unloading a thread 1 s after its last subscriber releases its writer lock for the TUI.
+  const child = spawnExecutable(bin, ['-c', 'thread_unload_delay_secs=1', 'app-server', '--listen', `unix://${socketPath}`], {
+    cwd: home, env: { ...(env || process.env), CODEX_HOME: home }, detached: true, stdio: ['ignore', 'ignore', log],
+  }, spawnFn);
+  fs.closeSync(log);
   let exited = false;
   child.once('exit', () => { exited = true; }).once('error', () => { exited = true; }).unref();
   for (const deadline = Date.now() + 10_000; Date.now() < deadline && !exited;) {
     await sleep(100);
     if (!(await connectable(socketPath))) continue;
     if (exited) break; // another server answered
-    state(home).checked = binStamp(bin);
-    fs.writeFileSync(recordPath(home), JSON.stringify({ home, pid: child.pid, start: procStart(child.pid), bin: binStamp(bin) }));
+    state(home).checked = stampOf(options);
+    fs.writeFileSync(recordPath(home), JSON.stringify({ home, pid: child.pid, start: procStart(child.pid), bin: stampOf(options) }));
     console.log(`[codex] started a private app-server for ${home} (pid ${child.pid})`);
     return socketPath;
   }
@@ -160,6 +160,7 @@ export async function stopIfIdle(home, self = 0) {
     current.stopping = (async () => { for (let i = 0; i < 30 && await connectable(privateSocketPath(home)); i++) await sleep(100); })();
     await current.stopping;
     current.stopping = null;
+    if (readRecord(recordPath(home))) return false; // still exiting: the next check retries
   }
   fs.rmSync(recordPath(home), { force: true });
   return !!record;

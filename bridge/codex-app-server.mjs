@@ -7,7 +7,7 @@ import WebSocket from 'ws';
 import { spawnExecutable } from './platform.mjs';
 import { forgetRuntimeBin, runtimeNotFoundMessage } from './runtime-bin.mjs';
 import {
-  acquirePrivateServer, connectable, ensurePrivateServer, privateSocketPath, releasePrivateServer,
+  acquirePrivateServer, ensurePrivateServer, releasePrivateServer,
 } from './codex-private-server.mjs';
 import {
   resolveCodexBin,
@@ -129,10 +129,11 @@ export class CodexAppServerClient extends EventEmitter {
     this.managedOnly = !!options.managedOnly;
     // Without a user daemon, every client shares Baton's own app-server (not on Windows or in tests).
     this.privateServer = options.privateServer !== undefined ? options.privateServer
-      : (!options.spawnFn && options.socketPath === undefined && this.runtime.platform !== 'win32' ? ensurePrivateServer : null);
+      : (!options.spawnFn && options.socketPath === undefined && ['linux', 'darwin'].includes(this.runtime.platform) ? ensurePrivateServer : null);
     this.home = options.codexHomes?.[0] || resolveCodexHomes(options.env)[0];
     this.startPrivateServer = options.startPrivateServer !== false;
     this.privateHome = '';
+    this.stops = 0;
     this.requestTimeout = options.requestTimeout ?? CODEX_APP_SERVER_REQUEST_TIMEOUT_MS;
     this.clientInfo = options.clientInfo || {
       name: 'baton',
@@ -173,17 +174,21 @@ export class CodexAppServerClient extends EventEmitter {
     if (this.privateServer) {
       acquirePrivateServer(this.home); // released when this connection ends or never comes
       this.privateHome = this.home;
+      const stops = this.stops;
       try {
-        const own = privateSocketPath(this.home);
         // Observing, renaming or deleting a Session never starts a server.
-        const socket = this.managedOnly || !this.startPrivateServer
-          ? (await connectable(own) ? own : '')
-          : await this.privateServer(this.home, { bin: this.bin || resolveCodexBin(), env: this.env });
-        if (socket) return await this.#connectAndInitialize(socket);
+        const start = !this.managedOnly && this.startPrivateServer;
+        const socket = await this.privateServer(this.home, { bin: this.bin || resolveCodexBin(), env: this.env, start });
+        if (socket && stops === this.stops) await this.#connectAndInitialize(socket);
+        if (stops === this.stops && this.socketTransport) return this;
       } catch (error) {
         if (!this.managedOnly) warnOnce(this.home, `[codex] private app-server unavailable for ${this.home} (${error.message}); using app-server --stdio`);
       }
       this.#releasePrivate();
+      if (stops !== this.stops) {
+        await this.stop(); // stopped while it was starting
+        throw new Error('Codex app-server stopped');
+      }
     }
     if (this.managedOnly) {
       throw managedError || new Error('Managed Codex app-server is unavailable');
@@ -397,6 +402,7 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   stop() {
+    this.stops++;
     const transport = this.socketTransport;
     this.socketTransport = null;
     if (transport) {
