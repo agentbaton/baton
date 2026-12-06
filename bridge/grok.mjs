@@ -132,6 +132,23 @@ export function mapTool(name, a = {}) {
   return [`mcp__grok__${name}`, a];
 }
 
+// Grok may store a reply before ACP has streamed all of it: the rest of a stored text is not streamed again.
+// `turn.streamed`: the text of the current or last block; `turn.rest`: stored text ACP has yet to send.
+export function stored(turn, text) {
+  const shown = turn.streamed || '';
+  if (!text || !text.startsWith(shown)) return;
+  turn.rest = text.slice(shown.length);
+  turn.streamed = '';
+}
+export function unstreamed(turn, chunk) {
+  const rest = turn.rest || '';
+  if (rest && rest.startsWith(chunk)) { turn.rest = rest.slice(chunk.length); return ''; }
+  turn.rest = '';
+  const text = rest && chunk.startsWith(rest) ? chunk.slice(rest.length) : chunk;
+  turn.streamed = (turn.block ? turn.streamed || '' : '') + text;
+  return text;
+}
+
 // The tool a session/request_permission asks for; a subagent's (spawn_subagent) carries its Task input in `_meta`.
 export function permissionTool(p) {
   const t = p.toolCall || {}, raw = t.rawInput || {};

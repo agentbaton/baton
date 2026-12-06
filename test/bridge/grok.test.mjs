@@ -28,6 +28,16 @@ test('grok: Merkle root → rows (prompt unwrapped, Shell → Bash, results pair
   assert.deepEqual([reader.epoch, reader.index.kept], [epoch, undefined]);
 });
 
+test('grok: a reply stored while it still streams is not streamed again', async () => {
+  const { stored, unstreamed } = await import('../../bridge/grok.mjs');
+  const turn = { block: null }, out = [];
+  const chunk = (text) => { out.push(unstreamed(turn, text)); turn.block = 't'; };
+  chunk("I'll "); chunk('launch.'); turn.block = null; stored(turn, "I'll launch.");
+  chunk('The ['); stored(turn, 'The [sub] has 3.'); turn.block = null;
+  chunk('sub'); chunk('] has 3.'); turn.block = null; chunk('Next');
+  assert.deepEqual(out, ["I'll ", 'launch.', 'The [', '', '', 'Next']);
+});
+
 test('grok: a subagent approval shows its Task input', async () => {
   const { permissionTool } = await import('../../bridge/grok.mjs');
   const p = { toolCall: { kind: 'other', title: 'Count lines of calc.py', _meta: { 'x.ai/tool': { name: 'spawn_subagent', kind: 'task' } } },

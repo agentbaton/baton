@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, permissionTool, recordFile, toolId } from './grok.mjs';
+import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, permissionTool, recordFile, stored, toolId, unstreamed } from './grok.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { acpPrompt, acpSessions } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
@@ -74,16 +74,19 @@ const acp = acpSessions('grok', {
   file: (c) => hostFile(c.id),
   update(turn, u, p, c) {
     if (u.sessionUpdate === 'current_mode_update') modes.set(c.id, u.currentModeId);
-    if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') {
+    // A subagent's updates come on its own session id.
+    if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && p.sessionId === c.id) {
+      const text = unstreamed(turn, u.content.text);
+      if (!text) return;
       if (!turn.block) turn.framer.start(turn.block = `t${++turn.blocks}`, 'text');
-      turn.framer.delta(turn.block, u.content.text);
+      turn.framer.delta(turn.block, text);
     }
   },
   request: requested,
   // The App's bubble of each prompt Baton sent is that prompt's row, in order.
   row(turn, row) {
     if (row.type === 'user' && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
-    if (row.type === 'assistant') acp.stopBlock(turn);
+    if (row.type === 'assistant') { stored(turn, row.content.filter((b) => b.type === 'text').map((b) => b.text).join('')); acp.stopBlock(turn); }
   },
   result: (stop) => ({ is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' }),
   // The lock snapshot may predate the exit of the turn's own host.
