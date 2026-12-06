@@ -4,7 +4,7 @@
 
 Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.
 
-https://github.com/user-attachments/assets/477bb2dd-dd1b-45d1-bc6c-3d8f6c432bf1
+https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
 
 Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de tus agentes de programación en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
