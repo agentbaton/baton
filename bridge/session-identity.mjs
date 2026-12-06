@@ -64,8 +64,9 @@ export function projectHashCandidatesFromCwd(cwd) {
   return [normalizeProjectHash(hashPath(path.resolve(cwd)))];
 }
 
-export function projectHashFromCwd(cwd, claudeProjectsRoot) {
-  cwd = projectCwdFromCwd(cwd);
+// fold: a git worktree maps to its main checkout's project (Claude keeps the worktree's own: fold false).
+export function projectHashFromCwd(cwd, claudeProjectsRoot, fold = true) {
+  if (fold) cwd = projectCwdFromCwd(cwd);
   const candidates = projectHashCandidatesFromCwd(cwd);
   if (!candidates.length) return '';
   if (claudeProjectsRoot) {

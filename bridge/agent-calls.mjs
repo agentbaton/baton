@@ -144,7 +144,8 @@ async function run(req, onStarted, onClose) {
   } else {
     if (!req.runtime) return { error: '--runtime or --session is required.' };
     const cwd = req.worktree ? await worktree(req.cwd, req.worktree) : req.cwd;
-    msg = { projectHash: projectHashFromCwd(cwd, CLAUDE_PROJECTS), runtime: req.runtime, cwd, workCwd: req.worktree ? cwd : undefined };
+    // The child starts in this exact folder: the project hash folds a worktree into its main checkout.
+    msg = { projectHash: projectHashFromCwd(cwd, CLAUDE_PROJECTS), runtime: req.runtime, cwd, workCwd: cwd };
   }
   let closed = false;
   onClose(() => { closed = true; });
@@ -154,7 +155,9 @@ async function run(req, onStarted, onClose) {
   const session = result.sessionId || msg.sessionId;
   const linked = !msg.sessionId && caller;
   if (linked) {
-    const childProject = deps.index.cwdProject(msg.cwd);
+    // Claude files a Session under its own folder's project, worktree or not; the others under the folded one.
+    const childProject = parseStorageSessionId(session).runtime === 'claude'
+      ? projectHashFromCwd(msg.cwd, CLAUDE_PROJECTS, false) : deps.index.cwdProject(msg.cwd);
     agentLinks.add({ child: session, childProject, parent: caller.sessionId, parentProject: caller.project, turnId });
     deps.threadsChanged?.(caller.sessionId, caller.project);
   }

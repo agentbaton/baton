@@ -1229,7 +1229,7 @@ async function handleSendMessage(
   runtime,
   takeover,
   expectedWriterPid,
-  workCwd, // `baton agent run --worktree`: the project hash folds a worktree into its main checkout
+  workCwd, // `baton agent run`: the caller's exact folder (the project hash folds a worktree into its main checkout)
 ) {
   if (!text) return;
   if (!sessionId && !projectHash) return;
