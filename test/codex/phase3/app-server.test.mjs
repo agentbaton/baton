@@ -204,6 +204,24 @@ test('managed socket failure falls back to a stdio app-server', async (t) => {
   ]);
 });
 
+test('without a user daemon the client joins the private server; its failure falls back to stdio', async (t) => {
+  const appServer = await fakeUnixAppServer(t);
+  const homes = [];
+  const shared = new CodexAppServerClient({ socketPath: false, codexHomes: ['/h'], requestTimeout: 1000, spawnFn() { throw new Error('no stdio'); },
+    privateServer: async (home) => { homes.push(home); return appServer.socketPath; } });
+  t.after(() => shared.stop());
+  const started = shared.start();
+  appServer.send({ id: (await waitForMessage(appServer, (m) => m.method === 'initialize')).id, result: {} });
+  await started;
+  assert.deepEqual(homes, ['/h']);
+  const proc = fakeProcess();
+  const fallback = new CodexAppServerClient({ socketPath: false, spawnFn: () => proc, privateServer: async () => { throw new Error('old codex'); } });
+  t.after(() => fallback.stop());
+  const spawned = fallback.start();
+  proc.stdout.write(`${JSON.stringify({ id: (await waitForWrite(proc, 'initialize')).id, result: {} })}\n`);
+  await spawned;
+});
+
 test('Windows Codex cmd shim is spawned through the shell with Node on PATH', async (t) => {
   const proc = fakeProcess();
   let call;

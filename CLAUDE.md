@@ -47,8 +47,13 @@ Brand name "Baton" is only in user-facing places. Internal code uses generic nam
   updates to subscribers with the same watermark semantics as Claude.
 - Codex rollout-only status updates support `running`/`completed`; interaction resume recovers
   daemon-owned approval waits even though the startup catalog cannot infer them from JSONL alone.
-- Codex Phase 3 interaction prefers the managed app-server Unix WebSocket when present and falls
-  back to `codex app-server --stdio`: existing Sessions use `thread/resume` + `turn/start`; new
+- Codex Phase 3 interaction prefers the user's app-server daemon socket (`app-server-control.sock`,
+  never started/stopped by Baton); without one (macOS/Linux) all clients of a `CODEX_HOME` share Baton's
+  private `codex -c thread_unload_delay_secs=1 app-server --listen unix://~/.baton-bridge/codex-server/<hash>.sock`
+  (`codex-private-server.mjs`: user's CLI version, outside the path the TUI joins, detached so Bridge
+  restarts keep its turns, stopped 60 s after the last connection with no loaded thread, at idle Bridge
+  exit and device removal; never a takeover target). Windows / no `--listen` / failed start fall back to
+  `codex app-server --stdio` per client (logged, retried after 10 min). Details: `docs/codex.md`. Existing Sessions use `thread/resume` + `turn/start`; new
   Sessions use `thread/start` + `turn/start`. A resumed active turn is adopted so pending approvals
   and later deltas keep streaming; a new user turn waits in the same per-session queue.
 - Codex and Claude share `StreamFramer`: first delta is immediate, later deltas use the same 50ms

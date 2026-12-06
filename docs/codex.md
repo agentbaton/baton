@@ -21,8 +21,28 @@ Completed:
 - Existing Codex Sessions send messages through app-server `thread/resume` + `turn/start`.
 - New Codex Sessions run `thread/start` and the first `turn/start` back to back on the same
   cwd-scoped app-server client.
-- When a Codex managed daemon is detected, the Bridge reuses the same app-server through its
-  Unix WebSocket socket; it only falls back to a standalone `app-server --stdio` when there is no daemon or the connection fails.
+- When the user runs a Codex daemon (`$CODEX_HOME/app-server-control/app-server-control.sock`, which the
+  TUI itself starts by default since `daemon_auto_start`), the Bridge reuses it through its Unix WebSocket
+  socket and never starts, restarts or stops it.
+- Without one (macOS/Linux), every Codex client of one `CODEX_HOME` shares Baton's private app-server
+  (`bridge/codex-private-server.mjs`): `codex -c thread_unload_delay_secs=1 app-server --listen
+  unix://~/.baton-bridge/codex-server/<hash>.sock`, the user's own CLI version, no package copy and no
+  auto-update. The socket is outside `app-server-control/`, so the TUI never joins it and keeps its own
+  environment. A thread unloads 1 s after its last subscriber, which releases its writer lock for the TUI.
+  - Lifetime: started on the first send / create / command list / rename / delete (observing a Session never
+    starts it), detached so a Bridge restart or update does not interrupt its turns (the next Bridge adopts
+    them through `observePermissions`). It stops 60 s after the last Baton connection once no thread is
+    loaded, at Bridge exit when idle, at device removal, and after a crash it is started again by the next
+    request. Its pid + start time are in `codex-server/<hash>.json`, its stderr in `<hash>.log`.
+  - Version and config: `config.toml` edits apply to the next thread as before (Codex reads it per thread).
+    When the Codex CLI file changes (update), the next connection restarts the server once it is idle, so
+    the next turn runs the new version, as a per-turn stdio process did; a running turn keeps the old one.
+  - Windows, a Codex without `--listen unix://`, or a failed start fall back to one `app-server --stdio`
+    per client and log once; a failed start is not retried for 10 minutes for the same binary.
+  - A writer conflict with the private server is never a takeover (it serves every Session): the resume
+    is retried while the idle thread unloads.
+- Connections use the socket's real path (Codex links it under `/tmp`), so a long `CODEX_HOME` stays
+  within the Unix socket path limit.
 - After reusing the daemon, an already loaded active turn is adopted as the current stream and its pending approvals are replayed;
   newly sent messages are queued to start after that turn completes, and later deltas still use the full streaming path.
 - When an existing Codex Session is opened, the Bridge runs a passive `thread/resume` on threads
@@ -39,8 +59,10 @@ Completed:
   receives only its own answer; `answerText` remains the fallback for older Apps.
 - Form schemas MCP does not support degrade to three ordinary approval options, as in the TUI; Baton has not implemented AppLink
   install/auth UI, so `openai/form`, URL, and tool suggestion are safely `decline`d.
-- Each active thread uses a temporary app-server client lease; managed daemon mode only closes that connection,
-  and only the stdio fallback exits the standalone process and releases the writer.
+- Each active thread uses a temporary app-server client lease; daemon and private-server mode only close that
+  connection, and only the stdio fallback exits the standalone process and releases the writer.
+- A message sent into an adopted turn that is still inside a long tool call reads the turn id with
+  `thread/read` before `turn/steer` (no event has carried it yet).
 - When an external standalone Codex TUI holds the writer with an unfinished turn, after explicit Web confirmation the Bridge can safely terminate that
   holder, retry resume, and send; when the TUI only holds the lock while idle it is terminated and resumed automatically; cancel neither terminates the running
   process nor sends the message.
@@ -115,7 +137,8 @@ Phase 3 existing-Session interaction path:
 | File | Responsibility |
 |---|---|
 | `bridge/interaction-adapter.mjs` | Defines and validates the runtime interaction interface |
-| `bridge/codex-app-server.mjs` | managed Unix WebSocket/stdio app-server transport, handshake, request pairing, and reverse requests |
+| `bridge/codex-app-server.mjs` | daemon / private-server Unix WebSocket and stdio app-server transport, handshake, request pairing, and reverse requests |
+| `bridge/codex-private-server.mjs` | Baton's shared app-server per `CODEX_HOME` when no user daemon runs: start, idle stop, records |
 | `bridge/codex-interaction.mjs` | daemon reuse, writer lease, turn, structured Skills, native commands, interrupt, approvals, and per-Session queueing |
 | `bridge/codex-writer.mjs` | active-writer detection, standalone TUI holder validation, and safe termination after confirmation |
 | `bridge/stream-framer.mjs` | Immediate first frame, 50ms batching, and turn-level `seq` shared by Claude/Codex |
