@@ -255,7 +255,8 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     let out = null;
     const lines = result != null ? resultText(result).trim().split('\n') : [];
     try { out = JSON.parse(lines[lines.length - 1] || ''); } catch {}
-    if (!out || typeof out !== 'object') out = null; // e.g. `…; echo $?` ends with a number
+    // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
+    if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
     const session = out?.session || option('session');
     const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
     const label = runtimeInfo(runtime).short;
