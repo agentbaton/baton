@@ -144,7 +144,7 @@ async function run(req, onStarted, onClose) {
   } else {
     if (!req.runtime) return { error: '--runtime or --session is required.' };
     const cwd = req.worktree ? await worktree(req.cwd, req.worktree) : req.cwd;
-    msg = { projectHash: projectHashFromCwd(cwd, CLAUDE_PROJECTS), runtime: req.runtime, cwd };
+    msg = { projectHash: projectHashFromCwd(cwd, CLAUDE_PROJECTS), runtime: req.runtime, cwd, workCwd: req.worktree ? cwd : undefined };
   }
   let closed = false;
   onClose(() => { closed = true; });

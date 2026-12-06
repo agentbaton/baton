@@ -1189,7 +1189,8 @@ function agentSend(msg) {
   return new Promise((resolve) => {
     _sendRequests.set(msg.turnId, [...(_sendRequests.get(msg.turnId) || []), { resolve }]);
     _clientTurnsInFlight.add(msg.turnId);
-    _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime))
+    _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime,
+      undefined, undefined, msg.workCwd))
       .catch((error) => settleSendRequests({ sessionId: msg.sessionId, requestId: msg.requestId, turnId: msg.turnId, ok: false, error: error.message }))
       .finally(() => _clientTurnsInFlight.delete(msg.turnId));
   });
@@ -1228,6 +1229,7 @@ async function handleSendMessage(
   runtime,
   takeover,
   expectedWriterPid,
+  workCwd, // `baton agent run --worktree`: the project hash folds a worktree into its main checkout
 ) {
   if (!text) return;
   if (!sessionId && !projectHash) return;
@@ -1263,7 +1265,7 @@ async function handleSendMessage(
     return;
   }
   let routedText = resolved;
-  let projectCwd = typeof projectHash === 'string' && projectHash
+  let projectCwd = !sessionId && workCwd ? workCwd : typeof projectHash === 'string' && projectHash
     ? projectHashToPath(projectHash)
     : null;
 
