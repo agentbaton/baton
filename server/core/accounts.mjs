@@ -6,7 +6,7 @@ import { HTTPError, compareDigest, length, nowInt, pattern, sha256, tokenUrlsafe
 export const LINK_SECONDS = 900; // pairing codes and Setup's start token (Start URL, QR code, install command)
 const MAX_BRIDGES = 10;
 const GONE = 'This code is used or expired.';
-const LINK_GONE = 'This link is no longer valid. On a signed-in device, open Settings → Start URL for a new one.';
+const LINK_GONE = 'Link expired. Open Settings → Start URL on a signed-in device.';
 const COLLECT_SECONDS = 60; // an approved computer code stays collectable this long past its expiry (RFC 8628 polling)
 const REGISTER_MARGIN = 30; // a new account needs this long left on its computer's code, for the approval that follows
 const required = { required: true };
