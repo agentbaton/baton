@@ -48,6 +48,8 @@ export function codexPlanRequest(turnId, plan) {
         },
       },
       requires_user_interaction: true,
+      // An offer after a finished turn, not a wait: the Session stays Done and does not hold updates.
+      sync_status: false,
     },
   };
 }

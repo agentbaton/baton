@@ -1362,7 +1362,7 @@ test('Codex extraction drops proposed_plan tag lines', () => {
     fs.writeFileSync(target, JSON.stringify({ type: 'response_item', timestamp: '2026-12-06T00:00:00.000Z',
       payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] } }));
     assert.deepEqual(extractCodexMessages(target, SESSION_ID).messages[0].content,
-      [{ type: 'text', text: 'Here it is.\n# Plan\n1. Step\n' }]);
+      [{ type: 'text', text: 'Here it is.\n# Plan\n1. Step' }]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

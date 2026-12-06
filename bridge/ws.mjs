@@ -452,7 +452,15 @@ function controlDetail(p) {
 
 export function pendingInteractionDetail(sessionId) {
   const pending = _pendingControl.current(sessionId);
-  return pending ? controlDetail(pending) : null;
+  return pending && !pending.input?.codexPlan ? controlDetail(pending) : null;
+}
+
+// A later turn on the Session (Baton's or another client's) makes the plan offer stale.
+export function dropCodexPlanPrompt(sessionId) {
+  const pending = _pendingControl.current(sessionId);
+  if (!pending?.input?.codexPlan) return false;
+  dismissPendingControl(sessionId, pending.requestId);
+  return true;
 }
 
 function permissionKind(p) {
@@ -637,7 +645,8 @@ function handleClaudeHookRequest(input, reply) {
 
 // Sessions a restart would cut short: a turn (any runtime), an unanswered question, a background task.
 export function busySessions() {
-  const ids = new Set([..._activeTurns.sessions.keys(), ..._pendingControl.sessions.keys()]);
+  const ids = new Set([..._activeTurns.sessions.keys(),
+    ...[..._pendingControl.sessions.keys()].filter((id) => !_pendingControl.current(id)?.input?.codexPlan)]);
   for (const proc of _pool.procs.values()) if (proc.busy || proc.backgroundTasks > 0) ids.add(proc.sessionId || proc.key);
   return [...ids];
 }
@@ -1519,7 +1528,7 @@ export function createStreamCallbacks(sessionId, turnId, cwd, ack, options = {})
         if (options.syncStatus !== false) {
           syncInteractionStatus(
             sessionId,
-            _pendingControl.has(sessionId) ? 'needs_input' : liveTurn.isEnded() ? 'completed' : 'running',
+            _pendingControl.current(sessionId)?.syncStatus ? 'needs_input' : liveTurn.isEnded() ? 'completed' : 'running',
             controlDetail(_pendingControl.current(sessionId)),
             options.runtime,
           );
