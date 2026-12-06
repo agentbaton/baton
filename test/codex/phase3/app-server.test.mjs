@@ -215,7 +215,7 @@ test('without a user daemon the client joins the private server; its failure fal
   await started;
   assert.deepEqual(homes, ['/h']);
   const proc = fakeProcess();
-  const fallback = new CodexAppServerClient({ socketPath: false, spawnFn: () => proc, privateServer: async () => { throw new Error('old codex'); } });
+  const fallback = new CodexAppServerClient({ bin: '/fake/codex', socketPath: false, spawnFn: () => proc, privateServer: async () => { throw new Error('old codex'); } });
   t.after(() => fallback.stop());
   const spawned = fallback.start();
   proc.stdout.write(`${JSON.stringify({ id: (await waitForWrite(proc, 'initialize')).id, result: {} })}\n`);
