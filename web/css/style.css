@@ -556,7 +556,7 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 }
 .tool-value.clamp { max-height: 5.2em; overflow: hidden; cursor: pointer; }
 /* `baton agent run` card (tool.js renderAgentCall) */
-.tool-name .runtime-mark { margin-right: 4px; vertical-align: -2px; }
+.tool-name .runtime-mark, .agent-wake-head .runtime-mark { margin-right: 4px; vertical-align: -2px; }
 .agent-call-reply { white-space: pre-wrap; }
 .agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
