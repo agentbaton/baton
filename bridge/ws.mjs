@@ -650,7 +650,10 @@ export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
   if (!_claudeHookServer) {
-    _claudeHookServer = new ClaudeHookServer({ onRequest: handleClaudeHookRequest });
+    _claudeHookServer = new ClaudeHookServer({
+      onRequest: handleClaudeHookRequest,
+      onUpdate: (message, report) => (_checkUpdate ? _checkUpdate(!!message.now, report) : report({ state: 'skipped', reason: 'the Bridge is still starting' })),
+    });
     _claudeHookServer.start()
       .then(() => console.log('[hook] Claude relay ready'))
       .catch((error) => {

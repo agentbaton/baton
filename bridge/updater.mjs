@@ -1,8 +1,8 @@
 import fs from 'fs';
+import net from 'net';
 import os from 'os';
 import path from 'path';
-import { BRIDGE_HOME, bridgeCommand, restartService } from './config.mjs';
-import { BRIDGE_VERSION } from './version.mjs';
+import { claudeHookEndpoint } from './claude-hook.mjs';
 
 function removable(target) {
   try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
@@ -119,24 +119,42 @@ export function unmetNodeFloor(stage, current = process.versions.node) {
   return floor && rank(current) < rank(floor) ? floor : null;
 }
 
-export async function bridgeUpdateVersion({ server, apiKey }) {
-  const res = await fetch(`${server}/api/version`, { headers: { 'x-api-key': apiKey }, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const info = await res.json();
-  return info.bridgeVersion || info.version;
+export function updateMessage(result) {
+  switch (result?.state) {
+    case 'current': return [0, `Baton Bridge ${result.version} is up to date.`];
+    case 'updating': return [0, `Updating Baton Bridge ${result.from} → ${result.version}; it restarts now.`];
+    case 'busy': return [1, `Baton Bridge ${result.version} waits for ${result.turns} running turn(s); \`baton update --now\` updates now and ends them.`];
+    case 'skipped': return [1, `Baton Bridge update skipped: ${result.reason}`];
+    default: return [1, 'The Baton Bridge did not answer.'];
+  }
 }
 
-// `baton update`: a newer version is installed by the service's own startup check, so this only restarts it.
-export async function runUpdate({ home = BRIDGE_HOME, restart = restartService } = {}) {
-  let config;
-  try { config = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch {}
-  if (!config?.server || !config.apiKey) throw new Error(`This computer has not joined an account yet: run \`${bridgeCommand('pair')}\`.`);
-  const version = await bridgeUpdateVersion(config).catch((error) => { throw new Error(`Could not reach ${config.server}: ${error.message}`); });
-  if (!version || version === 'dev' || version === BRIDGE_VERSION) {
-    console.log(`Baton Bridge ${BRIDGE_VERSION} is up to date.`);
-    return 0;
-  }
-  restart();
-  console.log(`Updating Baton Bridge ${BRIDGE_VERSION} → ${version}; it restarts now.`);
-  return 0;
+// `baton update [--now]`: the running Bridge runs its own update check (bridge.mjs checkUpdate) and answers here.
+export function runUpdate(now = false, endpoint = claudeHookEndpoint()) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection(endpoint);
+    let buffer = '';
+    let connected = false;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      const [code, text] = connected ? updateMessage(result) : [1, 'The Baton Bridge is not running.'];
+      (code ? console.error : console.log)(text);
+      resolve(code);
+    };
+    socket.setEncoding('utf8');
+    socket.on('connect', () => { connected = true; socket.write(`${JSON.stringify({ type: 'bridge_update', now })}\n`); });
+    socket.on('data', (chunk) => {
+      buffer += chunk;
+      const newline = buffer.indexOf('\n');
+      if (newline === -1) return;
+      let result = null;
+      try { result = JSON.parse(buffer.slice(0, newline)); } catch {}
+      finish(result);
+    });
+    socket.on('end', () => finish(null));
+    socket.on('error', () => finish(null));
+  });
 }
