@@ -17,6 +17,7 @@ import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
 import { BRIDGE_HOME } from './config.mjs';
+import { agySkillArgs } from './agent-skill.mjs';
 import { SessionGrants } from './session-grants.mjs';
 import { projectHashToPath } from './session.mjs';
 
@@ -111,7 +112,7 @@ async function listModels() {
   for (const m of models.values()) configs.set(`${APPS[0]}:${m.value}`, [model, { id: 'thought_level', options: m.levels.sort((a, b) => rank(a) - rank(b)) }]);
 }
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
-const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
+const connect = (app, cwd) => acp.connect(cwd, (b) => ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app]), ...agySkillArgs(b)], { app });
 
 // One prompt (attached images as ACP image blocks). A prompt sent during the turn steers it: agy answers the
 // earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last returns.

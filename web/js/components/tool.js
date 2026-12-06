@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { layoutPixels } from '../page-zoom.js';
 import { loadingSpinner } from './loading.js';
+import { runtimeInfo } from '../runtimes.js';
 import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSource } from '../tool-details.js';
 
 // Tool rendering: Bash, Read, Edit, Write, Grep, Glob, etc.
@@ -245,8 +246,35 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return '';
   }
 
+  // `baton agent run|wait` (bridge/agent-cli.mjs): the agent it handed work to, the task and that agent's reply.
+  // At the start of the command (after an optional `cd … &&` and env assignments), not quoted inside another one.
+  const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait)\b([\s\S]*)$/;
+  function renderAgentCall(cmd, result) {
+    const [, verb, rest] = cmd.match(AGENT_CALL);
+    const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
+    let out = null;
+    const lines = result != null ? resultText(result).trim().split('\n') : [];
+    try { out = JSON.parse(lines[lines.length - 1] || ''); } catch {}
+    const session = out?.session || option('session');
+    const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
+    const label = runtimeInfo(runtime).short;
+    const task = rest.replace(/--(runtime|session|worktree|timeout)[=\s]+["']?[^\s"']+["']?/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
+    const status = out?.error || (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
+    const open = session ? `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session))})">Open ${esc(label)} session ›</button>` : '';
+    return {
+      agentCall: true,
+      name: label,
+      nameHtml: `${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}`,
+      desc: task || session,
+      status,
+      body: (out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '') + open,
+      collapsible: (out?.reply || '').length > 500,
+    };
+  }
+
   function renderBash(input, result) {
     const cmd = input.command || input.cmd || JSON.stringify(input);
+    if (AGENT_CALL.test(cmd)) return renderAgentCall(cmd, result);
     const actions = result?.codexCommandActions || input.codexCommandActions;
     const summary = codexCommandSummary(actions) || input.description || '';
     const elevated = input.sandbox_permissions === 'require_escalated';
@@ -1064,7 +1092,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const info = codexMcp
       ? renderCodexMcp(input, toolResult)
       : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
-    if (runtime === 'codex') info.name = codexToolName(name, input, toolResult);
+    if (runtime === 'codex' && !info.agentCall) info.name = codexToolName(name, input, toolResult);
     const imagesHtml = resultImages(toolResult);
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
@@ -1114,7 +1142,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return `<div class="${baseHeaderClass}"${headerAttrs}>
         ${chevronHtml}
         ${info.badge ? `<span class="tool-source">${PLUG_SVG}${esc(info.badge)}</span>` : ''}
-        <span class="tool-name">${esc(info.name)}</span>
+        <span class="tool-name">${info.nameHtml || esc(info.name)}</span>
         ${descHtml}
         ${elevatedHtml}
         ${statusHtml}

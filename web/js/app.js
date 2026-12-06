@@ -814,7 +814,7 @@ function renderAgentThreadsModal() {
     if (nickname && role) identity = nickname + ' [' + role + ']';
     else if (nickname) identity = nickname;
     else if (role) identity = '[' + role + ']';
-    else identity = 'Agent';
+    else identity = thread.runtime && thread.runtime !== byId.get(state.rootSessionId)?.runtime ? runtimeLabel(thread.runtime) : 'Agent';
     var pathName = String(thread.agentPath || '').split('/').filter(Boolean).pop() || '';
     pathName = pathName.replace(/[_-]+/g, ' ');
     var name = thread.preview || state.rootSessionPreview || 'Main';
@@ -838,13 +838,15 @@ function renderAgentThreadsModal() {
     }
     var selected = thread.sessionId === state.activeThreadId;
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
+    var mainRuntime = byId.get(state.rootSessionId)?.runtime;
+    var icon = !isMain && thread.runtime && thread.runtime !== mainRuntime ? runtimeIcon(thread.sessionId, thread.runtime) : '';
     return '<button class="agent-thread-row' + (selected ? ' selected' : '') + '"'
       + ' type="button" data-session-id="' + esc(thread.sessionId) + '"'
       + ' style="--agent-indent:' + indent + '"'
       + ' onclick="switchAgentThread(this.dataset.sessionId)">'
       + connectorHtml(indent, ancestorOpen.slice(0, indent - 1), isLast)
       + '<span class="agent-thread-copy"><span class="agent-thread-title">'
-      + '<strong>' + esc(name) + '</strong>'
+      + '<strong>' + icon + esc(name) + '</strong>'
       + '<span class="badge ' + statusClass(thread.status) + '">'
       + esc(statusLabel(thread.status)) + '</span></span>'
       + '<span class="agent-thread-meta"><small>' + esc(metaParts.join(' · ')) + '</small>'
@@ -937,6 +939,12 @@ function closeAgentThreadsModal() {
   }
   box.addEventListener('transitionend', finishClose);
   fallbackTimer = setTimeout(finishClose, 320);
+}
+
+// A Session a `baton agent run` started (its "Handed to" card): its thread when listed, else opened under this root.
+function openLinkedSession(sessionId) {
+  if (state.sessionThreads.some(function (thread) { return thread.sessionId === sessionId; })) return switchAgentThread(sessionId);
+  loadMessages(sessionId, '', { rootSessionId: state.rootSessionId, rootSessionPreview: state.rootSessionPreview, preserveThreads: true });
 }
 
 function switchAgentThread(sessionId) {
@@ -2495,7 +2503,7 @@ Object.assign(window, {
   browseNewProjectPath, newProjectParentDirectory, onNewProjectPathInput,
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
-  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread,
+  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

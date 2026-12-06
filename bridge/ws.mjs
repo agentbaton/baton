@@ -59,6 +59,9 @@ import {
   resolvedControlActivity,
 } from './permission-queue.mjs';
 import { ClaudeHookServer } from './claude-hook.mjs';
+import { agentCallEvent, configureAgentCalls, probeSkillFlags, startAgentServer } from './agent-calls.mjs';
+import { claudeSkillArgs, enabled as agentCallsEnabled, removeSkills, setEnabled as setAgentCalls } from './agent-skill.mjs';
+import { agentLinks } from './agent-links.mjs';
 import { ActiveTurnRegistry } from './active-turn-registry.mjs';
 import { batonSessions } from './presence.mjs';
 import { LiveExecutionStream } from './live-execution-stream.mjs';
@@ -118,6 +121,7 @@ const _pool = new ClaudePool({
     syncPoolStatus(sessionId, 'completed');
   },
   onControlRequest: (sessionId, req) => queuePermissionRequest(sessionId, req),
+  extraArgs: (bin) => claudeSkillArgs(bin),
 });
 export const _grants = new SessionGrants();
 const _claudeRuntime = getRuntimeAdapter('claude');
@@ -186,6 +190,7 @@ function replayTurns(sessionId, caller) {
 }
 const CLIENT_TURN_ACK_LIMIT = 5000;
 let _claudeHookServer = null;
+let _agentServer = null;
 let _projectFilesModule = null;
 let _gitStatusModule = null;
 let _sharedTerminals = null;
@@ -649,6 +654,13 @@ export function setUpdateChecker(checkUpdate) {
 export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
+  if (!_agentServer) {
+    configureAgentCalls({ index: sessionIndex, send: agentSend, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
+    _agentServer = startAgentServer();
+    // The skill text is this version's: rewrite the copies of a computer that has agent calls on.
+    try { if (agentCallsEnabled()) setAgentCalls(true); } catch (error) { console.error(`[agent] skill not refreshed: ${error.message}`); }
+    probeSkillFlags();
+  }
   if (!_claudeHookServer) {
     _claudeHookServer = new ClaudeHookServer({ onRequest: handleClaudeHookRequest });
     _claudeHookServer.start()
@@ -689,6 +701,7 @@ export function wsSend(data) {
   if (data?.sessionId && SESSION_EVENTS.has(data.action)) {
     // Session events go to the Apps subscribed to them, never through the server.
     rememberTurnEvent(data);
+    agentCallEvent(data);
     _directRpc?.publish(data);
     return true;
   }
@@ -1027,6 +1040,7 @@ async function handleMessage(msg) {
       }
       uninstallBridge();
       stopPrivateServers();
+      try { removeSkills(); } catch {}
       console.log(msg.action === 'account_deleted' ? '[ws] the Baton account was deleted and autostart is off; run the install command again to start a new one'
         : '[ws] this device was removed from Baton and autostart is off; run a new install command from Setup to add it again');
       // falls through: stop exactly like a replaced Bridge
@@ -1119,7 +1133,7 @@ function checkApps(alert, sealed) {
   rpc.publish({ action: 'notify_check', ...alert }, [...targets]);
   return targets.size > 0;
 }
-configureNotifier({ post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
+configureNotifier({ isLinkedChild: (sessionId, project) => !!agentLinks.parentOf(project, sessionId), post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
   viewWait: () => (_directRpc?.relay ? 2000 : 3000), // AWS: notify_seen takes two Lambda-routed hops
   notifyKey: () => _directRpc?.keys?.notifyKey });
 setTransferKeys(() => _directRpc?.keys?.files() || null);
@@ -1127,6 +1141,14 @@ setTransferAccess(() => {
   if (!_directRpc) throw new Error('File storage is unavailable');
   return _directRpc.storageAccess();
 });
+
+// A `baton agent run` linked a new Session to its caller: the caller's pages refresh their thread list.
+function publishLinkedThreads(sessionId, project) {
+  const row = sessionIndex.answerRows(project).find((r) => r.sessionId === sessionId);
+  if (!row) return;
+  _directRpc?.publish({ action: 'session_threads_changed', deviceName: _config?.deviceName || '',
+    roots: [{ projectHash: project, rootSessionId: sessionId, agentCount: row.agentCount }] }, _subscribers.targets(sessionId, { root: true }));
+}
 
 // A root's child counts changed: the pages showing that root refresh their thread list.
 onAgentCountUpdates((updates) => {
@@ -1162,10 +1184,21 @@ function requestSendMessage(msg, caller) {
   });
 }
 
+// A `baton agent run` (agent-calls.mjs): the same send, answered to the CLI instead of an App connection.
+function agentSend(msg) {
+  return new Promise((resolve) => {
+    _sendRequests.set(msg.turnId, [...(_sendRequests.get(msg.turnId) || []), { resolve }]);
+    _clientTurnsInFlight.add(msg.turnId);
+    _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime))
+      .catch((error) => settleSendRequests({ sessionId: msg.sessionId, requestId: msg.requestId, turnId: msg.turnId, ok: false, error: error.message }))
+      .finally(() => _clientTurnsInFlight.delete(msg.turnId));
+  });
+}
+
 function settleSendRequests(result) {
   for (const request of _sendRequests.get(result.turnId) || []) {
     // The sender watches the Session it sent to; for a new Session this is its first subscription.
-    if (result.ok && result.sessionId) _subscribers.add(result.sessionId, request.replyTo, request.deflate);
+    if (result.ok && result.sessionId && request.replyTo) _subscribers.add(result.sessionId, request.replyTo, request.deflate);
     request.resolve(result);
   }
   _sendRequests.delete(result.turnId);

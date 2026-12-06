@@ -31,20 +31,33 @@ export const NEEDS_POLLING = IS_WSL && CLAUDE_PROJECTS.startsWith('/mnt/');
 // every service start (a `pair` run only creates a missing one); if an update deleted that runtime it uses the user's `node`. cmd: one line, so a rewrite during
 // the run leaves no tail; `call` expands ERRORLEVEL after node exits. The hint is the PowerShell form (cmd: %USERPROFILE%).
 const CLI_LAUNCHERS = {
-  sh: (node) => ['#!/bin/sh', 'dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1',
-    `node='${node.replaceAll("'", "'\\''")}'`, '[ -x "$node" ] || node=node', 'exec "$node" "$dir/bridge.mjs" "$@"', ''].join('\n'),
+  // The directory is written in: `baton` on PATH is a link, so "$0" names the link, not this file.
+  sh: (node, dir) => ['#!/bin/sh', `dir='${dir.replaceAll("'", "'\\''")}'`,
+    `node='${node.replaceAll("'", "'\\''")}'`, '[ -x "$node" ] || node=node',
+    '[ "$1" = agent ] && exec "$node" "$dir/agent-cli.mjs" "$@"', 'exec "$node" "$dir/bridge.mjs" "$@"', ''].join('\n'),
   cmd: (node) => ['@echo off', 'setlocal', `set "BATON_NODE=${node.replaceAll('%', '%%')}"`, 'if not exist "%BATON_NODE%" set "BATON_NODE=node"',
+    'if "%~1"=="agent" "%BATON_NODE%" "%~dp0agent-cli.mjs" %* & call exit /b %%ERRORLEVEL%%',
     '"%BATON_NODE%" "%~dp0bridge.mjs" %* & call exit /b %%ERRORLEVEL%%', ''].join('\r\n'),
 };
 
+const pathDirs = (home = os.homedir()) => [path.join(home, '.local', 'bin'), path.join(home, 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
+
+// `baton` on PATH for computers installed before the install scripts did it: only into an existing ~/.local/bin,
+// never over another `baton`.
+export function linkCliLauncher(file, platform = process.platform) {
+  if (platform === 'win32') return;
+  const dir = pathDirs()[0];
+  try { if (fs.statSync(dir).isDirectory() && !fs.lstatSync(path.join(dir, 'baton'), { throwIfNoEntry: false })) fs.symlinkSync(file, path.join(dir, 'baton')); } catch {}
+}
+
 export function bridgeCommand(args, platform = process.platform) {
-  return platform === 'win32' ? `~\\.baton-bridge\\baton.cmd ${args}` : `~/.baton-bridge/baton ${args}`;
+  return `baton ${args}` + (platform === 'win32' ? ` (or ~\\.baton-bridge\\baton.cmd ${args})` : ` (or ~/.baton-bridge/baton ${args})`);
 }
 
 export function writeCliLauncher(home = BRIDGE_HOME, platform = process.platform, ifMissing = false) {
   const file = path.join(home, platform === 'win32' ? 'baton.cmd' : 'baton');
   if (ifMissing && fs.existsSync(file)) return file;
-  fs.writeFileSync(file, CLI_LAUNCHERS[platform === 'win32' ? 'cmd' : 'sh'](process.execPath), { mode: 0o755 });
+  fs.writeFileSync(file, CLI_LAUNCHERS[platform === 'win32' ? 'cmd' : 'sh'](process.execPath, home), { mode: 0o755 });
   if (platform !== 'win32') fs.chmodSync(file, 0o755);
   return file;
 }
@@ -151,6 +164,10 @@ export function uninstallBridge({ platform = process.platform, home = os.homedir
     run('schtasks', ['/Delete', '/TN', 'Baton Presence', '/F']);
   }
   fs.rmSync(path.join(home, '.baton-bridge', 'config.json'), { force: true });
+  // The `baton` links / PATH entry the install scripts added (agent-calls skill copies: ws.mjs).
+  const launcher = path.join(home, '.baton-bridge', 'baton');
+  for (const dir of pathDirs(home)) { try { if (fs.readlinkSync(path.join(dir, 'baton')) === launcher) fs.rmSync(path.join(dir, 'baton')); } catch {} }
+  if (platform === 'win32') run('powershell', ['-NoProfile', '-Command', `$d='${path.join(home, '.baton-bridge').replaceAll("'", "''")}'; $p=[Environment]::GetEnvironmentVariable('Path','User'); [Environment]::SetEnvironmentVariable('Path', (@($p -split ';' | Where-Object { $_ -and $_ -ne $d }) -join ';'), 'User')`]);
   // The Pi status extension the Bridge installed (pi-runtime.mjs).
   fs.rmSync(path.join(process.env.PI_CODING_AGENT_DIR || path.join(home, '.pi', 'agent'), 'extensions', 'baton-bridge-status.js'), { force: true });
 }

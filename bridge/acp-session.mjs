@@ -36,7 +36,9 @@ export function acpSessions(rt, o) {
   function connect(cwd, args, fields) {
     const c = { key: `${rt}:${++spawned}`, ...fields, cwd };
     c.ready = (async () => {
-      const child = await sessionProcess(c.key, await o.bin(), args, { cwd });
+      const bin = await o.bin();
+      const child = await sessionProcess(c.key, bin, typeof args === 'function' ? args(bin) : args, { cwd });
+      c.pid = child.pid;
       c.rpc = new RpcStdio(child, { onNotify: (method, params) => notified(c, method, params), onRequest: (method, params) => o.request(c, method, params) });
       child.once('exit', () => {
         if (conns.get(c.id) === c) conns.delete(c.id);
@@ -183,5 +185,6 @@ export function acpSessions(rt, o) {
   });
 
   return { conns, drains, commands, connect, close, newTurn, stopBlock, begin, endTurn, ask, cancelAsks, drain, watcher,
-    interaction: { runtime: rt, owns: (id) => conns.has(id), isBusy: (id) => !!conns.get(id)?.turn, replyControl } };
+    interaction: { runtime: rt, owns: (id) => conns.has(id), isBusy: (id) => !!conns.get(id)?.turn, replyControl,
+      pidSession: (pid) => [...conns.values()].find((c) => c.pid === pid)?.id } };
 }
