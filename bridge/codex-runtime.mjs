@@ -66,7 +66,7 @@ async function deleteCodexHistory(sessionId, projectHash, context, ownsLiveSessi
     try {
       if (!clients.has(task.home)) {
         const client = (context.createCodexClient || ((options) => new CodexAppServerClient(options)))({
-          codexHomes: [task.home], env: { ...process.env, CODEX_HOME: task.home }, requestTimeout: 10000,
+          codexHomes: [task.home], env: { ...process.env, CODEX_HOME: task.home }, requestTimeout: 10000, startPrivateServer: false,
         });
         clients.set(task.home, { client, ready: Promise.resolve().then(() => client.start?.()).catch(() => false) });
       }

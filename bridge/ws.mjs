@@ -21,6 +21,7 @@ import {
 import { forgetRuntimeBin, runtimeNotFoundMessage } from './runtime-bin.mjs';
 import { resolveCodexBin } from './runtime-capabilities.mjs';
 import { managedSocketPath } from './codex-app-server.mjs';
+import { stopPrivateServers } from './codex-private-server.mjs';
 import { parseStorageSessionId, runtimeDescriptor, storageSessionId } from './session-identity.mjs';
 import { SessionGrants } from './session-grants.mjs';
 import { getRuntimeAdapter, registerInstalledRuntimes, runtimeAdapters } from './runtime-registry.mjs';
@@ -1025,6 +1026,7 @@ async function handleMessage(msg) {
         break;
       }
       uninstallBridge();
+      stopPrivateServers();
       console.log(msg.action === 'account_deleted' ? '[ws] the Baton account was deleted and autostart is off; run the install command again to start a new one'
         : '[ws] this device was removed from Baton and autostart is off; run a new install command from Setup to add it again');
       // falls through: stop exactly like a replaced Bridge
