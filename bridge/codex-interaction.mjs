@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { CodexAppServerClient } from './codex-app-server.mjs';
+import { isPrivateServerPid, stopIdlePrivateServers } from './codex-private-server.mjs';
 import {
   codexCompletedLiveMessages,
   codexPreviewBlocks,
@@ -527,12 +528,14 @@ export class CodexInteraction {
       const error = this.#activeWriterError(session, cause);
       if (error.code !== 'CODEX_ACTIVE_WRITER') throw error;
       const writer = error.writer || {};
+      // Baton's own server serves every Session: never stop it, it unloads an idle thread within 1 s.
+      const ours = isPrivateServerPid(writer.pid);
       const automaticTakeover = !options.takeover
         && writer.canTerminate
         && writer.pid
         && writer.status === 'completed';
-      if (!options.takeover && !automaticTakeover) throw error;
-      await this.writerController.terminate(
+      if (!ours && !options.takeover && !automaticTakeover) throw error;
+      if (!ours) await this.writerController.terminate(
         session.nativeSessionId,
         automaticTakeover ? writer.pid : Number(options.expectedWriterPid),
         automaticTakeover ? { requireIdle: true } : {},
@@ -674,6 +677,8 @@ export class CodexInteraction {
     for (let attempt = 0; attempt < 2; attempt++) {
       const active = session.active;
       if (!active) return this.#startTurn(session, inputTurn);
+      // An adopted turn inside a long tool call has sent no event carrying its id yet.
+      if (!active.turnId) await this.#bindInProgressTurn(session, active);
       if (!active.turnId) throw new Error('Codex active turn identity is not available yet.');
       try {
         await session.client.request('turn/steer', {
@@ -686,13 +691,7 @@ export class CodexInteraction {
         return;
       } catch (error) {
         if (error.code !== -32600 || !/no active turn|expected.*turn/i.test(error.message) || attempt) throw error;
-        const snapshot = await session.client.request('thread/read', {
-          threadId: session.nativeSessionId,
-          includeTurns: true,
-        });
-        const current = snapshot?.thread?.turns?.findLast((turn) => turn.status === 'inProgress');
-        if (current) this.#bindTurnId(active, current.id, true);
-        else if (session.active === active) {
+        if (!(await this.#bindInProgressTurn(session, active)) && session.active === active) {
           active.framer.finish();
           active.ended = true;
           this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
@@ -700,6 +699,13 @@ export class CodexInteraction {
         }
       }
     }
+  }
+
+  async #bindInProgressTurn(session, active) {
+    const snapshot = await session.client.request('thread/read', { threadId: session.nativeSessionId, includeTurns: true });
+    const current = snapshot?.thread?.turns?.findLast((turn) => turn.status === 'inProgress');
+    if (current) this.#bindTurnId(active, current.id, true);
+    return !!current;
   }
 
   async observePermissions(options) {
@@ -2279,6 +2285,7 @@ export class CodexInteraction {
       ...releases,
       ...[...clients].map((client) => client.stop()),
     ]);
+    await stopIdlePrivateServers();
   }
 
   #onExit(session, client, error) {

@@ -18,6 +18,7 @@ import { syncSessions, checkStopped, lastKnownStatus } from './sync.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { startRuntimeWatchers } from './runtime-watcher-registry.mjs';
 import { registerInstalledRuntimes } from './runtime-registry.mjs';
+import { sweepPrivateServers } from './codex-private-server.mjs';
 import { killLeftovers } from './turn-process.mjs';
 import { busySessions, closeTerminalsForUpdate, initWs, shutdownInteractions, setUpdateChecker } from './ws.mjs';
 import { BRIDGE_VERSION } from './version.mjs';
@@ -83,6 +84,7 @@ while (!CONFIG.wsUrl && !shuttingDown) {
 }
 killLeftovers();
 await registerInstalledRuntimes();
+sweepPrivateServers();
 initWs(CONFIG, { onSuperseded: () => shutdownBridge(0) });
 sessionIndex.statuses = lastKnownStatus;
 lastKnownStatus.onChange = () => sessionIndex.markStatus();
