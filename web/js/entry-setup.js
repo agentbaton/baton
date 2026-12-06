@@ -232,7 +232,7 @@ setNativeTabTitle('Settings');
   initSystemBack({ navigate: () => { leaveSetup(); return true; } });
 
   // One 15-minute code serves the three tabs, requested only when one is shown: with the API key a start
-  // token (the key never appears in them), for a paired App a one-use invite an online computer seals K into.
+  // token (the key never appears in them), for a paired App an invite (any number of devices until it expires) an online computer seals K into.
   var platform = /Win/.test(navigator.platform) ? 'windows' : 'unix';
   var tokenRequest = null;
 

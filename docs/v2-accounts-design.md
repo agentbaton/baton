@@ -72,7 +72,7 @@ devices queries `pk = ACCOUNT#<id>, begins_with(sk, 'TOKEN#')`.
 | `POST /api/account/recovery` | bridge token | `{joinSecret, keySealed, phraseSealed}` → `{ok}` | a new `R` after a removal; the first one is kept (§8) |
 | `POST /api/account/delete` | app token | `{}` → `{}` | §9 |
 | `POST /api/pair/create` | app token or API key or bridge token | `{kind:'app', sealed}` → `{code, expiresIn}` | sealed = K under `t` (§5) |
-| `POST /api/pair/claim` | none | `{code, deviceName}` → `{token, accountId, sealed}` | atomic delete of the PAIR row (`ReturnValues: ALL_OLD`) |
+| `POST /api/pair/claim` | none | `{code, deviceName}` → `{token, accountId, sealed}` | the PAIR row is read, not deleted: like a self-hosted Start URL, one App code signs in any number of devices until it expires (15 min) |
 | `POST /api/pair/start` | none | `{deviceName}` → `{code, poll}` | joining computer; `RATE#ip` ≤ 10 / hour |
 | `POST /api/pair/approve` | app token | `{code, sealed}` → `{}` | binds the PAIR row to the App's account; refuses when the account already has 3 Bridges (free tier, §10); API-key Apps may approve too (self-host) |
 | `POST /api/pair/wait` | none | `{code, poll}` → `{token, accountId, sealed}` or `{pending:true}` | long-poll up to 20 s; `poll` checked by hash; row deleted once read |

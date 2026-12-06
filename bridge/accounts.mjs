@@ -67,7 +67,7 @@ export async function join(config, { print = console.log, sleep = pause, fetchIm
   }
 }
 
-// A one-use link that adds a new App to this computer's account (`pair`, the App's `pair_invite`).
+// A link that adds new Apps to this computer's account until it expires (`pair`, the App's `pair_invite`).
 export async function createInvite(config) {
   const t = randomBytes(16);
   const code = pairCode(t);

@@ -6,6 +6,7 @@ import { HTTPError, compareDigest, length, nowInt, pattern, sha256, tokenUrlsafe
 export const LINK_SECONDS = 900; // pairing codes and Setup's start token (Start URL, QR code, install command)
 const MAX_BRIDGES = 10;
 const GONE = 'This code is used or expired.';
+const LINK_GONE = 'This link is no longer valid. On a signed-in device, open Settings → Start URL for a new one.';
 const COLLECT_SECONDS = 60; // an approved computer code stays collectable this long past its expiry (RFC 8628 polling)
 const REGISTER_MARGIN = 30; // a new account needs this long left on its computer's code, for the approval that follows
 const required = { required: true };
@@ -253,7 +254,11 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
 
   async function pairClaim({ body }) {
     need(body, 'code', 'deviceName');
-    return joined(await take(body.code, 'kind = :app', { ':app': 'app' }), 'app', body.deviceName, body.install);
+    // Like a self-hosted Start URL, an App code signs in any number of devices until it expires.
+    const row = (await table.getItem({ Key: await pairKey(body.code), ConsistentRead: true })).Item;
+    const by = row?.by && tokenKeys(row.accountId, row.by)[env.TOKENS_BY_ACCOUNT ? 1 : 0];
+    if (row?.kind !== 'app' || Math.trunc(row.ttl ?? 0) <= nowInt() || (by && !(await table.getItem({ Key: by })).Item)) throw new HTTPError(404, LINK_GONE);
+    return joined(row, 'app', body.deviceName, body.install);
   }
 
   async function pairStart({ body, ...request }) {
