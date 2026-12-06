@@ -4,7 +4,7 @@
 
 Pick up your coding-agent tasks on your phone, right where you left off on your computer.
 
-https://github.com/user-attachments/assets/fdbd8b3c-64aa-4545-80f4-f519b47dd33d
+https://github.com/user-attachments/assets/477bb2dd-dd1b-45d1-bc6c-3d8f6c432bf1
 
 Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
