@@ -510,11 +510,14 @@ template. S3 bucket / ECR repo / AWS account id are derived automatically by
   `CHECK_STOPPED_INTERVAL` (10 min). Candidates are running/needs_input entries in
   `lastKnownStatus`, matched to session-index roots; disappeared CC processes (`ps aux`) →
   `completed` (skips roster-active daemon agents + busy pool-owned sessions)
-- Watcher: fs.watch detects jsonl changes → pushes new rows to subscribers; reports metadata only on status change, new session, or ai-title
+- Watcher: fs.watch detects jsonl changes → pushes new rows to subscribers; reports metadata only on status change, new session, or ai-title.
+  It never reads a whole transcript: a `LineIndex` per file (16, LRU) scans only appended bytes and lines are read
+  through a 1 MB window (`watcher.mjs` `transcriptLines`); `countJsonlLines` counts newlines in 1 MB chunks.
 - Status cache: `lastKnownStatus` holds the last reported status per Session (`checkStopped` candidates; changes invalidate list answers)
 - Debounce: busy Map per session dedup fs.watch duplicate events
 - Line-number tracking per session (not UUID set), lightweight
-- Images: sharp compress 1280px JPEG (quality=90) → HEAD, then signed PUT to the transfer area
+- Images: sharp compress 1280px JPEG (quality=90) → HEAD, then signed PUT to the transfer area. sharp (~25 MB,
+  4 threads) loads on first use; the App's first `home` / `history` request starts loading it
   (remembered per process for a day) → store key in message
 
 ### Server
@@ -573,7 +576,8 @@ template. S3 bucket / ECR repo / AWS account id are derived automatically by
 - Block-level `truncated` means on-demand tool content, independently of transport
   truncation/recovery. A final structured input event replaces any incomplete
   streamed JSON preview when its block stops. `tool_details` reads original JSONL
-  in a worker with a single-file, file-version-keyed tool index and answers over the
+  in a worker with a single-file, file-version-keyed tool index (Claude: read in 1 MB chunks, only lines with a
+  tool or thinking block are parsed) and answers over the
   v2 direct RPC (`preview: true` returns the 500-character previews history pages omit). The frontend
   caches complete details per device/session/tool; missing expected output is
   retryable. Failed detail loads expand the available local preview. See

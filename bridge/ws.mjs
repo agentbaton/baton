@@ -7,7 +7,7 @@ import os from 'os';
 import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { githubStar } from './github-star.mjs';
-import { extractForApp, hasPendingImages, rowsWithImageKeys, synced, countJsonlLines } from './extract.mjs';
+import { extractForApp, hasPendingImages, preloadSharp, rowsWithImageKeys, synced, countJsonlLines } from './extract.mjs';
 import { toolPreviews } from './tool-preview.mjs';
 import {
   projectHashToPath,
@@ -50,7 +50,7 @@ import {
 } from './codex-commands.mjs';
 import { inspectCodexSession, resolveCodexSessionCwd } from './codex-session.mjs';
 import { mcpFormReply, mcpFormRequest } from './codex-interaction.mjs';
-import { updateSessionStatus, recentSessions } from './sync.mjs';
+import { updateSessionStatus, recentSessions, lastKnownStatus } from './sync.mjs';
 import { approveJoin, createInvite, renewRecovery } from './accounts.mjs';
 import { BRIDGE_VERSION } from './version.mjs';
 import {
@@ -149,10 +149,24 @@ function rememberTurnEvent(event) {
     if (_liveTurns.size > 64) _liveTurns.delete(_liveTurns.keys().next().value);
   }
   let turn = turns.get(event.turnId);
-  if (!turn) turns.set(event.turnId, turn = { events: [], bytes: 0 });
+  if (!turn) {
+    turns.set(event.turnId, turn = { events: [], bytes: 0, at: Date.now() });
+    for (const sessionId of _liveTurns.keys()) dropStaleTurns(sessionId, turn.at);
+  }
+  turn.at = Date.now();
   if (turn.bytes > REPLAY_LIMIT) return;
   turn.bytes += JSON.stringify(event).length;
-  turn.events = turn.bytes > REPLAY_LIMIT ? [] : [...turn.events, event];
+  if (turn.bytes > REPLAY_LIMIT) turn.events = [];
+  else turn.events.push(event);
+}
+
+// A turn that never got its stream_end: dropped once its Session is Done and it has been quiet for a while.
+const STALE_TURN_MS = 30 * 60 * 1000;
+function dropStaleTurns(sessionId, now = Date.now()) {
+  const turns = _liveTurns.get(sessionId);
+  if (!turns || lastKnownStatus.get(sessionId) !== 'completed') return;
+  for (const [turnId, turn] of turns) if (now - turn.at > STALE_TURN_MS) turns.delete(turnId);
+  if (!turns.size) _liveTurns.delete(sessionId);
 }
 
 // Which requests count against the Bridge's limit of reads that use the machine at once.
@@ -179,6 +193,7 @@ async function collectFrames(run, caller) {
 }
 
 function replayTurns(sessionId, caller) {
+  dropStaleTurns(sessionId);
   const events = [...(_liveTurns.get(sessionId)?.values() || [])].flatMap((turn) => turn.events);
   if (events.length) _directRpc?.publish({ action: 'turn_replay', sessionId, events }, [[caller.replyTo, { deflate: caller.deflate }]]);
 }
@@ -824,13 +839,14 @@ function connect() {
       limited: limitedRequest,
       streams: { terminal: terminalStream, preview: previewStream },
       handlers: {
-        home: async params => { await registerLateRuntimes(); historyService.warm(); return sessionIndex.home(params.revision); },
+        home: async params => { await registerLateRuntimes(); historyService.warm(); preloadSharp(); return sessionIndex.home(params.revision); },
         projects: params => sessionIndex.projects(params),
         sessions: params => sessionIndex.sessions(params),
         // Subscribing here, before the file is read, leaves no gap between the page and the pushes.
         // With `subscribe` this also does what opening with `subscribe` does, before the file is
         // read, so nothing falls between the page and the pushes.
         history: async (params, caller) => {
+          preloadSharp(); // the page may carry images to compress
           // A refresh of an open page only renews its lease; the replay and prompt are for opening.
           if (params.subscribe && _subscribers.has(params.sessionId, caller.replyTo)) _subscribers.add(params.sessionId, caller.replyTo, caller.deflate, params.rootSessionId);
           else if (params.subscribe) subscribeCaller(params, caller);
