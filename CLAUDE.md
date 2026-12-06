@@ -365,6 +365,13 @@ Done:
   ends the CLI with a `wait` hint. The caller is the Session whose agent-set variable names it (`CLAUDE_CODE_SESSION_ID`,
   `CODEX_THREAD_ID`, `OPENCODE_/HERMES_/PI_/DSH_/KIRO_/GROK_SESSION_ID`) and that has a Baton turn running, else the first
   ancestor pid an ACP runtime started (`pidSession`, Antigravity); variables a shared service inherited are not read.
+- `run --no-wait` returns at once; the child's `stream_end` wakes the caller with a `[Baton] <rt> finished (session …)` message
+  plus the reply (sent like any send, so a busy caller queues/steers it; also after the user interrupted the caller). While
+  such children run, the caller's Done does not alert (`holdsDone`), so the turn the last one wakes alerts once. Wakes live
+  in memory: a Bridge restart ends the children anyway. The App shows the wake as a compact bubble with "Open … session".
+  `stop --session` interrupts a Session the caller started (or one of its descendants) and drops its wake.
+- `run --model / --effort`: Claude as spawn flags (`_pool.sessionArgs`, as `/model`), Codex `thread/settings/update` before
+  the turn, Grok and Antigravity through their own `/model` / `/effort` (validated); other runtimes are refused.
 - Links (`agent-links.mjs`): append-only `~/.baton-bridge/agent-links/<child project>.jsonl`, read per project on demand
   into a small LRU (2 MB of files; 10 000 links ≈ 2.5 MB). Answers (`session-index.answerRows`) fold a child into its
   existing parent (count + status), threads list it with its own children, Home counts a running child once as its

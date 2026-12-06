@@ -11,9 +11,10 @@ const ID_VARS = ['CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_
 
 const USAGE = `Usage:
   baton agent enable | disable | status
-  baton agent run --runtime <id> [--worktree <name>] [--timeout <s>] "<task>"
-  baton agent run --session <session> [--timeout <s>] "<message>"
+  baton agent run --runtime <id> [--worktree <name>] [--model <m>] [--effort <e>] [--timeout <s> | --no-wait] "<task>"
+  baton agent run --session <session> [--model <m>] [--effort <e>] [--timeout <s> | --no-wait] "<message>"
   baton agent wait --session <session> [--timeout <s>]
+  baton agent stop --session <session>
   baton agent list            # the Sessions you started (from an agent), else this folder's
 Are you an AI agent? Use this only when the user explicitly asks for another agent; the baton-agent skill has the rules.`;
 
@@ -36,8 +37,9 @@ function parse(argv) {
   const opts = {};
   const text = [];
   for (let i = 0; i < rest.length; i++) {
-    const m = /^--(runtime|session|worktree|timeout)$/.exec(rest[i]);
-    if (m && rest[i + 1] !== undefined) opts[m[1]] = rest[++i];
+    const m = /^--(runtime|session|worktree|timeout|model|effort)$/.exec(rest[i]);
+    if (rest[i] === '--no-wait') opts.noWait = true;
+    else if (m && rest[i + 1] !== undefined) opts[m[1]] = rest[++i];
     else text.push(rest[i]);
   }
   if (text.length) opts.text = text.join(' ');
@@ -69,7 +71,7 @@ function request(body) {
 
 export async function main(argv) {
   const { cmd, opts } = parse(argv);
-  if (!['enable', 'disable', 'status', 'run', 'wait', 'list'].includes(cmd)) { console.log(USAGE); return cmd ? 2 : 0; }
+  if (!['enable', 'disable', 'status', 'run', 'wait', 'list', 'stop'].includes(cmd)) { console.log(USAGE); return cmd ? 2 : 0; }
   const ids = Object.fromEntries(ID_VARS.filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
   try {
     const result = await request({ cmd, ...opts, cwd: process.cwd(), ids, ancestors: ancestors() });
@@ -83,7 +85,7 @@ export async function main(argv) {
     }
     const down = error.code === 'ENOENT' || error.code === 'ECONNREFUSED';
     if (!down) { console.log(JSON.stringify({ error: `${error.message} (a sandbox? run this command again with escalated permissions)` })); return 1; }
-    if (cmd === 'run' || cmd === 'wait' || cmd === 'list') { console.log(JSON.stringify({ error: 'The Baton Bridge is not running on this computer.' })); return 1; }
+    if (!['enable', 'disable', 'status'].includes(cmd)) { console.log(JSON.stringify({ error: 'The Baton Bridge is not running on this computer.' })); return 1; }
     // No Bridge: the switch and the files are changed here; the Bridge reads them when it starts.
     try {
       console.log((cmd === 'status' ? statusLines(false) : setEnabled(cmd === 'enable')).join('\n'));

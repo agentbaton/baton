@@ -168,6 +168,7 @@ export async function alertFor(old, row) {
     // A held Done is due once its agents are gone; CC reports back as each one ends.
     if (row.backgroundAgents) return null;
     if (deps.isLinkedChild?.(row.sessionId, row.project)) return null; // a `baton agent run` child: its caller's Done alerts
+    if (deps.holdsDone?.(row.sessionId)) return null; // `run --no-wait` children still run: the turn they wake alerts
     action = 'Done';
     detail = await completionSummary(row.sessionId, row.lastActive);
     if (detail == null) return null; // the user stopped it, or CC's next turn will alert

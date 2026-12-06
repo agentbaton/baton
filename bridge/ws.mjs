@@ -59,7 +59,7 @@ import {
   resolvedControlActivity,
 } from './permission-queue.mjs';
 import { ClaudeHookServer } from './claude-hook.mjs';
-import { agentCallEvent, configureAgentCalls, probeSkillFlags, startAgentServer } from './agent-calls.mjs';
+import { agentCallEvent, configureAgentCalls, holdsDone, probeSkillFlags, startAgentServer } from './agent-calls.mjs';
 import { claudeSkillArgs, enabled as agentCallsEnabled, removeSkills, setEnabled as setAgentCalls } from './agent-skill.mjs';
 import { agentLinks } from './agent-links.mjs';
 import { ActiveTurnRegistry } from './active-turn-registry.mjs';
@@ -655,7 +655,7 @@ export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
   if (!_agentServer) {
-    configureAgentCalls({ index: sessionIndex, send: agentSend, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
+    configureAgentCalls({ index: sessionIndex, send: agentSend, interrupt: handleInterrupt, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
     _agentServer = startAgentServer();
     // The skill text is this version's: rewrite the copies of a computer that has agent calls on.
     try { if (agentCallsEnabled()) setAgentCalls(true); } catch (error) { console.error(`[agent] skill not refreshed: ${error.message}`); }
@@ -1133,7 +1133,7 @@ function checkApps(alert, sealed) {
   rpc.publish({ action: 'notify_check', ...alert }, [...targets]);
   return targets.size > 0;
 }
-configureNotifier({ isLinkedChild: (sessionId, project) => !!agentLinks.parentOf(project, sessionId), post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
+configureNotifier({ isLinkedChild: (sessionId, project) => !!agentLinks.parentOf(project, sessionId), holdsDone, post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
   viewWait: () => (_directRpc?.relay ? 2000 : 3000), // AWS: notify_seen takes two Lambda-routed hops
   notifyKey: () => _directRpc?.keys?.notifyKey });
 setTransferKeys(() => _directRpc?.keys?.files() || null);
@@ -1190,7 +1190,7 @@ function agentSend(msg) {
     _sendRequests.set(msg.turnId, [...(_sendRequests.get(msg.turnId) || []), { resolve }]);
     _clientTurnsInFlight.add(msg.turnId);
     _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime,
-      undefined, undefined, msg.workCwd))
+      undefined, undefined, { workCwd: msg.workCwd, settings: msg.settings }))
       .catch((error) => settleSendRequests({ sessionId: msg.sessionId, requestId: msg.requestId, turnId: msg.turnId, ok: false, error: error.message }))
       .finally(() => _clientTurnsInFlight.delete(msg.turnId));
   });
@@ -1229,7 +1229,9 @@ async function handleSendMessage(
   runtime,
   takeover,
   expectedWriterPid,
-  workCwd, // `baton agent run`: the caller's exact folder (the project hash folds a worktree into its main checkout)
+  // `baton agent run`: workCwd = the caller's exact folder (the project hash folds a worktree into its main checkout);
+  // settings = { model?, effort? } for this Session.
+  { workCwd, settings } = {},
 ) {
   if (!text) return;
   if (!sessionId && !projectHash) return;
@@ -1353,6 +1355,20 @@ async function handleSendMessage(
     }
   }
 
+  // `run --model/--effort` on Grok and Antigravity: their own /model and /effort (kept per Session or folder, validated).
+  if (settings && adapter.interaction?.localCommand) {
+    try {
+      for (const [name, value] of Object.entries(settings)) {
+        await adapter.interaction.localCommand({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: `/${name} ${value}` });
+      }
+    } catch (error) {
+      return wsSend({ action: 'send_message_result', ok: false, sessionId, requestId, turnId, error: error.message });
+    }
+  }
+  // Claude: the spawn flags /model and /effort leave for the next process.
+  const claudeArgs = (id) => settings && !adapter.interaction && _pool.sessionArgs.set(id, { ..._pool.sessionArgs.get(id),
+    ...(settings.model ? { '--model': settings.model } : {}), ...(settings.effort ? { '--effort': settings.effort } : {}) });
+
   // A harness command the Bridge answers itself (Antigravity /model, /effort): no turn.
   const local = await Promise.resolve(adapter.interaction?.localCommand?.({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: routedText }))
     .then((commandOutput) => commandOutput != null && { ok: true, error: null, commandOutput }, (error) => ({ ok: false, error: error.message }));
@@ -1371,16 +1387,17 @@ async function handleSendMessage(
           takeover: !!takeover,
           expectedWriterPid,
           reservedTurnId,
+          settings,
         },
       )
-      : await handleHeadlessSend(
+      : (claudeArgs(identity.nativeSessionId), await handleHeadlessSend(
         identity.nativeSessionId,
         resolved,
         turnId,
         projectHash,
         reservedTurnId,
         { takeover: !!takeover, expectedWriterPid },
-      );
+      ));
     if (handled) return;
     wsSend({ action: 'send_message_result', sessionId, ok: false, error: 'Session unavailable.', turnId });
     return;
@@ -1417,6 +1434,7 @@ async function handleSendMessage(
       routedText,
       requestId,
       turnId,
+      settings,
     );
   } else {
     await newRegularSession(
@@ -1424,6 +1442,7 @@ async function handleSendMessage(
       routedText,
       requestId,
       turnId,
+      settings && claudeArgs,
     );
   }
 }
@@ -1648,6 +1667,7 @@ async function handleAdapterSend(adapter, identity, text, turnId, sendOptions = 
       callbacks,
       takeover: sendOptions.takeover,
       expectedWriterPid: sendOptions.expectedWriterPid,
+      settings: sendOptions.settings,
     });
     ack(true);
     return true;
@@ -1875,6 +1895,7 @@ async function newAdapterSession(
   text,
   requestId,
   turnId,
+  settings,
 ) {
   const liveTurnId = turnId || newTurnId();
   let callbacks = null;
@@ -1895,6 +1916,7 @@ async function newAdapterSession(
     await adapter.interaction.create({
       cwd,
       text,
+      settings,
       streamId: liveTurnId,
       onCreated: async ({ nativeSessionId, sessionId }) => {
         void syncInteractionStatus(sessionId, 'running', '', adapter.runtime, {
@@ -2053,9 +2075,11 @@ async function newRegularSession(
   text,
   requestId,
   turnId,
+  presetArgs, // (sessionId) => sets its spawn flags; a prewarmed process has none
 ) {
-  const sessionId = _warmNewClaude.get(cwd) || crypto.randomUUID();
-  _warmNewClaude.delete(cwd);
+  const sessionId = (!presetArgs && _warmNewClaude.get(cwd)) || crypto.randomUUID();
+  if (!presetArgs) _warmNewClaude.delete(cwd);
+  presetArgs?.(sessionId);
   _sentPrompts.set(sessionId, text);
   sessionIndex.notePrompt(sessionId, text);
   const liveTurnId = resolveTurnId(sessionId, turnId);

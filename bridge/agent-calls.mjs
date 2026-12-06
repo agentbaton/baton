@@ -1,4 +1,4 @@
-// Agent calls: `baton agent run|wait|enable|disable|status` (agent-cli.mjs) reach the Bridge here. A run is an
+// Agent calls: `baton agent run|wait|list|stop|enable|disable|status` (agent-cli.mjs) reach the Bridge here. A run is an
 // ordinary Baton send; the new Session is linked to its caller. Design: docs/agent-calls-plan.md.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,17 +21,31 @@ const MAX_DEPTH = 3;
 const DEFAULT_TIMEOUT_S = 100;
 const ACTIVE = new Set(['running', 'needs_input']);
 const statusOf = (s) => (s === 'needs_input' || s === 'running' ? s : 'completed');
+// --model / --effort: the runtimes whose model Baton sets per Session.
+const SETTINGS_RUNTIMES = new Set(['claude', 'codex', 'grok', 'agy']);
 
 // ---------- run / wait ----------
 let deps = null; // { index, send(msg) → result, history(params), threadsChanged(parentId, project) }
 const turnWaiters = new Map(); // turnId → Set(resolve)
 const sessionWaiters = new Map(); // sessionId → Set(resolve)
+// `run --no-wait`: the child's turn end wakes its caller. Until then the caller's Done does not alert.
+const wakes = new Map(); // child turnId → { caller, session }
+const pending = new Map(); // caller sessionId → Set(child turnId)
+export const holdsDone = (sessionId) => !!pending.get(sessionId)?.size;
+function settle(turnId) {
+  const w = wakes.get(turnId);
+  wakes.delete(turnId);
+  const set = w && pending.get(w.caller.sessionId);
+  if (set) { set.delete(turnId); if (!set.size) pending.delete(w.caller.sessionId); }
+  return w;
+}
 
 export function configureAgentCalls(next) { deps = next; }
 
 // From wsSend: the end of a turn wakes whoever waits for it.
 export function agentCallEvent(data) {
   if (data?.action !== 'stream_end') return;
+  if (wakes.has(data.turnId)) void wake(data.turnId);
   for (const map of [[turnWaiters, data.turnId], [sessionWaiters, data.sessionId]]) {
     const set = map[1] && map[0].get(map[1]);
     if (set) { map[0].delete(map[1]); for (const resolve of set) resolve(true); }
@@ -104,6 +118,18 @@ async function replyOf(sessionId, turnId) {
   return '';
 }
 
+// The caller is woken with the reply as a message, also after the user interrupted it (the result is not lost).
+async function wake(turnId) {
+  const w = settle(turnId); // first, so a repeated stream_end wakes once
+  if (!w?.session || !rootRow(w.caller.sessionId)) return;
+  const reply = await replyOf(w.session, turnId);
+  const label = parseStorageSessionId(w.session).runtime;
+  const text = `[Baton] ${label} finished (session ${w.session}; continue it with baton agent run --session ${w.session}).\n\n${reply || NO_REPLY}`;
+  const result = await deps.send({ sessionId: w.caller.sessionId, runtime: parseStorageSessionId(w.caller.sessionId).runtime,
+    text, turnId: crypto.randomUUID(), requestId: crypto.randomUUID() }).catch((error) => ({ error: error.message }));
+  if (!result?.ok) console.error(`[agent] could not wake ${w.caller.sessionId}: ${result?.error || 'send failed'}`);
+}
+
 async function worktree(cwd, name) {
   if (!/^[\w.-]{1,64}$/.test(name)) throw new Error('--worktree takes a short name (letters, digits, . _ -).');
   const git = async (args) => (await promisify(execFile)('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 300_000 })).stdout.trim();
@@ -135,6 +161,11 @@ async function run(req, onStarted, onClose) {
   const timeoutMs = Math.max(1, Number(req.timeout) || DEFAULT_TIMEOUT_S) * 1000;
   if (!req.text) return { error: 'No task text.' };
   const turnId = crypto.randomUUID();
+  const runtime = req.session ? parseStorageSessionId(req.session).runtime : req.runtime;
+  const settings = Object.fromEntries(['model', 'effort'].filter((k) => req[k]).map((k) => [k, String(req[k])]));
+  if (Object.keys(settings).length && !SETTINGS_RUNTIMES.has(runtime)) {
+    return { error: `--model and --effort are not supported for ${runtime} (only ${[...SETTINGS_RUNTIMES].join(', ')}).` };
+  }
   let msg;
   if (req.session) {
     const target = parseStorageSessionId(req.session);
@@ -149,10 +180,16 @@ async function run(req, onStarted, onClose) {
   }
   let closed = false;
   onClose(() => { closed = true; });
-  const ended = waitFor(turnWaiters, turnId, timeoutMs, onClose);
-  const result = await deps.send({ ...msg, text: req.text, turnId, requestId: turnId });
-  if (!result?.ok) return { error: result?.error || 'The send failed.' };
+  const wakeCaller = req.noWait && caller;
+  if (wakeCaller) {
+    wakes.set(turnId, { caller, session: msg.sessionId || null });
+    pending.set(caller.sessionId, (pending.get(caller.sessionId) || new Set()).add(turnId));
+  }
+  const ended = req.noWait ? Promise.resolve(false) : waitFor(turnWaiters, turnId, timeoutMs, onClose);
+  const result = await deps.send({ ...msg, settings: Object.keys(settings).length ? settings : undefined, text: req.text, turnId, requestId: turnId });
+  if (!result?.ok) { settle(turnId); return { error: result?.error || 'The send failed.' }; }
   const session = result.sessionId || msg.sessionId;
+  if (wakes.has(turnId)) wakes.get(turnId).session = session;
   const linked = !msg.sessionId && caller;
   if (linked) {
     // Claude files a Session under its own folder's project, worktree or not; the others under the folded one.
@@ -164,9 +201,28 @@ async function run(req, onStarted, onClose) {
   if (!closed) onStarted(session);
   const done = await ended;
   if (linked) deps.threadsChanged?.(caller.sessionId, caller.project); // the child is in the index by now
-  const runtime = parseStorageSessionId(session).runtime;
-  if (!done) return { session, runtime, status: ACTIVE.has(liveStatus(session)) ? liveStatus(session) : 'running', reply: '' };
-  return finished(session, runtime, await replyOf(session, turnId));
+  const childRuntime = parseStorageSessionId(session).runtime;
+  if (req.noWait) return { session, runtime: childRuntime, status: 'running', reply: '', ...(wakeCaller ? { note: 'You will get its reply as a message when it ends.' } : {}) };
+  if (!done) return { session, runtime: childRuntime, status: ACTIVE.has(liveStatus(session)) ? liveStatus(session) : 'running', reply: '' };
+  return finished(session, childRuntime, await replyOf(session, turnId));
+}
+
+// Stops the running turn of a Session the caller started (or one of theirs); no wake follows it.
+async function stop(req) {
+  if (!enabled()) return { error: 'Agent calls are off on this computer. Run: baton agent enable' };
+  const target = req.session && parseStorageSessionId(req.session);
+  const row = target && rootRow(target.sessionId);
+  if (!row) return { error: `Unknown session ${req.session || ''}`.trim() };
+  const caller = callerOf(req);
+  if (caller) {
+    let up = { parent: row.sessionId, parentProject: row.project };
+    for (let depth = 0; up && up.parent !== caller.sessionId && depth <= MAX_DEPTH; depth++) up = agentLinks.parentOf(up.parentProject, up.parent);
+    if (up?.parent !== caller.sessionId) return { error: `${row.sessionId} was not started by this Session.` };
+  }
+  for (const [turnId, w] of wakes) if (w.session === row.sessionId) settle(turnId);
+  if (!ACTIVE.has(liveStatus(row.sessionId))) return { session: row.sessionId, runtime: target.runtime, status: 'completed' };
+  await deps.interrupt({ sessionId: row.sessionId, runtime: target.runtime });
+  return { session: row.sessionId, runtime: target.runtime, status: 'stopped' };
 }
 
 async function wait(req, onClose) {
@@ -200,6 +256,7 @@ async function handle(req, send, onClose) {
     case 'run': return run(req, (session) => send({ started: session }), onClose);
     case 'wait': return wait(req, onClose);
     case 'list': return list(req);
+    case 'stop': return stop(req);
     default: return { error: `Unknown command ${req.cmd}` };
   }
 }

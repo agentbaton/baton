@@ -35,6 +35,7 @@ their CLIs (such as \`codex\` or \`claude -p\`) yourself. Always use this comman
 "${cli}" agent run --runtime <id> "<self-contained task: goal, files, constraints, what to report>"
 "${cli}" agent run --session <session> "<follow-up for the same agent>"
 "${cli}" agent wait --session <session>
+"${cli}" agent stop --session <session>
 "${cli}" agent list
 \`\`\`
 
@@ -42,9 +43,13 @@ their CLIs (such as \`codex\` or \`claude -p\`) yourself. Always use this comman
 - \`list\` shows the Sessions you started (session, runtime, status, title): use it when you lost a session id.
 - Add \`--worktree <name>\` only when the user asks for a separate worktree.
 - Output is one JSON line \`{"session","runtime","status","reply"}\`. \`completed\`: use the reply.
-  \`running\` or \`needs_input\` (the user may be answering an approval on their phone) or \`busy\`: run \`wait\`.
+  \`running\` or \`needs_input\` (the user may be answering an approval on their phone) or \`busy\`: run \`wait\`
+  (after \`--no-wait\`, end your turn instead).
 - A call waits up to \`--timeout\` seconds (default 100). To wait longer pass e.g. \`--timeout 590\` and give
   your shell command a timeout of at least that long.
+- Long tasks, or several agents at once: add \`--no-wait\` to each \`run\`, then end your turn. Each one's reply
+  comes to you as a message starting with \`[Baton]\` when it ends. \`stop\` ends a run you no longer need.
+- \`--model <m>\` / \`--effort <e>\` pick the other agent's model (claude, codex, grok, agy) only when the user asks.
 - If a sandbox blocks the command (EPERM, EACCES, connection refused), run it again with escalated permissions.
 - The other agent's Session is visible to the user in Baton. Check its findings before acting on them.
 `;

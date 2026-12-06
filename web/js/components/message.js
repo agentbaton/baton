@@ -3,6 +3,7 @@ import { systemEventId } from '../timeline.js';
 import { copyButtonHtml } from '../copy.js';
 import { loadThinking } from '../tool-details.js';
 import { showToast } from './toast.js';
+import { runtimeInfo } from '../runtimes.js';
 
 // Message bubble components
 (function () {
@@ -180,8 +181,18 @@ import { showToast } from './toast.js';
 
     const displayText = slashCmd ? `/${slashCmd}${text.trim() ? ' ' + text.trim() : ''}` : text.trim();
     const escapedText = esc(displayText);
-    const displayHtml = window.linkifyPreviewAddresses
+    let displayHtml = window.linkifyPreviewAddresses
       ? window.linkifyPreviewAddresses(escapedText) : escapedText;
+    // The Bridge's wake after `baton agent run --no-wait` (agent-calls.mjs): who finished, its reply, a way in.
+    const wake = displayText.match(/^\[Baton\] (\w+) finished \(session ([^;]+);[^\n]*\n\n([\s\S]*)$/);
+    if (wake) {
+      const [, runtime, session, reply] = wake;
+      const label = esc(runtimeInfo(runtime).short);
+      displayHtml = `<div class="agent-wake-head"><span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
+        + `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session))})">Open ${label} session ›</button></div>`
+        + esc(reply);
+      extraClass = `${extraClass || ''} agent-wake`.trim();
+    }
 
     if (!displayText && !attachHtml) return '';
     const nativeTurn = String(msg.nativeId || '')

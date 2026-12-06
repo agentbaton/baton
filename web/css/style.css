@@ -561,6 +561,9 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -2px; }
+.agent-wake .msg-text { white-space: pre-wrap; }
+.agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-weight: 600; }
+.agent-wake-head .agent-call-open { margin-top: 0; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {

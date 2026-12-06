@@ -22,9 +22,10 @@ Status: plan, agreed decisions from 2026-12-05. Evidence: `~/workspace/harness-r
 
 ```
 baton agent enable | disable | status
-baton agent run --runtime <id> [--worktree <name>] [--timeout <s>] "<task>"   # new Session in the caller's cwd
-baton agent run --session <storage id> [--timeout <s>] "<message>"            # continue it
+baton agent run --runtime <id> [--worktree <name>] [--model <m>] [--effort <e>] [--timeout <s> | --no-wait] "<task>"
+baton agent run --session <storage id> [--model <m>] [--effort <e>] [--timeout <s> | --no-wait] "<message>"
 baton agent wait --session <storage id> [--timeout <s>]
+baton agent stop --session <storage id>   # a Session the caller started (or one of its descendants)
 baton agent list    # the Sessions the caller started (else the cwd project's), e.g. after a lost `run`
 ```
 
@@ -34,6 +35,16 @@ default (the others move a long command to the background). On timeout `status` 
 `needs_input` and the output says to call `wait`; the skill tells the agent it may pass a longer
 `--timeout` together with a longer shell timeout of its own. Exit code 0 unless the request was refused. The old
 `node ~/.baton-bridge/bridge.mjs pair|leave` text in README is replaced by `baton pair|leave`.
+
+Added after phase-1 acceptance (2026-12-06, as Orca / Paseo / t3code / Claude background subagents do):
+- `--no-wait`: returns `running` at once. When that child turn ends the Bridge sends the caller
+  `[Baton] <runtime> finished (session …)` plus the reply, through the ordinary send (a busy caller gets it
+  queued or steered, an idle one starts a turn; also after the user interrupted the caller). While the caller has such
+  children running its own Done does not alert, so one Done arrives after the last wake (as with Claude's background
+  agents). The App renders the wake as a compact bubble. Wakes are in memory; a Bridge restart ends the children too.
+- `stop`: interrupts the child's running turn and drops its wake; only for the caller's own descendants.
+- `--model` / `--effort` (Claude, Codex, Grok, Antigravity; others refused): applied the way Baton's `/model` and
+  `/effort` already are for that runtime, before the turn.
 
 ## 3. Pieces
 
@@ -181,8 +192,8 @@ separate topic, not changed here.
   cannot call.
 
 ## 4. Not in phase 1
-Mailbox, waking the caller, task DAG, decision gates, MCP, cross-machine calls, App setting,
-worktree removal, cascade delete of children, per-child `--model`/`--effort`.
+Mailbox, task DAG, decision gates, MCP, cross-machine calls, App setting, worktree removal, cascade delete of
+children, steering a running child, structured results (changed files).
 
 ## 5. Verification
 
@@ -246,4 +257,7 @@ Complex, several agents:
 | X13 | An agent version without the flag (e.g. Claude without `--plugin-dir`) | the Session still starts and works; it just has no skill |
 | X14 | PATH: fresh install on Linux, macOS, Windows | a new shell runs `baton pair`, `baton agent status`; device removal removes the link / PATH entry |
 | X15 | Memory: a project with 10 000 link lines, open its list and several others | Bridge RSS grows ≤ 2 MB; nothing read at start |
-
+| X16 | `--no-wait` fan-out: Claude hands Codex and Grok a task each with `--no-wait`, ends its turn | both replies arrive as wake bubbles, the caller compares them; one Done alert in total |
+| X17 | `stop`: the caller starts a long `--no-wait` child, then stops it | the child shows Interrupted, no wake follows; `stop` on a Session it did not start is refused |
+| X18 | The user interrupts the caller while a `--no-wait` child runs | the child goes on; its wake still reaches the caller |
+| X19 | `--model` / `--effort` on Claude, Codex, Grok, Antigravity (new and continued Sessions) | the child really runs on that model/effort (its transcript); a bad value is refused; other runtimes refused |

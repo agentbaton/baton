@@ -16,3 +16,13 @@ test('a linked child folds into its parent; the reply is the text after the turn
   assert.equal(replyFrom([{ type: 'user', content: text('old') }, { type: 'assistant', content: text('x') },
     { type: 'user', nativeId: 'live:user:t', content: text('task') }, { type: 'assistant', content: text('done') }], 't'), 'done');
 });
+
+test("a caller's Done waits while its --no-wait children run", async () => {
+  const { configureNotifier, alertFor } = await import('../../bridge/notify.mjs');
+  let held = true;
+  configureNotifier({ holdsDone: () => held, history: async () => ({ messages: [{ type: 'assistant', stopReason: 'end_turn', content: 'ok' }] }) });
+  const old = { sessionId: 'a', project: 'p', status: 'running' };
+  assert.equal(await alertFor(old, { ...old, status: 'completed' }), null);
+  held = false;
+  assert.match((await alertFor(old, { ...old, status: 'completed' })).body, /Done/);
+});

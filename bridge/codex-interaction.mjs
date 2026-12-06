@@ -654,6 +654,7 @@ export class CodexInteraction {
           ...options,
           pendingTurn: turn,
         });
+        await this.#applySettings(session, options.settings);
         if (session.active) await this.#steerTurn(session, turn);
         else await this.#startTurn(session, turn);
         return { queued: false };
@@ -911,6 +912,7 @@ export class CodexInteraction {
       session.client = client;
       session.subscribedGeneration = client.generation;
       this.#bindClient(session, client);
+      await this.#applySettings(session, options.settings);
 
       session.submitting++;
       const submission = (async () => {
@@ -1294,6 +1296,15 @@ export class CodexInteraction {
     });
     session.sendLock = operation.catch(() => {});
     return operation;
+  }
+
+  // `baton agent run --model/--effort`: as /model, before the turn starts.
+  async #applySettings(session, settings) {
+    if (!settings?.model && !settings?.effort) return;
+    await session.client.request('thread/settings/update', { threadId: session.nativeSessionId,
+      ...(settings.model ? { model: settings.model } : {}), ...(settings.effort ? { effort: settings.effort } : {}) });
+    session.model = settings.model || session.model;
+    session.effort = settings.effort || session.effort;
   }
 
   async #setModel(session, args) {

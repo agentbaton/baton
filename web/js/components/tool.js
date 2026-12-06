@@ -248,7 +248,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
 
   // `baton agent run|wait` (bridge/agent-cli.mjs): the agent it handed work to, the task and that agent's reply.
   // At the start of the command (after an optional `cd … &&` and env assignments), not quoted inside another one.
-  const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait)\b([\s\S]*)$/;
+  const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait|stop)\b([\s\S]*)$/;
   function renderAgentCall(cmd, result) {
     const [, verb, rest] = cmd.match(AGENT_CALL);
     const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
@@ -260,13 +260,13 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const session = out?.session || option('session');
     const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
     const label = runtimeInfo(runtime).short;
-    const task = rest.replace(/--(runtime|session|worktree|timeout)[=\s]+["']?[^\s"']+["']?/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
+    const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
     const open = session ? `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session))})">Open ${esc(label)} session ›</button>` : '';
     return {
       agentCall: true,
       name: label,
-      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
+      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
       desc: task || session,
       status,
       body: (out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '') + open,
