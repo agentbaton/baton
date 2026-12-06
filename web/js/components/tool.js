@@ -889,6 +889,11 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     if (code !== null && code !== 0) return 'error';
     // Only check short results (tool stderr/error messages), not long agent outputs
     const t = resultText(result);
+    // `baton agent` prints one JSON line: its own `error` decides, not words in the other agent's reply.
+    try {
+      const out = JSON.parse(t.trim().split('\n').pop());
+      if (out && typeof out === 'object' && 'session' in out && 'runtime' in out) return out.error ? 'error' : '';
+    } catch {}
     if (t.length < 500) {
       const low = t.toLowerCase();
       if (low.includes('error') || low.includes('failed') || low.includes('permission denied')) return 'error';
