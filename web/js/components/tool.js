@@ -264,7 +264,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return {
       agentCall: true,
       name: label,
-      nameHtml: `${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}`,
+      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
       desc: task || session,
       status,
       body: (out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '') + open,
