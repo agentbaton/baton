@@ -62,7 +62,7 @@ const optionOf = (options, name) => options?.find((o) => (name === 'model' ? o.i
 // Grok keeps mode, model and effort per Session itself.
 // `strict`: a refusal is the command's error (else it is logged and the new Session starts with Grok's default).
 async function configure(c, choice = {}, strict = false) {
-  const fail = (name) => (e) => { if (strict) throw e; console.error(`[grok] ${name}: ${e.message}`); };
+  const fail = (name) => (e) => { if (strict) throw new Error(`Grok Build refused ${name} "${choice[name]}": ${e.message}`); console.error(`[grok] ${name}: ${e.message}`); };
   if (choice.mode) await call(c, 'session/set_mode', { sessionId: c.id, modeId: choice.mode }).then(() => modes.set(c.id, choice.mode), fail('mode'));
   for (const name of ['model', 'effort']) {
     if (choice[name]) await call(c, 'session/set_config_option', { sessionId: c.id, configId: optionOf(configs.get(c.id), name)?.id || name, value: choice[name] }).catch(fail(name));
