@@ -4,9 +4,7 @@
 
 在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。
 
-<p align="center">
-  <img src="docs/assets/promo.avif" alt="Baton" width="100%">
-</p>
+https://github.com/user-attachments/assets/e3fdf5c7-4511-471a-b833-8bcf2d716a0f
 
 Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 
