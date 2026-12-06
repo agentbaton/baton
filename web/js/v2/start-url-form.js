@@ -142,10 +142,14 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
       return finishAdd(reply.deviceName, reply.displayName);
     }
     var oldKey = state.KEY, oldServer = state.SERVER;
-    var result = await signInWithLink(link);
-    // An App link opened while signed in replaces that login.
+    // Signed in, this replaces the login. Joining the same account again closes the old token at once,
+    // so other tabs' logout() waits for the new one (api.js).
+    if (oldKey) localStorage.setItem('baton-relogin', String(Date.now()));
+    try {
+      var result = await signInWithLink(link);
+      setCredentials(result.token, result.server);
+    } finally { localStorage.removeItem('baton-relogin'); }
     if (oldKey) await revokeToken(oldKey, oldServer);
-    setCredentials(result.token, result.server);
     if (oldKey && state.SERVER !== oldServer) await forgetAccountKey(oldServer);
     if (result.added) return finishAdd(result.added, result.addedName);
     location.replace('index.html');
