@@ -70,15 +70,18 @@ function clearCredentials() {
   clearCachedAccountData();
 }
 
+// A paired device's token stops working everywhere (a self-hosted API key is shared, so it stays).
+async function revokeToken(key = state.KEY, server = state.SERVER) {
+  if (!key.startsWith('bt_')) return;
+  try {
+    await fetch(server + '/api/tokens/revoke', { method: 'POST', body: '{}',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key } });
+  } catch {}
+}
+
 async function logout() {
   try { await window.unregisterMobileNotifications?.(); } catch {}
-  // A paired device's token stops working everywhere (a self-hosted API key is shared, so it stays).
-  if (state.KEY.startsWith('bt_')) {
-    try {
-      await fetch(state.SERVER + '/api/tokens/revoke', { method: 'POST', body: '{}',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': state.KEY } });
-    } catch {}
-  }
+  await revokeToken();
   await forgetAccountKey(state.SERVER);
   clearCredentials();
   location.replace('landing.html');
@@ -404,7 +407,7 @@ function viewImage(src, element) {
 // Function bridges for inline HTML handlers + legacy IIFE consumers.
 // State (KEY/SERVER) lives in state.js, not on window.
 Object.assign(window, {
-  setCredentials, clearCredentials, logout,
+  setCredentials, clearCredentials, logout, revokeToken,
   api, apiText, apiPost, loadingSpinner,
   bridgeHome, bridgeDevices, bridgeList, bridgeHistory,
   loadOneImage, loadImages, viewImage, getImageUrl,

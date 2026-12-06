@@ -140,7 +140,10 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
       var reply = await viaComputer('pair_approve', { link: link.text });
       return finishAdd(reply.deviceName, reply.displayName);
     }
+    var oldKey = state.KEY, oldServer = state.SERVER;
     var result = await signInWithLink(link);
+    // An App link opened while signed in replaces that login.
+    if (oldKey) await revokeToken(oldKey, oldServer);
     setCredentials(result.token, result.server);
     if (result.added) return finishAdd(result.added, result.addedName);
     location.replace('index.html');
