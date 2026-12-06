@@ -655,7 +655,7 @@ export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
   if (!_agentServer) {
-    configureAgentCalls({ index: sessionIndex, send: agentSend, interrupt: handleInterrupt, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
+    configureAgentCalls({ index: sessionIndex, send: agentSend, interrupt: handleInterrupt, drives: drivesTurn, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
     _agentServer = startAgentServer();
     // The skill text is this version's: rewrite the copies of a computer that has agent calls on.
     try { if (agentCallsEnabled()) setAgentCalls(true); } catch (error) { console.error(`[agent] skill not refreshed: ${error.message}`); }
@@ -1185,10 +1185,23 @@ function requestSendMessage(msg, caller) {
 }
 
 // A `baton agent run` (agent-calls.mjs): the same send, answered to the CLI instead of an App connection.
+// Whether Baton runs this Session's turn (so a message from the Bridge can reach it).
+function drivesTurn(sessionId) {
+  const { runtime, nativeSessionId } = parseStorageSessionId(sessionId);
+  return runtime === 'claude' ? _pool.isBusy(nativeSessionId) : !!getRuntimeAdapter(runtime)?.interaction?.owns?.(nativeSessionId);
+}
+
 function agentSend(msg) {
   return new Promise((resolve) => {
     _sendRequests.set(msg.turnId, [...(_sendRequests.get(msg.turnId) || []), { resolve }]);
     _clientTurnsInFlight.add(msg.turnId);
+    // A refused send leaves an existing Claude Session's flags as they were.
+    const identity = msg.settings && msg.sessionId && parseStorageSessionId(msg.sessionId, msg.runtime);
+    const before = identity?.runtime === 'claude' ? [_pool.sessionArgs.has(identity.nativeSessionId), _pool.sessionArgs.get(identity.nativeSessionId)] : null;
+    _sendRequests.get(msg.turnId).at(-1).restore = (result) => {
+      if (!before || result.ok) return;
+      if (before[0]) _pool.sessionArgs.set(identity.nativeSessionId, before[1]); else _pool.sessionArgs.delete(identity.nativeSessionId);
+    };
     _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime,
       undefined, undefined, { workCwd: msg.workCwd, settings: msg.settings }))
       .catch((error) => settleSendRequests({ sessionId: msg.sessionId, requestId: msg.requestId, turnId: msg.turnId, ok: false, error: error.message }))
@@ -1200,6 +1213,7 @@ function settleSendRequests(result) {
   for (const request of _sendRequests.get(result.turnId) || []) {
     // The sender watches the Session it sent to; for a new Session this is its first subscription.
     if (result.ok && result.sessionId && request.replyTo) _subscribers.add(result.sessionId, request.replyTo, request.deflate);
+    request.restore?.(result);
     request.resolve(result);
   }
   _sendRequests.delete(result.turnId);
@@ -1355,8 +1369,9 @@ async function handleSendMessage(
     }
   }
 
-  // `run --model/--effort` on Grok and Antigravity: their own /model and /effort (kept per Session or folder, validated).
-  if (settings && adapter.interaction?.localCommand) {
+  // `run --model/--effort` on an existing Grok / Antigravity Session: their own /model and /effort (kept for that
+  // Session, validated). A new one gets them in its create, never as the folder's default.
+  if (settings && sessionId && adapter.interaction?.localCommand) {
     try {
       for (const [name, value] of Object.entries(settings)) {
         await adapter.interaction.localCommand({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: `/${name} ${value}` });
@@ -1365,9 +1380,14 @@ async function handleSendMessage(
       return wsSend({ action: 'send_message_result', ok: false, sessionId, requestId, turnId, error: error.message });
     }
   }
-  // Claude: the spawn flags /model and /effort leave for the next process.
-  const claudeArgs = (id) => settings && !adapter.interaction && _pool.sessionArgs.set(id, { ..._pool.sessionArgs.get(id),
-    ...(settings.model ? { '--model': settings.model } : {}), ...(settings.effort ? { '--effort': settings.effort } : {}) });
+  // Claude: the spawn flags /model and /effort leave for the next process (a prewarmed one has none: it exits).
+  const claudeArgs = (id) => {
+    if (!settings || adapter.interaction) return;
+    const warm = _pool.procs.get(id);
+    if (warm?.warm) { clearTimeout(warm.warm.timer); warm.warm = null; _pool._exitIfDone(warm); }
+    _pool.sessionArgs.set(id, { ..._pool.sessionArgs.get(id),
+      ...(settings.model ? { '--model': settings.model } : {}), ...(settings.effort ? { '--effort': settings.effort } : {}) });
+  };
 
   // A harness command the Bridge answers itself (Antigravity /model, /effort): no turn.
   const local = await Promise.resolve(adapter.interaction?.localCommand?.({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: routedText }))

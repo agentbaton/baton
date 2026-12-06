@@ -13,6 +13,7 @@ import { resolveClaudeBin } from './session.mjs';
 import { agentLinks } from './agent-links.mjs';
 import { runtimeAdapters } from './runtime-registry.mjs';
 import { parseStorageSessionId, projectHashFromCwd, storageSessionId } from './session-identity.mjs';
+import { dropHeldDone, releaseHeldDone } from './notify.mjs';
 
 const WORKTREES_DIR = path.join(BRIDGE_HOME, 'worktrees');
 const VAR_RUNTIME = { CLAUDE_CODE_SESSION_ID: 'claude', CODEX_THREAD_ID: 'codex', OPENCODE_SESSION_ID: 'opencode',
@@ -25,22 +26,39 @@ const statusOf = (s) => (s === 'needs_input' || s === 'running' ? s : 'completed
 const SETTINGS_RUNTIMES = new Set(['claude', 'codex', 'grok', 'agy']);
 
 // ---------- run / wait ----------
-let deps = null; // { index, send(msg) → result, history(params), threadsChanged(parentId, project) }
+let deps = null; // { index, send(msg) → result, interrupt(msg), drives(sessionId), history(params), threadsChanged(parentId, project) }
 const turnWaiters = new Map(); // turnId → Set(resolve)
 const sessionWaiters = new Map(); // sessionId → Set(resolve)
-// `run --no-wait`: the child's turn end wakes its caller. Until then the caller's Done does not alert.
-const wakes = new Map(); // child turnId → { caller, session }
-const pending = new Map(); // caller sessionId → Set(child turnId)
-export const holdsDone = (sessionId) => !!pending.get(sessionId)?.size;
+// `run --no-wait`: the child's turn end wakes its caller; until then the caller's Done does not alert. Kept in a small
+// file too: a Bridge restart does not end every child (Codex's app-server outlives it), so the status check still wakes.
+const WAKES_FILE = path.join(BRIDGE_HOME, 'agent-wakes.json');
+const WAKE_CHECK_MS = 15_000;
+const wakes = new Map(); // child turnId → { caller: { sessionId, project }, session, at, waking? }
+let wakeTimer = null;
+function saveWakes() {
+  try {
+    if (!wakes.size) fs.rmSync(WAKES_FILE, { force: true });
+    else fs.writeFileSync(WAKES_FILE, JSON.stringify([...wakes].map(([turnId, { caller, session, at }]) => ({ turnId, caller, session, at }))));
+  } catch {}
+  if (wakes.size && !wakeTimer) { wakeTimer = setInterval(checkWakes, WAKE_CHECK_MS); wakeTimer.unref?.(); }
+  if (!wakes.size && wakeTimer) { clearInterval(wakeTimer); wakeTimer = null; }
+}
+function loadWakes() {
+  try { for (const { turnId, ...w } of JSON.parse(fs.readFileSync(WAKES_FILE, 'utf8'))) wakes.set(turnId, w); } catch {}
+  saveWakes();
+}
+// A missed stream_end (restart, a turn the Bridge did not run): the child is no longer active.
+function checkWakes() {
+  for (const [turnId, w] of wakes) if (w.session && Date.now() - w.at > WAKE_CHECK_MS && !ACTIVE.has(liveStatus(w.session))) void wake(turnId);
+}
+export const holdsDone = (sessionId) => [...wakes.values()].some((w) => w.caller.sessionId === sessionId);
 function settle(turnId) {
   const w = wakes.get(turnId);
-  wakes.delete(turnId);
-  const set = w && pending.get(w.caller.sessionId);
-  if (set) { set.delete(turnId); if (!set.size) pending.delete(w.caller.sessionId); }
+  if (wakes.delete(turnId)) saveWakes();
   return w;
 }
 
-export function configureAgentCalls(next) { deps = next; }
+export function configureAgentCalls(next) { deps = next; loadWakes(); }
 
 // From wsSend: the end of a turn wakes whoever waits for it.
 export function agentCallEvent(data) {
@@ -121,15 +139,24 @@ async function replyOf(sessionId, turnId) {
 }
 
 // The caller is woken with the reply as a message, also after the user interrupted it (the result is not lost).
+// The caller stays held until its wake is handed over, so a turn ending meanwhile does not alert twice.
 async function wake(turnId) {
-  const w = settle(turnId); // first, so a repeated stream_end wakes once
-  if (!w?.session || !rootRow(w.caller.sessionId)) return;
-  const reply = await replyOf(w.session, turnId);
-  const label = parseStorageSessionId(w.session).runtime;
-  const text = `[Baton] ${label} finished (session ${w.session}; continue it with baton agent run --session ${w.session}).\n\n${reply || NO_REPLY}`;
-  const result = await deps.send({ sessionId: w.caller.sessionId, runtime: parseStorageSessionId(w.caller.sessionId).runtime,
-    text, turnId: crypto.randomUUID(), requestId: crypto.randomUUID() }).catch((error) => ({ error: error.message }));
-  if (!result?.ok) console.error(`[agent] could not wake ${w.caller.sessionId}: ${result?.error || 'send failed'}`);
+  const w = wakes.get(turnId);
+  if (!w?.session || w.waking) return;
+  w.waking = true;
+  const caller = w.caller.sessionId;
+  let result = { error: 'its Session is gone' };
+  if (rootRow(caller)) {
+    const reply = await replyOf(w.session, turnId);
+    const label = parseStorageSessionId(w.session).runtime;
+    const text = `[Baton] ${label} finished (session ${w.session}; continue it with baton agent run --session ${w.session}).\n\n${reply || NO_REPLY}`;
+    result = await deps.send({ sessionId: caller, runtime: parseStorageSessionId(caller).runtime,
+      text, turnId: crypto.randomUUID(), requestId: crypto.randomUUID() }).catch((error) => ({ error: error.message }));
+  }
+  settle(turnId);
+  if (result?.ok) return void dropHeldDone(caller); // the woken turn alerts
+  console.error(`[agent] could not wake ${caller}: ${result?.error || 'send failed'}`);
+  if (!holdsDone(caller)) releaseHeldDone(caller); // its last reply alerts after all
 }
 
 async function worktree(cwd, name) {
@@ -182,16 +209,14 @@ async function run(req, onStarted, onClose) {
   }
   let closed = false;
   onClose(() => { closed = true; });
-  const wakeCaller = req.noWait && caller;
-  if (wakeCaller) {
-    wakes.set(turnId, { caller, session: msg.sessionId || null });
-    pending.set(caller.sessionId, (pending.get(caller.sessionId) || new Set()).add(turnId));
-  }
+  // Only a turn Baton runs can be woken (a terminal's Claude, say, cannot take a message from the Bridge).
+  const wakeCaller = req.noWait && caller && deps.drives(caller.sessionId);
+  if (wakeCaller) { wakes.set(turnId, { caller: { sessionId: caller.sessionId, project: caller.project }, session: msg.sessionId || null, at: Date.now() }); saveWakes(); }
   const ended = req.noWait ? Promise.resolve(false) : waitFor(turnWaiters, turnId, timeoutMs, onClose);
   const result = await deps.send({ ...msg, settings: Object.keys(settings).length ? settings : undefined, text: req.text, turnId, requestId: turnId });
   if (!result?.ok) { settle(turnId); return { error: result?.error || 'The send failed.' }; }
   const session = result.sessionId || msg.sessionId;
-  if (wakes.has(turnId)) wakes.get(turnId).session = session;
+  if (wakes.has(turnId)) { wakes.get(turnId).session = session; saveWakes(); }
   const linked = !msg.sessionId && caller;
   if (linked) {
     // Claude files a Session under its own folder's project, worktree or not; the others under the folded one.
@@ -204,7 +229,10 @@ async function run(req, onStarted, onClose) {
   const done = await ended;
   if (linked) deps.threadsChanged?.(caller.sessionId, caller.project); // the child is in the index by now
   const childRuntime = parseStorageSessionId(session).runtime;
-  if (req.noWait) return { session, runtime: childRuntime, status: 'running', reply: '', ...(wakeCaller ? { note: 'You will get its reply as a message when it ends.' } : {}) };
+  if (req.noWait) {
+    return { session, runtime: childRuntime, status: 'running', reply: '',
+      note: wakeCaller ? 'You will get its reply as a message when it ends.' : 'Baton cannot message this Session: use wait to get the reply.' };
+  }
   if (!done) return { session, runtime: childRuntime, status: ACTIVE.has(liveStatus(session)) ? liveStatus(session) : 'running', reply: '' };
   return finished(session, childRuntime, await replyOf(session, turnId));
 }
@@ -216,12 +244,12 @@ async function stop(req) {
   const row = target && rootRow(target.sessionId);
   if (!row) return { error: `Unknown session ${req.session || ''}`.trim() };
   const caller = callerOf(req);
-  if (caller) {
-    let up = { parent: row.sessionId, parentProject: row.project };
-    for (let depth = 0; up && up.parent !== caller.sessionId && depth <= MAX_DEPTH; depth++) up = agentLinks.parentOf(up.parentProject, up.parent);
-    if (up?.parent !== caller.sessionId) return { error: `${row.sessionId} was not started by this Session.` };
-  }
-  for (const [turnId, w] of wakes) if (w.session === row.sessionId) settle(turnId);
+  let up = caller && { parent: row.sessionId, parentProject: row.project };
+  for (let depth = 0; up && up.parent !== caller.sessionId && depth <= MAX_DEPTH; depth++) up = agentLinks.parentOf(up.parentProject, up.parent);
+  if (!caller || up?.parent !== caller.sessionId) return { error: `stop works only on a Session this Session started (${row.sessionId} is not one).` };
+  // Neither its own wake nor one its children would send it (that would start it again).
+  for (const [turnId, w] of wakes) if (w.session === row.sessionId || w.caller.sessionId === row.sessionId) settle(turnId);
+  if (!holdsDone(caller.sessionId)) dropHeldDone(caller.sessionId);
   if (!ACTIVE.has(liveStatus(row.sessionId))) return { session: row.sessionId, runtime: target.runtime, status: 'completed' };
   await deps.interrupt({ sessionId: row.sessionId, runtime: target.runtime });
   return { session: row.sessionId, runtime: target.runtime, status: 'stopped' };

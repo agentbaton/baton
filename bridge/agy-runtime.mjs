@@ -243,13 +243,20 @@ const agyInteraction = defineInteractionAdapter({
     await acp.begin(c, turn, rec.file, () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
   },
 
-  async create({ cwd, text, streamId, onCreated }) {
+  async create({ cwd, text, streamId, onCreated, settings }) {
+    // `baton agent run --model/--effort`: checked like /model and /effort, kept for this Session only.
+    for (const [commandName, value] of Object.entries(settings || {})) {
+      const offered = await this.listCommandOptions({ cwd, commandName });
+      if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
+    }
     const c = connect(APPS[0], cwd);
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve() });
-      await configure(c, `new:${cwd}`);
-      if (choices.grants[`new:${cwd}`]) { choices.grants[sid(c.id)] = chosen(`new:${cwd}`); choices.save(); }
+      const own = settings && { ...(settings.model ? { model: settings.model } : chosen(`new:${cwd}`)), ...(settings.effort ? { thought_level: settings.effort } : {}) };
+      if (own) { choices.grants[sid(c.id)] = own; choices.save(); }
+      await configure(c, own ? sid(c.id) : `new:${cwd}`);
+      if (!own && choices.grants[`new:${cwd}`]) { choices.grants[sid(c.id)] = chosen(`new:${cwd}`); choices.save(); }
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
