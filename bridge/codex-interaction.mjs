@@ -679,8 +679,10 @@ export class CodexInteraction {
       const active = session.active;
       if (!active) return this.#startTurn(session, inputTurn);
       // An adopted turn inside a long tool call has sent no event carrying its id yet.
-      if (!active.turnId) await this.#bindInProgressTurn(session, active);
-      if (!active.turnId) throw new Error('Codex active turn identity is not available yet.');
+      if (!active.turnId && !(await this.#bindInProgressTurn(session, active))) {
+        this.#endStaleTurn(session, active);
+        continue;
+      }
       try {
         await session.client.request('turn/steer', {
           threadId: session.nativeSessionId,
@@ -692,15 +694,17 @@ export class CodexInteraction {
         return;
       } catch (error) {
         if (error.code !== -32600 || !/no active turn|expected.*turn/i.test(error.message) || attempt) throw error;
-        if (await this.#bindInProgressTurn(session, active)) continue;
-        if (session.active === active) {
-          active.framer.finish();
-          active.ended = true;
-          this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
-          session.active = null;
-        }
+        if (!(await this.#bindInProgressTurn(session, active))) this.#endStaleTurn(session, active);
       }
     }
+  }
+
+  #endStaleTurn(session, active) {
+    if (session.active !== active) return;
+    active.framer.finish();
+    active.ended = true;
+    this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
+    session.active = null;
   }
 
   async #bindInProgressTurn(session, active) {

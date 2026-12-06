@@ -37,8 +37,10 @@ Completed:
   - Version and config: `config.toml` edits apply to the next thread as before (Codex reads it per thread).
     When the Codex CLI file changes (update), the next connection restarts the server once it is idle, so
     the next turn runs the new version, as a per-turn stdio process did; a running turn keeps the old one.
-  - Windows, a Codex without `--listen unix://`, or a failed start fall back to one `app-server --stdio`
+  - Windows, a Codex without `--listen unix://`, a `CODEX_HOME` that does not exist yet (Codex creates the
+    default one itself only without `CODEX_HOME`) or a failed start fall back to one `app-server --stdio`
     per client and log once; a failed start is not retried for 10 minutes for the same binary.
+  - Rename and delete use a running private server but never start one.
   - A writer conflict with the private server is never a takeover (it serves every Session): the resume
     is retried while the idle thread unloads.
 - Connections use the socket's real path (Codex links it under `/tmp`), so a long `CODEX_HOME` stays

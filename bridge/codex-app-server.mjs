@@ -7,7 +7,7 @@ import WebSocket from 'ws';
 import { spawnExecutable } from './platform.mjs';
 import { forgetRuntimeBin, runtimeNotFoundMessage } from './runtime-bin.mjs';
 import {
-  acquirePrivateServer, connectable, ensurePrivateServer, holdPrivateServer, privateSocketPath, releasePrivateServer,
+  acquirePrivateServer, connectable, ensurePrivateServer, privateSocketPath, releasePrivateServer,
 } from './codex-private-server.mjs';
 import {
   resolveCodexBin,
@@ -159,44 +159,42 @@ export class CodexAppServerClient extends EventEmitter {
 
   async #startAndInitialize() {
     const socketPath = managedSocketPath(this.socketOptions);
+    let managedError = null;
     if (socketPath) {
       try {
         return await this.#connectAndInitialize(socketPath);
       } catch (error) {
         this.stderr = `managed app-server unavailable: ${error.message}`;
+        managedError = error;
         if (this.managedOnly && !this.privateServer) throw error;
         warnOnce(socketPath, `[codex] ${socketPath} did not answer (${error.message})`);
       }
     }
     if (this.privateServer) {
-      holdPrivateServer(this.home, 1);
+      acquirePrivateServer(this.home); // released when this connection ends or never comes
+      this.privateHome = this.home;
       try {
         const own = privateSocketPath(this.home);
         // Observing, renaming or deleting a Session never starts a server.
         const socket = this.managedOnly || !this.startPrivateServer
           ? (await connectable(own) ? own : '')
           : await this.privateServer(this.home, { bin: this.bin || resolveCodexBin(), env: this.env });
-        if (socket) return await this.#connectAndInitialize(socket, this.home);
+        if (socket) return await this.#connectAndInitialize(socket);
       } catch (error) {
         if (!this.managedOnly) warnOnce(this.home, `[codex] private app-server unavailable for ${this.home} (${error.message}); using app-server --stdio`);
-      } finally {
-        holdPrivateServer(this.home, -1);
       }
+      this.#releasePrivate();
     }
     if (this.managedOnly) {
-      throw new Error('Managed Codex app-server is unavailable');
+      throw managedError || new Error('Managed Codex app-server is unavailable');
     }
     return this.#spawnAndInitialize();
   }
 
-  async #connectAndInitialize(socketPath, privateHome = '') {
+  async #connectAndInitialize(socketPath) {
     const transport = new CodexUnixSocketTransport(socketPath, this.socketOptions);
     await transport.connect();
     this.socketTransport = transport;
-    if (privateHome) {
-      this.privateHome = privateHome;
-      acquirePrivateServer(privateHome);
-    }
     this.stderr = '';
     this.generation++;
     transport.on('message', (message) => this.#handleLine(message));
