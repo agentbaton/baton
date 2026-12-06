@@ -249,6 +249,11 @@ const grokInteraction = defineInteractionAdapter({
   // Options from the Session's last configOptions (one prompt-less resume reads them), else the last seen; Current: its value.
   async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
     if (id && !configs.has(id) && !conns.has(id) && !recOf(id)?.legacy && !(await this.heldElsewhere(id))) await withSession(id, () => {}).catch(() => {});
+    // No Grok process since the Bridge started: the newest free Session's resume reads the options for new ones too.
+    if (!id && !configs.has('')) {
+      const recs = [...sessionIndex.records.values()].filter((r) => r.runtime === 'grok' && r.state && !r.legacy && !conns.has(r.id)).sort((a, b) => b.ms - a.ms);
+      for (const r of recs.slice(0, 3)) if (!(await this.heldElsewhere(r.id))) { await withSession(r.id, () => {}).catch(() => {}); break; }
+    }
     const chosen = id ? {} : newChoices.get(cwd) || {};
     const option = optionOf(configs.get(id) || configs.get(''), commandName);
     const [list, current] = commandName === 'mode' ? [MODES.map(([value, name]) => ({ value, name })), chosen.mode || modes.get(id) || 'default']

@@ -45,8 +45,10 @@ export function configureAgentCalls(next) { deps = next; }
 // From wsSend: the end of a turn wakes whoever waits for it.
 export function agentCallEvent(data) {
   if (data?.action !== 'stream_end') return;
-  if (wakes.has(data.turnId)) void wake(data.turnId);
-  for (const map of [[turnWaiters, data.turnId], [sessionWaiters, data.sessionId]]) {
+  // Claude's turn events name the sent turn `sent-<id>`; its execution id is the id the send carried.
+  const turnId = turnWaiters.has(data.executionId) || wakes.has(data.executionId) ? data.executionId : data.turnId;
+  if (wakes.has(turnId)) void wake(turnId);
+  for (const map of [[turnWaiters, turnId], [sessionWaiters, data.sessionId]]) {
     const set = map[1] && map[0].get(map[1]);
     if (set) { map[0].delete(map[1]); for (const resolve of set) resolve(true); }
   }
