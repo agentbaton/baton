@@ -48,6 +48,11 @@ terminable), `ws.mjs` (stop at device removal), `bridge.mjs` (startup sweep).
 | `config.toml` edit while the server runs | the next thread uses it (no restart needed) |
 | Project `AGENTS.md` (server cwd is `CODEX_HOME`) | applied by thread cwd |
 | Codex CLI updated while idle / during a turn | restarted before the next turn / kept until the turn ended, then restarted |
+| TUI opens the Session during a Baton turn: main (stdio) vs this branch | identical Codex dialog ("open in another app … press R") |
+| New Session command / model / feature lists: main vs this branch | byte-identical (with and without a project `.codex/config.toml`) |
+| Node 20 (npm shim stays the parent) and macOS (always) | the native child is recognised as Baton's server, never a takeover target |
+| Stop during a cold start | `start()` rejects, no connection or stdio process left, idle stop still works |
+| macOS 15 (GitHub runner, Node 20 and 24) | a launchd `bootout` of the job leaves the server running and answering; 100-character `CODEX_HOME` connects; device removal stops it |
 | Device removal (`stopPrivateServers`) | server gone, record removed |
 | Socket folder writable by group (umask 002) | Codex refuses it → sockets live in a 0700 `codex-server/` folder |
 
@@ -56,4 +61,4 @@ start, a Bridge restart no longer cuts a running turn. Edge cases: a crash of th
 running Baton turn of that `CODEX_HOME` at once (before: one); after a CLI update a new Session started
 while another Baton turn runs uses the old version until the server is idle.
 
-Not covered here: macOS (launchd + detached child) and Windows (unchanged ②); UAT with the real App.
+Not covered here: Windows (unchanged ②); UAT with the real App.
