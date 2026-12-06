@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function state(home) {
   const key = path.resolve(home);
-  if (!servers.has(key)) servers.set(key, { users: 0, timer: null, starting: null, failed: null, checked: '', touched: 0 });
+  if (!servers.has(key)) servers.set(key, { users: 0, timer: null, starting: null, failed: null, checked: '', holding: 0 });
   return servers.get(key);
 }
 
@@ -72,12 +72,10 @@ export async function ensurePrivateServer(home, options = {}) {
     if (current.checked !== stamp) {
       const record = readRecord(recordPath(home));
       if (!record || record.bin === stamp) current.checked = stamp;
-      else if (await stopIfIdle(home)) for (let i = 0; i < 30 && await connectable(socketPath); i++) await sleep(100);
+      else if (await stopIfIdle(home, { holding: 1 })) for (let i = 0; i < 30 && await connectable(socketPath); i++) await sleep(100);
     }
-    current.touched = Date.now();
     if (await connectable(socketPath)) return socketPath;
   }
-  current.touched = Date.now();
   if (current.failed?.bin === options.bin && Date.now() - current.failed.at < RETRY_MS) throw current.failed.error;
   current.starting ||= start(home, socketPath, options).finally(() => { current.starting = null; });
   return current.starting;
@@ -124,6 +122,11 @@ async function start(home, socketPath, { bin, env, spawnFn }) {
   throw error;
 }
 
+// A client between choosing the socket and connecting to it: the idle stop must wait for it.
+export function holdPrivateServer(home, delta) {
+  state(home).holding += delta;
+}
+
 export function acquirePrivateServer(home) {
   const current = state(home);
   current.users++;
@@ -143,9 +146,9 @@ function scheduleIdleStop(home, ms = IDLE_MS) {
 }
 
 // Idle = no Baton connection and no loaded thread (a turn keeps its thread loaded after a Bridge restart).
-export async function stopIfIdle(home, exiting = false) {
+export async function stopIfIdle(home, { holding = 0 } = {}) {
   const current = state(home);
-  if (current.users > 0 || current.starting) return false;
+  if (current.users > 0 || current.holding > holding || current.starting) return false;
   const record = readRecord(recordPath(home));
   if (record) {
     let busy = true;
@@ -157,8 +160,7 @@ export async function stopIfIdle(home, exiting = false) {
       busy = !/ECONNREFUSED|ENOENT/.test(error.message); // only a server that no longer answers is idle
     }
     if (busy) { scheduleIdleStop(home); return false; }
-    // A client may have been handed the socket while the probe ran.
-    if (current.users > 0 || (!exiting && Date.now() - current.touched < 5000)) return false;
+    if (current.users > 0 || current.holding > holding) return false; // a client arrived during the probe
     try { process.kill(record.pid, 'SIGTERM'); } catch {}
     console.log(`[codex] stopped the idle private app-server for ${home}`);
   }
@@ -178,7 +180,7 @@ export async function stopIdlePrivateServers() {
   const homes = recordHomes();
   if (!homes.length) return;
   await sleep(1500);
-  await Promise.allSettled(homes.map((home) => stopIfIdle(home, true)));
+  await Promise.allSettled(homes.map((home) => stopIfIdle(home)));
 }
 
 export function stopPrivateServers() {

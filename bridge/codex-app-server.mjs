@@ -7,7 +7,7 @@ import WebSocket from 'ws';
 import { spawnExecutable } from './platform.mjs';
 import { forgetRuntimeBin, runtimeNotFoundMessage } from './runtime-bin.mjs';
 import {
-  acquirePrivateServer, connectable, ensurePrivateServer, privateSocketPath, releasePrivateServer,
+  acquirePrivateServer, connectable, ensurePrivateServer, holdPrivateServer, privateSocketPath, releasePrivateServer,
 } from './codex-private-server.mjs';
 import {
   resolveCodexBin,
@@ -169,6 +169,7 @@ export class CodexAppServerClient extends EventEmitter {
       }
     }
     if (this.privateServer) {
+      holdPrivateServer(this.home, 1);
       try {
         const own = privateSocketPath(this.home);
         // Observing, renaming or deleting a Session never starts a server.
@@ -178,6 +179,8 @@ export class CodexAppServerClient extends EventEmitter {
         if (socket) return await this.#connectAndInitialize(socket, this.home);
       } catch (error) {
         if (!this.managedOnly) warnOnce(this.home, `[codex] private app-server unavailable for ${this.home} (${error.message}); using app-server --stdio`);
+      } finally {
+        holdPrivateServer(this.home, -1);
       }
     }
     if (this.managedOnly) {
