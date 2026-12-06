@@ -43,7 +43,7 @@ const records = () => {
 
 function parentPid(pid) {
   try {
-    if (process.platform === 'linux') return Number(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' ')[1]);
+    if (process.platform === 'linux') { const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]); }
     return Number(execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim());
   } catch { return 0; }
 }
@@ -51,7 +51,7 @@ function parentPid(pid) {
 // The npm `codex` shim (macOS, or Node < 23.11) stays the parent of the native app-server.
 export function isPrivateServerPid(pid) {
   const pids = new Set(records().map((file) => readRecord(file)?.pid).filter(Boolean));
-  return !!pid && (pids.has(pid) || pids.has(parentPid(pid)));
+  return !!pid && pids.size > 0 && (pids.has(pid) || pids.has(parentPid(pid)));
 }
 
 // Codex links the socket to a short path under /tmp; connecting there avoids the sun_path limit.
@@ -80,7 +80,7 @@ export async function ensurePrivateServer(home, options = {}) {
   if (options.start === false) return '';
   // Codex creates a missing default home only when CODEX_HOME is unset: stdio does that first run.
   if (!fs.existsSync(home)) throw new Error(`${home} does not exist yet`);
-  if (current.failed?.bin === options.bin && Date.now() - current.failed.at < RETRY_MS) throw current.failed.error;
+  if (current.failed?.stamp === stamp && Date.now() - current.failed.at < RETRY_MS) throw current.failed.error;
   current.starting ||= start(home, socketPath, options).finally(() => { current.starting = null; });
   return current.starting;
 }
@@ -115,7 +115,7 @@ async function start(home, socketPath, options) {
   let reason = exited ? 'exited' : 'timed out';
   try { reason = fs.readFileSync(logPath, 'utf8').trim().slice(-300) || reason; } catch {}
   const error = new Error(`private app-server did not start: ${reason}`);
-  state(home).failed = { at: Date.now(), bin, error };
+  state(home).failed = { at: Date.now(), stamp: stampOf(options), error };
   throw error;
 }
 
@@ -157,7 +157,7 @@ export async function stopIfIdle(home, self = 0) {
     kill(record.pid);
     console.log(`[codex] stopped the idle private app-server for ${home}`);
     // New clients wait until it is gone instead of joining a server that is exiting.
-    current.stopping = (async () => { for (let i = 0; i < 30 && await connectable(privateSocketPath(home)); i++) await sleep(100); })();
+    current.stopping = (async () => { for (let i = 0; i < 100 && await connectable(privateSocketPath(home)); i++) await sleep(100); })();
     await current.stopping;
     current.stopping = null;
     if (readRecord(recordPath(home))) return false; // still exiting: the next check retries
