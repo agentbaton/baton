@@ -80,6 +80,9 @@ async function revokeToken(key = state.KEY, server = state.SERVER) {
 }
 
 async function logout() {
+  // Another tab replaced the login (and revoked this tab's token): only follow it.
+  var saved = ''; try { saved = atob(localStorage.getItem('_ak') || ''); } catch (e) {}
+  if (saved && saved !== state.KEY) { location.replace('index.html'); return; }
   try { await window.unregisterMobileNotifications?.(); } catch {}
   await revokeToken();
   await forgetAccountKey(state.SERVER);

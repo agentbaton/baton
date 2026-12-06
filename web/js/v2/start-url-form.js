@@ -7,6 +7,7 @@ import { state } from '../state.js';
 import '../api.js';
 import { parseLink, recoverAccount, signInWithLink, viaComputer } from './pairing.js';
 import { fromPhrase } from './recovery.js';
+import { forgetAccountKey } from './account-key.js';
 import '../../css/start-url.css';
 
 // Tauri/native (non-http origin) shows the QR scanner and accepts Start URLs from any origin.
@@ -145,6 +146,7 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
     // An App link opened while signed in replaces that login.
     if (oldKey) await revokeToken(oldKey, oldServer);
     setCredentials(result.token, result.server);
+    if (oldKey && state.SERVER !== oldServer) await forgetAccountKey(oldServer);
     if (result.added) return finishAdd(result.added, result.addedName);
     location.replace('index.html');
   }
