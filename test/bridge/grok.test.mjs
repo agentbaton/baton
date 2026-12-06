@@ -21,4 +21,9 @@ test('grok: Merkle root → rows (prompt unwrapped, Shell → Bash, results pair
   const epoch = reader.epoch; root([...ids, ids[2]]); reader.update(); assert.equal(reader.epoch, epoch);
   root([ids[0], ids[3]]); reader.update(); const fresh = new GrokReader(hostFile('s')); fresh.update();
   assert.deepEqual([fresh.epoch !== epoch, fresh.epoch === reader.epoch, reader.index.kept], [true, true, 1]);
+  // Grok moves Anthropic's cache marker to the newest messages, rewriting older ones under new ids: the same rows.
+  root(ids); reader.update();
+  const marked = msgs.map((m, i) => { const id = String(i + 4).repeat(64); put(id, JSON.stringify({ ...m, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } })); return id; });
+  root([ids[0], marked[1], ids[2], marked[3]]); reader.update();
+  assert.deepEqual([reader.epoch, reader.index.kept], [epoch, undefined]);
 });

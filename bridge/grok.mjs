@@ -155,20 +155,35 @@ export function messageRow(m, sid, i) {
 // The root list only grows while a session runs, except its context (rewritten in place) and a compaction, which
 // rewrites the conversation from its first prompt: the epoch is a function of where and which that prompt is, so every
 // reader agrees on it. Row ids carry it. `kept`: the entries a list that did not continue the last one kept.
-const epochOf = (file, ids, start) => crypto.createHash('sha1').update(`${file}|${start}|${ids[start] || ''}`).digest('hex').slice(0, 12);
+const epochOf = (file, start, key) => crypto.createHash('sha1').update(`${file}|${start}|${key || ''}`).digest('hex').slice(0, 12);
+// Grok moves Anthropic's prompt-cache marker to the newest messages, rewriting older blobs under new ids: a message
+// is compared without it (an unreadable one by its id).
+function keyOf(m, id) {
+  if (!m) return id;
+  if (m.providerOptions?.anthropic) {
+    delete m.providerOptions.anthropic;
+    if (!Object.keys(m.providerOptions).length) delete m.providerOptions;
+  }
+  return crypto.createHash('sha1').update(JSON.stringify(m)).digest('hex');
+}
 export class GrokReader {
   constructor(file) {
-    Object.assign(this, { file, id: parse(file).id, ids: [], start: 0 });
+    Object.assign(this, { file, id: parse(file).id, ids: [], start: 0, prompt: [] });
     this.index = { count: 0, provisional: false, epoch: '' };
   }
 
   update() {
-    const { ids, start } = withStore(this.file, (s) => s);
-    const moved = this.ids.length ? (start !== this.start ? 0 : this.ids.slice(start).findIndex((id, i) => ids[start + i] !== id)) : -1;
+    const old = this.ids;
+    const { ids, start, moved, prompt } = withStore(this.file, ({ ids, start, msg }) => {
+      const key = (id) => id && keyOf(msg(id), id);
+      const same = (a, b) => a === b || (!!a && !!b && key(a) === key(b));
+      const moved = old.length ? (start !== this.start ? 0 : old.slice(start).findIndex((id, i) => !same(ids[start + i], id))) : -1;
+      return { ids, start, moved, prompt: ids[start] === this.prompt[0] ? this.prompt : [ids[start], key(ids[start])] };
+    });
     this.index.kept = moved < 0 ? undefined : Math.min(start, this.start) + moved;
-    Object.assign(this, { ids, start });
+    Object.assign(this, { ids, start, prompt });
     this.index.count = ids.length;
-    this.index.epoch = epochOf(this.file, ids, start);
+    this.index.epoch = epochOf(this.file, start, prompt[1]);
   }
 
   get epoch() { return this.index.epoch; }
@@ -186,7 +201,10 @@ export class GrokReader {
 
 function messages(file) {
   const { id } = parse(file);
-  return withStore(file, ({ ids, start, msg }) => ids.map((x, i) => messageRow(msg(x), `${id}:${epochOf(file, ids, start)}`, i)).filter(Boolean));
+  return withStore(file, ({ ids, start, msg }) => {
+    const sid = `${id}:${epochOf(file, start, ids[start] && keyOf(msg(ids[start]), ids[start]))}`;
+    return ids.map((x, i) => messageRow(msg(x), sid, i)).filter(Boolean);
+  });
 }
 
 export default {
