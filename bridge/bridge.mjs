@@ -101,7 +101,8 @@ setInterval(() => checkStopped(CONFIG), CHECK_STOPPED_INTERVAL);
 // `report` is `baton update`'s answer (updater.mjs runUpdate).
 async function checkUpdate(force = false, report = null) {
   const answer = async (result) => { await report?.(result); };
-  if (shuttingDown || updateInProgress) return answer({ state: 'skipped', reason: shuttingDown ? 'the Bridge is stopping' : 'an update check is already running' });
+  if (shuttingDown) return answer({ state: 'skipped', reason: 'the Bridge is stopping' });
+  if (updateInProgress) return answer({ state: 'in_progress' });
   if (!report && !force && Date.now() < nextUpdateCheckAt) return;
   nextUpdateCheckAt = Date.now() + 3 * 60_000; // under the 4-minute heartbeat, so each one checks
   updateInProgress = true;

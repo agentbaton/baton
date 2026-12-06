@@ -123,6 +123,7 @@ export function updateMessage(result) {
   switch (result?.state) {
     case 'current': return [0, `Baton Bridge ${result.version} is up to date.`];
     case 'updating': return [0, `Updating Baton Bridge ${result.from} → ${result.version}; it restarts now.`];
+    case 'in_progress': return [0, 'A Baton Bridge update is already in progress; the Bridge restarts when it is done.'];
     case 'busy': return [1, `Baton Bridge ${result.version} waits for ${result.turns} running turn(s); \`baton update --now\` updates now and ends them.`];
     case 'skipped': return [1, `Baton Bridge update skipped: ${result.reason}`];
     default: return [1, 'The Baton Bridge did not answer.'];
@@ -136,11 +137,13 @@ export function runUpdate(now = false, endpoint = claudeHookEndpoint()) {
     let buffer = '';
     let connected = false;
     let settled = false;
-    const finish = (result) => {
+    const finish = (result, error) => {
       if (settled) return;
       settled = true;
       socket.destroy();
-      const [code, text] = connected ? updateMessage(result) : [1, 'The Baton Bridge is not running.'];
+      const [code, text] = connected ? updateMessage(result)
+        : ['EACCES', 'EPERM'].includes(error?.code) ? [1, 'Cannot reach the Baton Bridge (permission denied); run this from an elevated terminal.']
+          : [1, 'The Baton Bridge is not running (or is still starting).'];
       (code ? console.error : console.log)(text);
       resolve(code);
     };
@@ -155,6 +158,6 @@ export function runUpdate(now = false, endpoint = claudeHookEndpoint()) {
       finish(result);
     });
     socket.on('end', () => finish(null));
-    socket.on('error', () => finish(null));
+    socket.on('error', (error) => finish(null, error));
   });
 }
