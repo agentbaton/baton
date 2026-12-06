@@ -81,8 +81,9 @@ async function revokeToken(key = state.KEY, server = state.SERVER) {
 
 async function logout() {
   // Another tab replaced the login (and revoked this tab's token): only follow it, once it is saved.
-  if (Date.now() - Number(localStorage.getItem('baton-relogin') || 0) < 60000) {
-    await new Promise((done) => { addEventListener('storage', (e) => { if (e.key === 'baton-relogin') done(); }); setTimeout(done, 60000); });
+  var relogin = 60000 - (Date.now() - Number(localStorage.getItem('baton-relogin') || 0));
+  if (relogin > 0) {
+    await new Promise((done) => { addEventListener('storage', (e) => { if (e.key === 'baton-relogin') done(); }); setTimeout(done, relogin); });
   }
   var saved = ''; try { saved = atob(localStorage.getItem('_ak') || ''); } catch (e) {}
   if (saved && saved !== state.KEY) { location.replace('index.html'); return; }
