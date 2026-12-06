@@ -27,3 +27,10 @@ test('grok: Merkle root → rows (prompt unwrapped, Shell → Bash, results pair
   root([ids[0], marked[1], ids[2], marked[3]]); reader.update();
   assert.deepEqual([reader.epoch, reader.index.kept], [epoch, undefined]);
 });
+
+test('grok: a subagent approval shows its Task input', async () => {
+  const { permissionTool } = await import('../../bridge/grok.mjs');
+  const p = { toolCall: { kind: 'other', title: 'Count lines of calc.py', _meta: { 'x.ai/tool': { name: 'spawn_subagent', kind: 'task' } } },
+    _meta: { subagentInput: { variant: 'Task', prompt: 'Count the lines of calc.py.', description: 'Count lines of calc.py' } } };
+  assert.deepEqual(permissionTool(p), ['Agent', { description: 'Count lines of calc.py', subagent_type: undefined, prompt: 'Count the lines of calc.py.' }]);
+});

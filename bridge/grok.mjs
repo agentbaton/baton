@@ -132,6 +132,14 @@ export function mapTool(name, a = {}) {
   return [`mcp__grok__${name}`, a];
 }
 
+// The tool a session/request_permission asks for; a subagent's (spawn_subagent) carries its Task input in `_meta`.
+export function permissionTool(p) {
+  const t = p.toolCall || {}, raw = t.rawInput || {};
+  if (t.kind === 'execute') return ['Bash', { command: raw.command, description: raw.description }];
+  if (t.kind === 'edit') return ['Edit', { file_path: raw.path || raw.file_path || t.locations?.[0]?.path }];
+  return p._meta?.subagentInput ? mapTool('Task', p._meta.subagentInput) : [t.title || 'Tool', raw];
+}
+
 const STAMP = /<timestamp>(?:\w+, )?([^<]*?)\s*\(([^)]*)\)<\/timestamp>/;
 export function messageRow(m, sid, i) {
   const base = { uuid: `${sid}:${i}` };

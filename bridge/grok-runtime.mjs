@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, recordFile, toolId } from './grok.mjs';
+import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, permissionTool, recordFile, toolId } from './grok.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
 import { acpPrompt, acpSessions } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
@@ -135,9 +135,8 @@ async function requested(c, method, p) {
   }
   if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
   if (!c.turn) return { outcome: { outcome: 'cancelled' } };
-  const t = p.toolCall || {}, raw = t.rawInput || {}, edits = p.options.some((o) => o.optionId === 'allow-edits-session');
-  const [name, input] = t.kind === 'execute' ? ['Bash', { command: raw.command, description: raw.description }]
-    : t.kind === 'edit' ? ['Edit', { file_path: raw.path || raw.file_path || t.locations?.[0]?.path }] : [t.title || 'Tool', raw];
+  const t = p.toolCall || {}, edits = p.options.some((o) => o.optionId === 'allow-edits-session');
+  const [name, input] = permissionTool(p);
   // "Yes, for this session": Grok's own for edits; for a command a Bridge grant, as DSH and Pi keep (never with shell syntax).
   const rule = edits ? { toolName: 'Edit' } : name === 'Bash' ? sessionRule({ name, input }) : null;
   const grant = rule && (rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName);
