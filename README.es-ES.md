@@ -1,4 +1,4 @@
-# <sub><picture><source media="(prefers-color-scheme: dark)" srcset="web/public/assets/baton-logo.svg"><img src="web/public/assets/baton-logo-dark.svg" width="36" height="36" alt=""></picture></sub>Baton
+# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
 
 [English](README.md) | [中文](README.zh-CN.md) | **Español**
 
@@ -11,10 +11,7 @@ Continúa en tu teléfono las tareas de tus agentes de programación justo donde
 Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de tus agentes de programación en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/works-with-dark.svg">
-    <img src="docs/assets/agents/works-with-light.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
-  </picture>
+  <img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
 </p>
 
 

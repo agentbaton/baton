@@ -1,4 +1,4 @@
-# <sub><picture><source media="(prefers-color-scheme: dark)" srcset="web/public/assets/baton-logo.svg"><img src="web/public/assets/baton-logo-dark.svg" width="36" height="36" alt=""></picture></sub>Baton
+# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
 
 [English](README.md) | **中文** | [Español](README.es-ES.md)
 
@@ -11,10 +11,7 @@
 Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/works-with-dark.svg">
-    <img src="docs/assets/agents/works-with-light.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
-  </picture>
+  <img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
 </p>
 
 
