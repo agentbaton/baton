@@ -1,14 +1,16 @@
-# <sub><picture><source media="(prefers-color-scheme: dark)" srcset="web/public/assets/baton-logo.svg"><img src="web/public/assets/baton-logo-dark.svg" width="36" height="36" alt=""></picture></sub>Baton
+# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
 
 **English** | [中文](README.zh-CN.md) | [Español](README.es-ES.md)
 
-Pick up your [Claude Code](https://github.com/anthropics/claude-code), [Codex](https://openai.com/codex) and other coding-agent tasks on your phone, right where you left off on your computer.
+Pick up your coding-agent tasks on your phone, right where you left off on your computer.
+
+https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
+
+Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 <p align="center">
-  <img src="docs/assets/promo.avif" alt="Baton" width="100%">
+  <img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
 </p>
-
-Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 
 ## Quick Start
