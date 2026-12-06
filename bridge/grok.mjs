@@ -136,7 +136,7 @@ export function mapTool(name, a = {}) {
 // `turn.streamed`: the text of the current or last block; `turn.rest`: stored text ACP has yet to send.
 export function stored(turn, text) {
   const shown = turn.streamed || '';
-  if (!text || !text.startsWith(shown)) return;
+  if (!shown || !text?.startsWith(shown)) return; // only a message this turn started streaming
   turn.rest = text.slice(shown.length);
   turn.streamed = '';
 }

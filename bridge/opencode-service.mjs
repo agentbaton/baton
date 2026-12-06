@@ -314,9 +314,10 @@ export async function observeWaiting() {
   for (const id of active) {
     if (execs.has(id) || interaction.pending(id) || !dbBusy(id)) continue;
     const [perms, forms] = await interaction.reconcile(id);
-    for (const p of perms) controlRequest(p, false);
-    for (const form of forms) controlRequest(form, true);
-    added ||= perms.length + forms.length > 0;
+    // One the event stream delivered meanwhile is kept (it may be on a page).
+    const fresh = [...perms.map((p) => [p, false]), ...forms.map((f) => [f, true])].filter(([p]) => !asked.has(p.id));
+    for (const [p, form] of fresh) controlRequest(p, form);
+    added ||= fresh.length > 0;
   }
   return added;
 }

@@ -36,6 +36,8 @@ test('grok: a reply stored while it still streams is not streamed again', async 
   chunk('The ['); stored(turn, 'The [sub] has 3.'); turn.block = null;
   chunk('sub'); chunk('] has 3.'); turn.block = null; chunk('Next');
   assert.deepEqual(out, ["I'll ", 'launch.', 'The [', '', '', 'Next']);
+  const late = { block: null }; stored(late, 'Let me check the file first.'); // an older row drained into this turn
+  assert.deepEqual(['Let', ' me'].map((t) => unstreamed(late, t)), ['Let', ' me']);
 });
 
 test('grok: a subagent approval shows its Task input', async () => {
