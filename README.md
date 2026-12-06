@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
 Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
 <p align="center">
-  <img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/agents/works-with-mobile.svg" width="372"><img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build"></picture>
 </p>
 
 
@@ -38,8 +38,8 @@ irm https://agentbaton.app/install.ps1 | iex
 
 | iOS | iOS Beta | Android | HarmonyOS | macOS | Windows | Linux |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
-| [App Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Build & install](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+| <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios_appstore.avif" width="72"><img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios.avif" width="72"><img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_android.avif" width="72"><img src="docs/assets/baton_android.avif" width="88" alt="Android"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/harmonyos.avif" width="72"><img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/macOS.avif" width="72"><img src="docs/assets/macOS.avif" width="88" alt="macOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/windows.avif" width="72"><img src="docs/assets/windows.avif" width="88" alt="Windows"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/linux.avif" width="72"><img src="docs/assets/linux.avif" width="88" alt="Linux"></picture> |
+| [App&nbsp;Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Build&nbsp;&amp;&nbsp;install](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
 
 Scan the QR code shown by Bridge, or paste its **Start URL**.
 
