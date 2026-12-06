@@ -102,7 +102,6 @@
   .app-self { flex: 0 0 auto; color: var(--text-muted); font-size: 12px; }
   .apps-remove-others { display: block; margin: 12px auto 4px; padding: 8px 14px; font-size: 13px; }
   .apps-remove-others[hidden] { display: none; }
-  /* Bottom sheet: the button sits centred between the list and the screen edge, clear of the home indicator. */
   @media (max-width: 600px) {
     .apps-list:has(+ .apps-remove-others:not([hidden])) { padding-bottom: 0; }
     .apps-remove-others { --apps-gap: max(24px, calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 8px)); margin: var(--apps-gap) auto; }
