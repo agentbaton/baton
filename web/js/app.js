@@ -815,8 +815,8 @@ function renderAgentThreadsModal() {
     else if (nickname) identity = nickname;
     else if (role) identity = '[' + role + ']';
     // A Session `baton agent run` started is named by its runtime; the runtime's own subagent says so.
-    else identity = thread.linked || (thread.runtime && thread.runtime !== byId.get(state.rootSessionId)?.runtime) ? runtimeLabel(thread.runtime)
-      : runtimeLabel(thread.runtime || byId.get(state.rootSessionId)?.runtime || 'claude') + ' subagent';
+    else identity = thread.linked || (thread.runtime && thread.runtime !== byId.get(thread.parentSessionId || state.rootSessionId)?.runtime)
+      ? runtimeLabel(thread.runtime) : runtimeLabel(thread.runtime || 'claude') + ' subagent';
     var pathName = String(thread.agentPath || '').split('/').filter(Boolean).pop() || '';
     pathName = pathName.replace(/[_-]+/g, ' ');
     var name = thread.preview || state.rootSessionPreview || 'Main';

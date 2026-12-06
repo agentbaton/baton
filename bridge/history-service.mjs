@@ -178,6 +178,7 @@ function threadFields(item) {
     Object.assign(thread, { parentSessionId: item.parentSessionId, agentPath: item.agentPath || '',
       agentDepth: item.agentDepth || 1 });
   }
+  if (item.linked) thread.linked = true; // a `baton agent run` child, not the runtime's own subagent
   return thread;
 }
 
