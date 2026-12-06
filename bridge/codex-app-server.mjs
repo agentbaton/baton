@@ -131,6 +131,7 @@ export class CodexAppServerClient extends EventEmitter {
     this.privateServer = options.privateServer !== undefined ? options.privateServer
       : (!options.spawnFn && options.socketPath === undefined && this.runtime.platform !== 'win32' ? ensurePrivateServer : null);
     this.home = options.codexHomes?.[0] || resolveCodexHomes(options.env)[0];
+    this.startPrivateServer = options.startPrivateServer !== false;
     this.privateHome = '';
     this.requestTimeout = options.requestTimeout ?? CODEX_APP_SERVER_REQUEST_TIMEOUT_MS;
     this.clientInfo = options.clientInfo || {
@@ -170,8 +171,8 @@ export class CodexAppServerClient extends EventEmitter {
     if (this.privateServer) {
       try {
         const own = privateSocketPath(this.home);
-        // Observing a Session never starts a server.
-        const socket = this.managedOnly
+        // Observing, renaming or deleting a Session never starts a server.
+        const socket = this.managedOnly || !this.startPrivateServer
           ? (await connectable(own) ? own : '')
           : await this.privateServer(this.home, { bin: this.bin || resolveCodexBin(), env: this.env });
         if (socket) return await this.#connectAndInitialize(socket, this.home);

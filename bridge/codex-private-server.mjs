@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { BRIDGE_HOME } from './config.mjs';
 import { spawnExecutable } from './platform.mjs';
@@ -21,8 +22,9 @@ const binStamp = (bin) => { try { const real = fs.realpathSync(bin); return `${r
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function state(home) {
-  if (!servers.has(home)) servers.set(home, { users: 0, timer: null, starting: null, failed: null });
-  return servers.get(home);
+  const key = path.resolve(home);
+  if (!servers.has(key)) servers.set(key, { users: 0, timer: null, starting: null, failed: null, checked: '', touched: 0 });
+  return servers.get(key);
 }
 
 function readRecord(file) {
@@ -36,7 +38,19 @@ const records = () => {
   try { return fs.readdirSync(DIR).filter((name) => /^[0-9a-f]{12}\.json$/.test(name)).map((name) => path.join(DIR, name)); } catch { return []; }
 };
 
-export const isPrivateServerPid = (pid) => !!pid && records().some((file) => readRecord(file)?.pid === pid);
+function parentPid(pid) {
+  try {
+    if (process.platform === 'linux') return Number(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' ')[1]);
+    return Number(execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim());
+  } catch { return 0; }
+}
+
+// With a Node older than 23.11 the npm `codex` shim stays the parent of the native app-server.
+export function isPrivateServerPid(pid) {
+  if (!pid) return false;
+  const pids = new Set(records().map((file) => readRecord(file)?.pid).filter(Boolean));
+  return pids.has(pid) || pids.has(parentPid(pid));
+}
 
 // Codex links the socket to a short path under /tmp; connecting there avoids the sun_path limit.
 export function connectable(socketPath) {
@@ -52,12 +66,18 @@ export function connectable(socketPath) {
 export async function ensurePrivateServer(home, options = {}) {
   const socketPath = privateSocketPath(home);
   const current = state(home);
+  const stamp = binStamp(options.bin);
   if (await connectable(socketPath)) {
     // An updated Codex CLI takes over once the server is idle, as each stdio process did per turn.
-    const record = readRecord(recordPath(home));
-    if (!record || record.bin === binStamp(options.bin) || !(await stopIfIdle(home))) return socketPath;
-    for (let i = 0; i < 30 && await connectable(socketPath); i++) await sleep(100);
+    if (current.checked !== stamp) {
+      const record = readRecord(recordPath(home));
+      if (!record || record.bin === stamp) current.checked = stamp;
+      else if (await stopIfIdle(home)) for (let i = 0; i < 30 && await connectable(socketPath); i++) await sleep(100);
+    }
+    current.touched = Date.now();
+    if (await connectable(socketPath)) return socketPath;
   }
+  current.touched = Date.now();
   if (current.failed?.bin === options.bin && Date.now() - current.failed.at < RETRY_MS) throw current.failed.error;
   current.starting ||= start(home, socketPath, options).finally(() => { current.starting = null; });
   return current.starting;
@@ -88,13 +108,15 @@ async function start(home, socketPath, { bin, env, spawnFn }) {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline && !exited;) {
     await sleep(100);
     if (await connectable(socketPath)) {
+      if (exited) break; // another server answered
+      state(home).checked = binStamp(bin);
       fs.writeFileSync(recordPath(home), JSON.stringify({ home, pid: child.pid, start: procStart(child.pid), bin: binStamp(bin) }));
       console.log(`[codex] started a private app-server for ${home} (pid ${child.pid})`);
       return socketPath;
     }
   }
-  if (await connectable(socketPath)) return socketPath; // another Bridge process won the race
   if (!exited) try { process.kill(child.pid, 'SIGTERM'); } catch {}
+  if (await connectable(socketPath)) return socketPath; // another server answered
   let reason = exited ? 'exited' : 'timed out';
   try { reason = fs.readFileSync(logPath, 'utf8').trim().slice(-300) || reason; } catch {}
   const error = new Error(`private app-server did not start: ${reason}`);
@@ -121,19 +143,22 @@ function scheduleIdleStop(home, ms = IDLE_MS) {
 }
 
 // Idle = no Baton connection and no loaded thread (a turn keeps its thread loaded after a Bridge restart).
-export async function stopIfIdle(home) {
+export async function stopIfIdle(home, exiting = false) {
   const current = state(home);
   if (current.users > 0 || current.starting) return false;
   const record = readRecord(recordPath(home));
   if (record) {
-    let busy = false;
+    let busy = true;
     try {
       const { CodexAppServerClient } = await import('./codex-app-server.mjs');
       const client = new CodexAppServerClient({ socketPath: privateSocketPath(home), managedOnly: true, requestTimeout: 3000 });
       try { busy = (await client.request('thread/loaded/list'))?.data?.length > 0; } finally { await client.stop(); }
-    } catch {}
+    } catch (error) {
+      busy = !/ECONNREFUSED|ENOENT/.test(error.message); // only a server that no longer answers is idle
+    }
     if (busy) { scheduleIdleStop(home); return false; }
-    if (current.users > 0) return false;
+    // A client may have been handed the socket while the probe ran.
+    if (current.users > 0 || (!exiting && Date.now() - current.touched < 5000)) return false;
     try { process.kill(record.pid, 'SIGTERM'); } catch {}
     console.log(`[codex] stopped the idle private app-server for ${home}`);
   }
@@ -153,7 +178,7 @@ export async function stopIdlePrivateServers() {
   const homes = recordHomes();
   if (!homes.length) return;
   await sleep(1500);
-  await Promise.allSettled(homes.map(stopIfIdle));
+  await Promise.allSettled(homes.map((home) => stopIfIdle(home, true)));
 }
 
 export function stopPrivateServers() {
