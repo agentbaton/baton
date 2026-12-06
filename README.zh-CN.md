@@ -2,13 +2,20 @@
 
 [English](README.md) | **中文** | [Español](README.es-ES.md)
 
-在手机上接着处理电脑上的 [Claude Code](https://github.com/anthropics/claude-code)、[Codex](https://openai.com/codex) 等编程代理任务，无缝延续工作进度。
+在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。
 
 <p align="center">
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton 以无侵入的方式，在多个设备上实时同步和渲染 Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro、Pi 和 Grok Build 的 Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
+Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/works-with-dark.svg">
+    <img src="docs/assets/agents/works-with-light.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
+  </picture>
+</p>
 
 
 ## 快速开始

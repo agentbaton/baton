@@ -2,13 +2,20 @@
 
 **English** | [中文](README.zh-CN.md) | [Español](README.es-ES.md)
 
-Pick up your [Claude Code](https://github.com/anthropics/claude-code), [Codex](https://openai.com/codex) and other coding-agent tasks on your phone, right where you left off on your computer.
+Pick up your coding-agent tasks on your phone, right where you left off on your computer.
 
 <p align="center">
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton provides non-intrusive, real-time streaming and rendering for Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
+Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/works-with-dark.svg">
+    <img src="docs/assets/agents/works-with-light.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
+  </picture>
+</p>
 
 
 ## Quick Start

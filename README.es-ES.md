@@ -2,13 +2,20 @@
 
 [English](README.md) | [中文](README.zh-CN.md) | **Español**
 
-Continúa en tu teléfono las tareas de [Claude Code](https://github.com/anthropics/claude-code), [Codex](https://openai.com/codex) y otros agentes de programación justo donde las dejaste en tu ordenador.
+Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.
 
 <p align="center">
   <img src="docs/assets/promo.avif" alt="Baton" width="100%">
 </p>
 
-Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi y Grok Build en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
+Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de tus agentes de programación en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/works-with-dark.svg">
+    <img src="docs/assets/agents/works-with-light.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
+  </picture>
+</p>
 
 
 ## Inicio rápido
