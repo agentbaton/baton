@@ -123,7 +123,7 @@ export function updateMessage(result) {
   switch (result?.state) {
     case 'current': return [0, `Baton Bridge ${result.version} is up to date.`];
     case 'updating': return [0, `Updating Baton Bridge ${result.from} → ${result.version}; it restarts now.`];
-    case 'in_progress': return [0, 'A Baton Bridge update is already in progress; the Bridge restarts when it is done.'];
+    case 'in_progress': return [0, 'A Baton Bridge update check is already running; run `baton update` again in a minute.'];
     case 'busy': return [1, `Baton Bridge ${result.version} waits for ${result.turns} running turn(s); \`baton update --now\` updates now and ends them.`];
     case 'skipped': return [1, `Baton Bridge update skipped: ${result.reason}`];
     default: return [1, 'The Baton Bridge did not answer.'];
