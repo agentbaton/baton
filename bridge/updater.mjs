@@ -1,6 +1,8 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { BRIDGE_HOME, bridgeCommand, restartService } from './config.mjs';
+import { BRIDGE_VERSION } from './version.mjs';
 
 function removable(target) {
   try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
@@ -115,4 +117,26 @@ export function unmetNodeFloor(stage, current = process.versions.node) {
   const floor = /^>=\s*(\d+\.\d+\.\d+)$/.exec(range.trim())?.[1];
   const rank = (v) => v.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0);
   return floor && rank(current) < rank(floor) ? floor : null;
+}
+
+export async function bridgeUpdateVersion({ server, apiKey }) {
+  const res = await fetch(`${server}/api/version`, { headers: { 'x-api-key': apiKey }, signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const info = await res.json();
+  return info.bridgeVersion || info.version;
+}
+
+// `baton update`: a newer version is installed by the service's own startup check, so this only restarts it.
+export async function runUpdate({ home = BRIDGE_HOME, restart = restartService } = {}) {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')); } catch {}
+  if (!config?.server || !config.apiKey) throw new Error(`This computer has not joined an account yet: run \`${bridgeCommand('pair')}\`.`);
+  const version = await bridgeUpdateVersion(config).catch((error) => { throw new Error(`Could not reach ${config.server}: ${error.message}`); });
+  if (!version || version === 'dev' || version === BRIDGE_VERSION) {
+    console.log(`Baton Bridge ${BRIDGE_VERSION} is up to date.`);
+    return 0;
+  }
+  restart();
+  console.log(`Updating Baton Bridge ${BRIDGE_VERSION} → ${version}; it restarts now.`);
+  return 0;
 }

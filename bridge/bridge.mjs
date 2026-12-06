@@ -24,6 +24,7 @@ import { busySessions, closeTerminalsForUpdate, initWs, shutdownInteractions, se
 import { BRIDGE_VERSION } from './version.mjs';
 import { pickEntry } from './entry.mjs';
 import {
+  bridgeUpdateVersion,
   cleanupStagedBridge,
   cleanupUpdateWorkspace,
   createUpdateWorkspace,
@@ -32,8 +33,9 @@ import {
 } from './updater.mjs';
 import { extractTar, installProductionDependencies } from './platform.mjs';
 
-const cliCommand = ['pair', 'leave'].includes(process.argv[2]);
+const cliCommand = ['pair', 'leave', 'update'].includes(process.argv[2]);
 try { writeCliLauncher(undefined, undefined, cliCommand); } catch (error) { console.error(`[init] could not write the baton command: ${error.message}`); }
+if (process.argv[2] === 'update') process.exit(await (await import('./updater.mjs')).runUpdate().catch((error) => { console.error(error.message); return 1; }));
 // Not the service: shows a pairing QR code in this terminal, while the service keeps running.
 if (cliCommand) process.exit(await (await import('./accounts.mjs')).runPair().catch((error) => { console.error(error.message); return 1; }));
 
@@ -101,13 +103,7 @@ async function checkUpdate(force = false) {
   nextUpdateCheckAt = Date.now() + 3 * 60_000; // under the 4-minute heartbeat, so each one checks
   updateInProgress = true;
   try {
-    const res = await fetch(`${CONFIG.server}/api/version`, {
-      headers: { 'x-api-key': CONFIG.apiKey },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return;
-    const info = await res.json();
-    const version = info.bridgeVersion || info.version;
+    const version = await bridgeUpdateVersion(CONFIG);
     if (version === BRIDGE_VERSION) sessionIndex.updatePending = null;
     if (!version || version === 'dev' || version === BRIDGE_VERSION || version === skippedVersion) return;
     const busy = busySessions();

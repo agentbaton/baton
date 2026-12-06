@@ -134,6 +134,25 @@ export function removeServiceKeyArgs({ platform = process.platform, home = os.ho
   return false;
 }
 
+export function restartService({ platform = process.platform, home = os.homedir(), exec = execFileSync } = {}) {
+  const run = (command, args, env) => {
+    try { exec(command, args, { stdio: 'ignore', timeout: 30_000, env }); } catch (error) { throw new Error(`Could not restart the Baton Bridge service: ${error.message}`); }
+  };
+  const installed = (file) => { if (!fs.existsSync(file)) throw new Error(`The Baton Bridge service is not installed (no ${file}).`); };
+  if (platform === 'darwin') {
+    installed(path.join(home, 'Library', 'LaunchAgents', 'com.baton.bridge.plist'));
+    run('launchctl', ['kickstart', '-k', `gui/${process.getuid()}/com.baton.bridge`]);
+  } else if (platform === 'linux') {
+    installed(path.join(home, '.config', 'systemd', 'user', 'baton-bridge.service'));
+    run('systemctl', ['--user', 'restart', 'baton-bridge'], { ...process.env, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid()}` });
+  } else if (platform === 'win32') {
+    try { run('schtasks', ['/End', '/TN', 'Baton Bridge']); } catch {}
+    run('schtasks', ['/Run', '/TN', 'Baton Bridge']);
+  } else {
+    throw new Error(`No Baton Bridge service on ${platform}.`);
+  }
+}
+
 // The device was removed in Baton: stop autostart and drop the key. Code and logs stay so a new
 // install command can reuse the folder. Unloading the running job would kill this process first,
 // so the service files are only removed; the caller then exits with code 0, which neither
