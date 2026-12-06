@@ -814,7 +814,9 @@ function renderAgentThreadsModal() {
     if (nickname && role) identity = nickname + ' [' + role + ']';
     else if (nickname) identity = nickname;
     else if (role) identity = '[' + role + ']';
-    else identity = thread.runtime && thread.runtime !== byId.get(state.rootSessionId)?.runtime ? runtimeLabel(thread.runtime) : 'Agent';
+    // A Session `baton agent run` started is named by its runtime; the runtime's own subagent says so.
+    else identity = thread.linked || (thread.runtime && thread.runtime !== byId.get(state.rootSessionId)?.runtime) ? runtimeLabel(thread.runtime)
+      : runtimeLabel(thread.runtime || byId.get(state.rootSessionId)?.runtime || 'claude') + ' subagent';
     var pathName = String(thread.agentPath || '').split('/').filter(Boolean).pop() || '';
     pathName = pathName.replace(/[_-]+/g, ' ');
     var name = thread.preview || state.rootSessionPreview || 'Main';
@@ -839,7 +841,8 @@ function renderAgentThreadsModal() {
     var selected = thread.sessionId === state.activeThreadId;
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
     var mainRuntime = byId.get(state.rootSessionId)?.runtime;
-    var icon = !isMain && thread.runtime && thread.runtime !== mainRuntime ? runtimeIcon(thread.sessionId, thread.runtime) : '';
+    // Every child shows whose it is: another runtime's Session or the root runtime's own subagent.
+    var icon = isMain ? '' : runtimeIcon(thread.sessionId, thread.runtime || mainRuntime || 'claude');
     return '<button class="agent-thread-row' + (selected ? ' selected' : '') + '"'
       + ' type="button" data-session-id="' + esc(thread.sessionId) + '"'
       + ' style="--agent-indent:' + indent + '"'

@@ -135,7 +135,7 @@ export class HistoryService {
     for (const link of depth < 3 ? agentLinks.childrenOf(row.project, sessionId) : []) {
       if (!(catalog.byProject.get(link.childProject) || []).some((r) => r.sessionId === link.child)) continue;
       const [first, ...rest] = (await this.threads({ sessionId: link.child, depth: depth + 1 })).threads;
-      if (first) items.push({ ...first, threadKind: 'subagent', parentSessionId: sessionId }, ...rest);
+      if (first) items.push({ ...first, threadKind: 'subagent', parentSessionId: sessionId, linked: true }, ...rest);
     }
     return { rootSessionId: sessionId, threads: orderThreads(items, sessionId).map(threadFields) };
   }
