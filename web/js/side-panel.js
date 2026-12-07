@@ -203,7 +203,8 @@ function sync() {
     if (top.nextSibling !== handle) top.after(handle);
     handle.style.zIndex = getComputedStyle(top).zIndex;
   } else handle.remove();
-  if (dock !== active) {
+  const toggled = dock !== active;
+  if (toggled) {
     active = dock;
     queueMicrotask(() => window.dispatchEvent(new Event('resize')));
   }
@@ -217,7 +218,13 @@ function sync() {
   };
   const nextWidth = [dock, dock && maximized, fold, width].join();
   if (nextWidth === chatWidth) apply();
-  else { chatWidth = nextWidth; keepChatPlace(apply); }
+  else {
+    const previous = chatWidth;
+    chatWidth = nextWidth;
+    keepChatPlace(apply);
+    // Open centered dialogs (modal-viewport.js) follow a maximize or width change too.
+    if (!toggled && previous) queueMicrotask(() => window.dispatchEvent(new Event('resize')));
+  }
   // CSS marks the matching header button; #top-right is re-rendered too often to hold a class.
   const tool = dock && [...now].find(el => el.id !== 'fileOverlay');
   if (tool) document.body.dataset.sidePanel = tool.id;
@@ -247,7 +254,7 @@ handle.addEventListener('pointerdown', event => {
     document.body.classList.remove('side-dock-resizing');
     const width = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w'));
     if (width) localStorage.setItem(RATIO_KEY, String(width / layoutPixels(window.innerWidth)));
-    window.dispatchEvent(new Event('resize'));
+    sync();  // dispatches resize for the new width
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
@@ -287,11 +294,18 @@ watchPanels();
 
 // Docked tools own Esc only when the key comes from inside them. Clicking a
 // non-focusable or re-rendered spot leaves focus on body, so fall back to the
-// panel last clicked (not the element, which may have been replaced).
+// panel last used (clicked, focused or dropped on; not the element, which may have been replaced).
+function noteInteraction(event) {
+  // The image viewer and dialogs are layers above both: closing them hands the keys back to where they were.
+  if (event.target.closest?.('#imgOverlay, .modal-overlay, .mermaid-fs-overlay')) return null;
+  return lastPanel = [...visible].find(el => el.contains(event.target)) || null;
+}
 document.addEventListener('pointerdown', event => {
-  lastPanel = [...visible].find(el => el.contains(event.target)) || null;
-  if (lastPanel && lastPanel.id === auto) auto = null;
+  const panel = noteInteraction(event);
+  if (panel && panel.id === auto) auto = null;
 }, true);
+document.addEventListener('focusin', noteInteraction, true);
+document.addEventListener('drop', noteInteraction, true);
 function keyInPanel(event) {
   if (event.target === document.body) return visible.has(lastPanel);
   return [...visible].some(el => el.contains(event.target));
@@ -299,6 +313,13 @@ function keyInPanel(event) {
 // Navigation within the device keeps the docked tool open.
 window.sideDockKeeps = device => active && owner.device === device;
 window.sideDockOutside = event => active && !keyInPanel(event);
+// A dialog opened now from the chat (the side last used) covers the chat column only; one opened
+// from inside a dialog takes its placement.
+window.sideDockFromChat = () => {
+  if (!active || maximized) return false;
+  const host = document.activeElement?.closest?.('.modal-overlay');
+  return host ? host.classList.contains('dock-chat') : !visible.has(lastPanel);
+};
 window.sideDockInside = event => active && keyInPanel(event);
 window.sideDockPanel = selector => active && [...visible].some(el => el.matches(selector));
 window.syncSidePanel = sync;

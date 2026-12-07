@@ -102,7 +102,7 @@ async function showUploadedProjectFile(target) {
   const token = ++_fileRequestToken;
   try {
     const key = await uploadedKey(target);
-    if (token === _fileRequestToken) showAttachment(key);
+    if (token === _fileRequestToken) { showAttachment(key); prefetchSiblings(); }
   } catch (error) {
     if (token === _fileRequestToken) setBody('<div class="file-error">' + esc(String(error.message || error)) + '</div>');
   }
@@ -206,6 +206,31 @@ function updateTabs() {
     button.disabled = mode !== 'diff' && _view?.options.canRead === false;
   });
   setActiveTab(_view?.mode || 'source');
+}
+
+// Files opened from the Files list step through the other files of that folder.
+function siblingIndex() {
+  return _view?.options.siblings ? _view.options.siblings.indexOf(_view.path) : -1;
+}
+
+function updateSiblingNav() {
+  var nav = document.getElementById('fileSiblingNav');
+  if (!nav) return;
+  var list = _view?.options.siblings || [];
+  var index = siblingIndex();
+  nav.style.display = list.length > 1 && index >= 0 ? '' : 'none';
+  nav.parentElement.classList.toggle('has-siblings', !nav.style.display);
+  if (nav.style.display) return;
+  nav.querySelector('.file-sibling-count').textContent = (index + 1) + ' / ' + list.length;
+  var buttons = nav.querySelectorAll('button');
+  buttons[0].disabled = index === 0;
+  buttons[1].disabled = index === list.length - 1;
+}
+
+function stepFile(delta) {
+  var index = siblingIndex();
+  var next = index < 0 ? null : _view.options.siblings[index + delta];
+  if (next) openFile(next, next.split(/[\\/]/).pop(), '', null, _view.options);
 }
 
 function setActiveTab(mode) {
@@ -710,13 +735,53 @@ export function closeFileViewer(options) {
   _themedSvgDocuments.clear();
   _documentImages = new Map();
   updateTabs();
+  updateSiblingNav();
   if (wasOpen && onClose) onClose(options);
   else if (wasOpen && options.refresh !== false) window.refreshProjectFiles?.();
   return wasOpen;
 }
 
+// The last read reply per file: reopening shows it at once while the Bridge is asked again.
+var _readReplies = new Map();
+var _prefetching = new Set();
+function sameRead(a, b) {
+  return a.key === b.key && a.content === b.content && a.size === b.size && a.truncated === b.truncated;
+}
+function rememberRead(replyKey, message) {
+  _readReplies.delete(replyKey);
+  _readReplies.set(replyKey, message);
+  if (_readReplies.size > 50) _readReplies.delete(_readReplies.keys().next().value);
+}
+
+// The previous and next file of the folder are read ahead (images and uploaded text into the local cache).
+// Video/audio (uploaded whole) and PDF/Office (another path) are not.
+function prefetchSiblings() {
+  var index = siblingIndex();
+  if (index < 0) return;
+  var context = fileContext();
+  [index + 1, index - 1].forEach(function (i) {
+    var path = _view.options.siblings[i];
+    if (!path || officeKind(path) || /\.pdf$/i.test(path) || /^(video|audio)\//.test(previewType(path))) return;
+    var replyKey = downloadId({ ...context, path });
+    if (_readReplies.has(replyKey) || _prefetching.has(replyKey)) return;
+    _prefetching.add(replyKey);
+    requestProjectFiles('read', { ...context, path }, { timeout: FILE_REQ_TIMEOUT }).then(function (m) {
+      if (m.video) return;
+      rememberRead(replyKey, m);
+      if (m.image) return window.getImageUrl(m.key, m.attachment);
+      if (m.content == null && m.key) return attachmentText(m.key, { name: path.split(/[\\/]/).pop() });
+    }).catch(function () {}).finally(function () { _prefetching.delete(replyKey); });
+  });
+}
+
 async function sendFileRequest(absPath, line, snippet, retriesLeft) {
   var token = ++_fileRequestToken;
+  var replyKey = downloadId({ ...fileContext(), path: absPath });
+  var cached = _readReplies.get(replyKey);
+  var view = _view;
+  // A cached text render (or a tab switch) moves the token on, so it checks the file instead.
+  var stillShown = function () { return cached ? _view === view : token === _fileRequestToken; };
+  if (cached) handleFileResponse(cached, line, snippet, token);
   try {
     var message = await requestProjectFiles('read', {
       ...fileContext(),
@@ -724,17 +789,23 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
     }, {
       timeout: FILE_REQ_TIMEOUT,
       onProgress: function (progress) {
-        if (token !== _fileRequestToken) return;
+        if (token !== _fileRequestToken || cached) return;
         if (progress.video) {
           setBody('<div class="file-loading">'
             + loadingSpinner({ label: 'Uploading video' }) + '</div>');
         }
       },
     });
-    if (token !== _fileRequestToken) return;
-    handleFileResponse(message, line, snippet, token);
+    rememberRead(replyKey, message);
+    if (!stillShown()) return;
+    prefetchSiblings();
+    // An expired stored copy fails the cached render; the Bridge has uploaded it again by now.
+    if (cached && sameRead(cached, message) && !document.querySelector('#fileOverlayBody > .file-error')) return;
+    handleFileResponse(message, line, snippet, cached ? ++_fileRequestToken : token);
   } catch (error) {
-    if (token !== _fileRequestToken) return;
+    // A deleted or changed file shows its error, not the remembered reply.
+    _readReplies.delete(replyKey);
+    if (!stillShown()) return;
     if (error.message === 'is a directory' && _view?.options.fromDocument
       && openProjectDirectory(absPath, fileContext().projectHash)) return;
     if (retriesLeft > 0) {
@@ -747,6 +818,10 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
       'image too large': 'Image is too large to preview (over 10 MB).',
     };
     var detail = error.response?.path || absPath;
+    // Nothing of a remembered reply (its content, a Preview still building) may replace the error.
+    _current = null;
+    _previewToken++;
+    updateTabs();
     setBody('<div class="file-error">' + esc(messages[error.message] || error.message)
       + (detail ? '<div class="file-error-path">' + esc(detail) + '</div>' : '')
       + '</div>');
@@ -772,6 +847,7 @@ export function openFile(absPath, displayName, lineHint, matchId, options) {
   _current = null;
   _previewToken++;
   updateTabs();
+  updateSiblingNav();
   o.style.display = 'flex';
   _edgeBack.activate();
   if (window.attachScrollIndicator) window.attachScrollIndicator(document.getElementById('fileOverlayBody'));
@@ -1050,16 +1126,84 @@ function handleFileResponse(msg, line, snippet, token) {
 var backSlot = document.getElementById('fileBackButton');
 if (backSlot) mountBackButton(backSlot, function () { closeFileViewer(); });
 
+// The image viewer, a dialog or a fullscreen diagram above the viewer keeps its keys (Esc closes it, not the viewer).
+function layerAbove(e) {
+  if (document.getElementById('imgOverlay')?.style.display === 'flex' || document.querySelector('.mermaid-fs-overlay')) return true;
+  if (e.target.closest?.('.modal-overlay')) return true;
+  return [...document.querySelectorAll('.modal-overlay')].some(function (m) {
+    return !overlay().contains(m) && getComputedStyle(m).display !== 'none';
+  });
+}
+
 document.addEventListener('keydown', function (e) {
   var o = overlay();
   if (!o || o.style.display !== 'flex' || e.key !== 'Escape' || window.sideDockOutside?.(e)) return;
-  if (document.getElementById('imgOverlay')?.style.display === 'flex') return;  // Esc closes the image viewer above
+  if (layerAbove(e)) return;
   closeFileViewer();
   e.preventDefault();
   e.stopImmediatePropagation();
 }, true);
 
+document.addEventListener('keydown', function (e) {
+  var o = overlay();
+  if (!o || o.style.display !== 'flex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || window.sideDockOutside?.(e)) return;
+  // composedPath: PDF form fields sit inside the PDF viewer's shadow root.
+  var target = e.composedPath?.()[0] || e.target;
+  if (layerAbove(e) || target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
+  if (siblingIndex() < 0 || scrollsFurther(e.key === 'ArrowLeft' ? -1 : 1)) return;
+  e.preventDefault();
+  stepFile(e.key === 'ArrowLeft' ? -1 : 1);
+});
+
+// Only image and video previews swipe; other previews keep horizontal gestures for themselves.
+var _swipeStart = null;
+var fileBody = document.getElementById('fileOverlayBody');
+
+// Wide code, tables or a zoomed PDF the user clicked into scroll with ←/→ first; at the edge the keys step files.
+// The PDF viewer scrolls inside a shadow root, so targets are followed through it.
+var _scrollTarget = null;
+function lightHost(el) {
+  while (el && el.getRootNode?.() instanceof ShadowRoot) el = el.getRootNode().host;
+  return el;
+}
+document.addEventListener('pointerdown', function (e) {
+  var target = e.composedPath?.()[0] || e.target;
+  _scrollTarget = fileBody?.contains(lightHost(target)) ? target : null;
+}, true);
+function scrollsFurther(direction) {
+  var el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el === document.body) el = _scrollTarget;
+  if (!el || !fileBody.contains(lightHost(el))) return false;
+  for (; el && el !== fileBody.parentElement; el = el.parentElement || el.getRootNode?.().host) {
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+      var offset = Math.abs(el.scrollLeft);
+      var towardStart = (direction < 0) !== (getComputedStyle(el).direction === 'rtl');
+      return towardStart ? offset > 0.5 : offset + el.clientWidth < el.scrollWidth - 1;
+    }
+  }
+  return false;
+}
+fileBody?.addEventListener('touchstart', function (e) {
+  var target = e.target.closest?.('.file-image-preview, .file-video');
+  var touch = e.touches[0];
+  // The bottom of a video holds its seek bar.
+  _swipeStart = e.touches.length === 1 && target && siblingIndex() >= 0
+    && !(target.matches('.file-video') && touch.clientY > target.getBoundingClientRect().bottom - 60)
+    ? { x: touch.clientX, y: touch.clientY } : null;
+}, { passive: true });
+fileBody?.addEventListener('touchend', function (e) {
+  var start = _swipeStart;
+  _swipeStart = null;
+  if (!start || e.touches.length) return;
+  var dx = e.changedTouches[0].clientX - start.x;
+  var dy = e.changedTouches[0].clientY - start.y;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepFile(dx < 0 ? 1 : -1);
+});
+
 Object.assign(window, {
+  stepFile,
   openFile: openFile,
   openLocalPath,
   closeFileViewer: closeFileViewer,

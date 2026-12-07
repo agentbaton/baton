@@ -6,6 +6,7 @@ export function showCenteredModal(modal) {
   if (!modal) return;
   modal.style.display = 'flex';
   if (centeredModals.has(modal)) return;
+  modal.classList.toggle('dock-chat', !!window.sideDockFromChat?.());
   const parent = modal.parentNode;
   const nextSibling = modal.nextSibling;
   const viewport = window.visualViewport;
@@ -16,10 +17,14 @@ export function showCenteredModal(modal) {
   let viewportFrame = null;
   function syncViewport() {
     viewportFrame = null;
+    const body = document.body.classList;
+    // Not while pinch-zoomed: the dialog then follows the visible part of the page, as before.
+    const chat = modal.classList.contains('dock-chat') && body.contains('side-dock') && !body.contains('side-dock-max')
+      && (viewport?.scale ?? 1) === 1;
     Object.assign(modal.style, {
       top: layoutPixels(viewport?.offsetTop || 0) + 'px',
       left: layoutPixels(viewport?.offsetLeft || 0) + 'px',
-      width: layoutPixels(viewport?.width || window.innerWidth) + 'px',
+      width: chat ? getComputedStyle(document.body).width : layoutPixels(viewport?.width || window.innerWidth) + 'px',
       height: layoutPixels(viewport?.height || window.innerHeight) + 'px',
       right: 'auto',
       bottom: 'auto',
