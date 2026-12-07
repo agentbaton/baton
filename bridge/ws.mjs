@@ -659,7 +659,10 @@ export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
   if (!_claudeHookServer) {
-    _claudeHookServer = new ClaudeHookServer({ onRequest: handleClaudeHookRequest });
+    _claudeHookServer = new ClaudeHookServer({
+      onRequest: handleClaudeHookRequest,
+      onUpdate: (message, report) => _checkUpdate(!!message.now, report), // set right after initWs, before the socket listens
+    });
     _claudeHookServer.start()
       .then(() => console.log('[hook] Claude relay ready'))
       .catch((error) => {
