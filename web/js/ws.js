@@ -10,7 +10,7 @@ import {
   syncComposerDraft,
 } from './drafts/composer-draft.js';
 import { dedupeCodexUserMessages } from './message-dedup.js';
-import { RUNTIMES, runtimeInfo } from './runtimes.js';
+import { RUNTIMES, runtimeInfo, runtimeOf } from './runtimes.js';
 import { FetchBarrierCoordinator } from './fetch-barrier.js';
 import {
   replaceHistoryTail,
@@ -587,10 +587,48 @@ function watchChildren(children) {
   _watchedChildren = next;
 }
 
+// What a watched child is doing now, for its agent-call card (questions and plan approvals are not activity).
+var INTERACTIVE_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'exit_plan_mode', 'request_user_input']);
+var _childCommands = new Set(); // children whose card shows a whole tool call, not a placeholder ("Writing…")
+function childActivity(msg) {
+  var runtime = runtimeOf(msg.sessionId);
+  var tools = msg.action === 'messages' ? (msg.messages || []).flatMap(function (m) {
+    return m?.type === 'assistant' && Array.isArray(m.content) ? m.content.filter(function (b) { return b?.type === 'tool_use' && !INTERACTIVE_TOOLS.has(b.name); }) : [];
+  }) : [];
+  var command = tools.length > 0;
+  var activity = command ? window.toolActivity(tools[tools.length - 1], runtime)
+    : msg.action !== 'stream_block_start' ? null
+    // A tool's start keeps the previous command shown until its own input arrives.
+    : msg.kind === 'tool_use' ? (_childCommands.has(msg.sessionId) || INTERACTIVE_TOOLS.has(msg.name) ? null : window.toolActivity({ name: msg.name }, runtime) + '…')
+    : msg.kind === 'thinking' ? 'Thinking…' : 'Writing…';
+  // A steered or queued send ends only a part of the turn (`continued`).
+  if (msg.action === 'stream_end' && !msg.continued) endChild(msg.sessionId);
+  else if (activity != null) {
+    if (!window.linkedChildState?.(msg.sessionId)) window.setLinkedChildState?.(msg.sessionId, 'running');
+    if (command) _childCommands.add(msg.sessionId); else _childCommands.delete(msg.sessionId);
+    window.setLinkedChildActivity?.(msg.sessionId, activity);
+  }
+}
+// The child's turn end (or the parent's wake for it) settles its card; the thread list read after it confirms.
+function endChild(sessionId) {
+  _childCommands.delete(sessionId);
+  window.setLinkedChildState?.(sessionId, '');
+  queueAgentThreadRefresh({ delays: [1000] });
+}
+// The children a pushed `[Baton] <rt> finished (session <id>; …)` wake names.
+function wokenChildren(msg) {
+  return msg.action !== 'messages' ? [] : (msg.messages || []).map(function (m) {
+    var text = typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.find(function (b) { return b?.type === 'text'; })?.text : '';
+    return m?.type === 'user' && /^\[Baton\] \w+ finished \(session ([^;)\s]+)/.exec(text || '')?.[1];
+  }).filter(Boolean);
+}
+
 function handleWsMessage(msg) {
+    if (msg?.sessionId === state.wsSessionId && !msg._replay) wokenChildren(msg).forEach(endChild); // a replayed wake is old news
     if (msg?.sessionId && msg.sessionId !== state.wsSessionId && _watchedChildren.has(msg.sessionId)) {
       var waiting = msg.action === 'permission_request' ? 'needs input' : msg.action === 'permission_resolved' ? 'running' : '';
       if (waiting) window.setLinkedChildState?.(msg.sessionId, waiting);
+      else childActivity(msg);
       // The open Session's own prompt keeps the bar; the child's comes again on its next renewal.
       if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.()) {
         showPermissionPrompt({ ...msg, childLabel: _watchedChildren.get(msg.sessionId) });

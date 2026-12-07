@@ -272,15 +272,18 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || '';
     const known = session && window.linkedChildState?.(session); // updated from the thread list and approvals (app.js)
-    const live = known ?? (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
+    const live = known ?? (out?.status === 'running' ? 'Working…' : out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
+    const busy = session && window.linkedChildBusy?.(session) ? ' has-activity' : '';
+    const heading = verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`;
     // In the header, on the right: visible while the card is collapsed.
     // A history page leaves the output out: then the Session is read from the details when tapped.
-    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
+    const open = session ? `<span class="agent-call-state${busy}" data-session="${esc(session)}" title="${esc(live).replace(/"/g, '&quot;')}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
       : verb === 'run' && result?.content == null && result != null ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
     return {
       agentCall: true,
       name: label,
-      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
+      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(heading)}</span>`,
+      activity: verb === 'run' ? `Handing to ${label}…` : `${heading}…`,
       desc: task || session,
       status,
       actionHtml: open,
@@ -1125,31 +1128,9 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     // A history page carries no truncated tool body: expanding loads it first, as Edit does
     // (data-edit-details marks every such header).
     const remoteDetails = editRemote || (toolResult?.truncated === true && !Object.hasOwn(toolResult, 'content'));
-    const codexMcp = runtime === 'codex' && codexMcpInfo(input, toolResult);
     const detailPolicy = window.getToolDetailPolicy(runtime);
     const requestedDetailsCollapsed = detailPolicy.enabled && !!options.collapsed;
-    const dispatchers = {
-      Bash: () => renderBash(input, toolResult),
-      Read: () => renderRead(input, toolResult),
-      Edit: () => renderEdit(editPending ? { file_path: input.file_path } : input, toolResult),
-      Write: () => renderWrite(input, toolResult),
-      Grep: () => renderSearch('Grep', input, toolResult),
-      Glob: () => renderSearch('Glob', input, toolResult),
-      ViewImage: () => renderViewImage(input),
-      TodoWrite: () => renderTodo(input, toolResult),
-      Agent: () => renderAgent(input, toolResult),
-      WebSearch: () => renderWebSearch(input),
-      WriteStdin: () => !String(input.chars || '').length
-        ? renderTerminalWait(input, toolResult)
-        : {
-          ...renderGeneric(name, input, toolResult),
-          desc: String(input.chars),
-        },
-    };
-    const info = codexMcp
-      ? renderCodexMcp(input, toolResult)
-      : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
-    if (runtime === 'codex' && !info.agentCall) info.name = codexToolName(name, input, toolResult);
+    const info = toolInfo(name, input, toolResult, runtime, editPending);
     const imagesHtml = resultImages(toolResult);
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
@@ -1206,5 +1187,44 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         ${info.actionHtml || ''}
       </div>
       ${bodyHtml}${imagesHtml}`;
+  };
+
+  function toolInfo(name, input, toolResult, runtime, editPending) {
+    const codexMcp = runtime === 'codex' && codexMcpInfo(input, toolResult);
+    const dispatchers = {
+      Bash: () => renderBash(input, toolResult),
+      Read: () => renderRead(input, toolResult),
+      Edit: () => renderEdit(editPending ? { file_path: input.file_path } : input, toolResult),
+      Write: () => renderWrite(input, toolResult),
+      Grep: () => renderSearch('Grep', input, toolResult),
+      Glob: () => renderSearch('Glob', input, toolResult),
+      ViewImage: () => renderViewImage(input),
+      TodoWrite: () => renderTodo(input, toolResult),
+      Agent: () => renderAgent(input, toolResult),
+      WebSearch: () => renderWebSearch(input),
+      WriteStdin: () => !String(input.chars || '').length
+        ? renderTerminalWait(input, toolResult)
+        : {
+          ...renderGeneric(name, input, toolResult),
+          desc: String(input.chars),
+        },
+    };
+    const info = codexMcp
+      ? renderCodexMcp(input, toolResult)
+      : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
+    if (runtime === 'codex' && !info.agentCall) info.name = codexToolName(name, input, toolResult);
+    return info;
+  }
+
+  // The tool card's header as one line ("Bash · npm test"; a block start without input: the name), for agent-call cards.
+  window.toolActivity = function (toolUse, runtime) {
+    const name = toolUse.name || 'Tool';
+    if (!toolUse.input) return /^mcp__.+?__(.+)$/.exec(name)?.[1] || name;
+    const cmd = name === 'Bash' && String(toolUse.input.command || toolUse.input.cmd || '').trim();
+    const inner = cmd && /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+(?:'([^']*)'|"([^"]*)"|([^'"]+))$/.exec(cmd);
+    const shell = inner ? inner[1] ?? inner[2] ?? inner[3] : cmd;
+    if (shell) return AGENT_CALL.test(shell) ? renderAgentCall(shell, null).activity : 'Bash · ' + shell;
+    const info = toolInfo(name, toolUse.input, null, runtime, true);
+    return [info.name, info.desc].filter(Boolean).join(' · ');
   };
 })();

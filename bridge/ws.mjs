@@ -59,7 +59,7 @@ import {
   resolvedControlActivity,
 } from './permission-queue.mjs';
 import { ClaudeHookServer } from './claude-hook.mjs';
-import { agentCallEvent, configureAgentCalls, holdsDone, probeSkillFlags, startAgentServer } from './agent-calls.mjs';
+import { agentCallEvent, configureAgentCalls, holdsDone, probeSkillFlags, publishListed, startAgentServer } from './agent-calls.mjs';
 import { claudeSkillArgs, enabled as agentCallsEnabled, removeSkills, setEnabled as setAgentCalls } from './agent-skill.mjs';
 import { agentLinks } from './agent-links.mjs';
 import { ActiveTurnRegistry } from './active-turn-registry.mjs';
@@ -1121,6 +1121,7 @@ let _titleCheck = null;
 sessionIndex.onDirty = () => { if (_subscribers.sessions.size || _catalogTitles.size) _titleCheck ||= setTimeout(publishCatalogTitles, 500); };
 function publishCatalogTitles() {
   _titleCheck = null;
+  publishListed();
   const { roots } = sessionIndex.catalog();
   for (const [sessionId, name] of _catalogTitles) {
     if (!_subscribers.targets(sessionId, { root: true }).length) { _catalogTitles.delete(sessionId); continue; }
