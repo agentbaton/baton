@@ -1159,13 +1159,26 @@ var _swipeStart = null;
 var fileBody = document.getElementById('fileOverlayBody');
 
 // Wide code, tables or a zoomed PDF the user clicked into scroll with ←/→ first; at the edge the keys step files.
+// The PDF viewer scrolls inside a shadow root, so targets are followed through it.
 var _scrollTarget = null;
-fileBody?.addEventListener('pointerdown', function (e) { _scrollTarget = e.target; }, true);
+function lightHost(el) {
+  while (el && el.getRootNode?.() instanceof ShadowRoot) el = el.getRootNode().host;
+  return el;
+}
+document.addEventListener('pointerdown', function (e) {
+  var target = e.composedPath?.()[0] || e.target;
+  _scrollTarget = fileBody?.contains(lightHost(target)) ? target : null;
+}, true);
 function scrollsFurther(direction) {
-  var active = document.activeElement;
-  for (var el = fileBody?.contains(active) ? active : _scrollTarget; el && fileBody.contains(el); el = el.parentElement) {
+  var el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el === document.body) el = _scrollTarget;
+  if (!el || !fileBody.contains(lightHost(el))) return false;
+  for (; el && el !== fileBody.parentElement; el = el.parentElement || el.getRootNode?.().host) {
     if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
-      return direction < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      var offset = Math.abs(el.scrollLeft);
+      var towardStart = (direction < 0) !== (getComputedStyle(el).direction === 'rtl');
+      return towardStart ? offset > 0.5 : offset + el.clientWidth < el.scrollWidth - 1;
     }
   }
   return false;
