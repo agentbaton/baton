@@ -221,8 +221,10 @@ function renderEntries(entries) {
       if (row.dataset.type === 'directory') {
         openProjectFilesPath(nextPath);
       } else if (window.openFile) {
+        var siblings = shownEntries.filter(function (entry) { return entry.type !== 'directory'; })
+          .map(function (entry) { return joinFilesPath(filesRoot(), currentPath, entry.name); });
         window.openFile(nextPath, row.dataset.name || nextPath, '', null,
-          { projectHash: filesProject().hash });
+          { projectHash: filesProject().hash, siblings: siblings });
       }
     });
   });

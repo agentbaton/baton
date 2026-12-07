@@ -289,6 +289,8 @@ watchPanels();
 // non-focusable or re-rendered spot leaves focus on body, so fall back to the
 // panel last clicked (not the element, which may have been replaced).
 document.addEventListener('pointerdown', event => {
+  // The image viewer is a layer above both: closing it hands the keys back to where they were.
+  if (event.target.closest?.('#imgOverlay')) return;
   lastPanel = [...visible].find(el => el.contains(event.target)) || null;
   if (lastPanel && lastPanel.id === auto) auto = null;
 }, true);
