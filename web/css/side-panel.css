@@ -2,7 +2,7 @@ body.side-dock { width: calc(100% - var(--side-w)); }
 html body.side-dock .scroll-bottom-btn { right: calc(var(--side-w) + 16px); }
 /* Dialogs opened from the chat center over the chat, not under the docked panel (modal-viewport.js sizes the others). */
 body.side-dock:not(.side-dock-max) > .modal-overlay.dock-chat { right: var(--side-w); }
-body.side-dock-fold > .modal-overlay.dock-chat { right: auto; width: var(--fold-x); }
+body.side-dock-fold:not(.side-dock-max) > .modal-overlay.dock-chat { right: auto; width: var(--fold-x); }
 body.side-dock :is(#projectTerminalPage, #gitStatusPage, #projectFilesPage, #internalBrowserPage, #fileOverlay) {
   left: auto; right: 0; width: var(--side-w);
   border-left: 1px solid color-mix(in srgb, var(--border) 60%, var(--canvas)); box-sizing: border-box;

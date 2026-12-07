@@ -18,7 +18,9 @@ export function showCenteredModal(modal) {
   function syncViewport() {
     viewportFrame = null;
     const body = document.body.classList;
-    const chat = modal.classList.contains('dock-chat') && body.contains('side-dock') && !body.contains('side-dock-max');
+    // Not while pinch-zoomed: the dialog then follows the visible part of the page, as before.
+    const chat = modal.classList.contains('dock-chat') && body.contains('side-dock') && !body.contains('side-dock-max')
+      && (viewport?.scale ?? 1) === 1;
     Object.assign(modal.style, {
       top: layoutPixels(viewport?.offsetTop || 0) + 'px',
       left: layoutPixels(viewport?.offsetLeft || 0) + 'px',
