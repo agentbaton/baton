@@ -297,7 +297,7 @@ watchPanels();
 // panel last used (clicked, focused or dropped on; not the element, which may have been replaced).
 function noteInteraction(event) {
   // The image viewer and dialogs are layers above both: closing them hands the keys back to where they were.
-  if (event.target.closest?.('#imgOverlay, .modal-overlay')) return null;
+  if (event.target.closest?.('#imgOverlay, .modal-overlay, .mermaid-fs-overlay')) return null;
   return lastPanel = [...visible].find(el => el.contains(event.target)) || null;
 }
 document.addEventListener('pointerdown', event => {

@@ -1126,10 +1126,19 @@ function handleFileResponse(msg, line, snippet, token) {
 var backSlot = document.getElementById('fileBackButton');
 if (backSlot) mountBackButton(backSlot, function () { closeFileViewer(); });
 
+// The image viewer, a dialog or a fullscreen diagram above the viewer keeps its keys (Esc closes it, not the viewer).
+function layerAbove(e) {
+  if (document.getElementById('imgOverlay')?.style.display === 'flex' || document.querySelector('.mermaid-fs-overlay')) return true;
+  if (e.target.closest?.('.modal-overlay')) return true;
+  return [...document.querySelectorAll('.modal-overlay')].some(function (m) {
+    return !overlay().contains(m) && getComputedStyle(m).display !== 'none';
+  });
+}
+
 document.addEventListener('keydown', function (e) {
   var o = overlay();
   if (!o || o.style.display !== 'flex' || e.key !== 'Escape' || window.sideDockOutside?.(e)) return;
-  if (document.getElementById('imgOverlay')?.style.display === 'flex') return;  // Esc closes the image viewer above
+  if (layerAbove(e)) return;
   closeFileViewer();
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -1139,9 +1148,8 @@ document.addEventListener('keydown', function (e) {
   var o = overlay();
   if (!o || o.style.display !== 'flex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   if (e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || window.sideDockOutside?.(e)) return;
-  if (document.getElementById('imgOverlay')?.style.display === 'flex') return;
-  if (e.target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
-  if (siblingIndex() < 0) return;
+  if (layerAbove(e) || e.target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
+  if (siblingIndex() < 0 || scrollsFurther(e.key === 'ArrowLeft' ? -1 : 1)) return;
   e.preventDefault();
   stepFile(e.key === 'ArrowLeft' ? -1 : 1);
 });
@@ -1149,6 +1157,19 @@ document.addEventListener('keydown', function (e) {
 // Only image and video previews swipe; other previews keep horizontal gestures for themselves.
 var _swipeStart = null;
 var fileBody = document.getElementById('fileOverlayBody');
+
+// Wide code, tables or a zoomed PDF the user clicked into scroll with ←/→ first; at the edge the keys step files.
+var _scrollTarget = null;
+fileBody?.addEventListener('pointerdown', function (e) { _scrollTarget = e.target; }, true);
+function scrollsFurther(direction) {
+  var active = document.activeElement;
+  for (var el = fileBody?.contains(active) ? active : _scrollTarget; el && fileBody.contains(el); el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+      return direction < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    }
+  }
+  return false;
+}
 fileBody?.addEventListener('touchstart', function (e) {
   var target = e.target.closest?.('.file-image-preview, .file-video');
   var touch = e.touches[0];
