@@ -779,9 +779,8 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
   var replyKey = downloadId({ ...fileContext(), path: absPath });
   var cached = _readReplies.get(replyKey);
   var view = _view;
-  var mode = view?.mode;
-  // A cached text render moves the token on (render → setFileViewMode), so it checks the file and mode instead.
-  var stillShown = function () { return cached ? _view === view && view.mode === mode : token === _fileRequestToken; };
+  // A cached text render (or a tab switch) moves the token on, so it checks the file instead.
+  var stillShown = function () { return cached ? _view === view : token === _fileRequestToken; };
   if (cached) handleFileResponse(cached, line, snippet, token);
   try {
     var message = await requestProjectFiles('read', {
@@ -819,6 +818,10 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
       'image too large': 'Image is too large to preview (over 10 MB).',
     };
     var detail = error.response?.path || absPath;
+    // Nothing of a remembered reply (its content, a Preview still building) may replace the error.
+    _current = null;
+    _previewToken++;
+    updateTabs();
     setBody('<div class="file-error">' + esc(messages[error.message] || error.message)
       + (detail ? '<div class="file-error-path">' + esc(detail) + '</div>' : '')
       + '</div>');
