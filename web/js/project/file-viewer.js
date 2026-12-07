@@ -1148,7 +1148,9 @@ document.addEventListener('keydown', function (e) {
   var o = overlay();
   if (!o || o.style.display !== 'flex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   if (e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || window.sideDockOutside?.(e)) return;
-  if (layerAbove(e) || e.target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
+  // composedPath: PDF form fields sit inside the PDF viewer's shadow root.
+  var target = e.composedPath?.()[0] || e.target;
+  if (layerAbove(e) || target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
   if (siblingIndex() < 0 || scrollsFurther(e.key === 'ArrowLeft' ? -1 : 1)) return;
   e.preventDefault();
   stepFile(e.key === 'ArrowLeft' ? -1 : 1);
