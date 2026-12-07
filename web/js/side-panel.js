@@ -289,10 +289,13 @@ watchPanels();
 // non-focusable or re-rendered spot leaves focus on body, so fall back to the
 // panel last clicked (not the element, which may have been replaced).
 document.addEventListener('pointerdown', event => {
-  // The image viewer is a layer above both: closing it hands the keys back to where they were.
-  if (event.target.closest?.('#imgOverlay')) return;
+  // The image viewer and dialogs are layers above both: closing them hands the keys back to where they were.
+  if (event.target.closest?.('#imgOverlay, .modal-overlay')) return;
   lastPanel = [...visible].find(el => el.contains(event.target)) || null;
   if (lastPanel && lastPanel.id === auto) auto = null;
+  // A dialog opened from the chat sits over the chat (side-panel.css); one already open stays put.
+  const open = [...document.body.children].some(el => el.classList.contains('modal-overlay') && getComputedStyle(el).display !== 'none');
+  if (!open) document.body.dataset.dockFrom = lastPanel ? 'panel' : 'chat';
 }, true);
 function keyInPanel(event) {
   if (event.target === document.body) return visible.has(lastPanel);
