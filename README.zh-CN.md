@@ -1,8 +1,6 @@
-# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
-
-[English](README.md) | **中文** | [Español](README.es-ES.md)
-
-在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。
+<h1 align="center"><picture><source media="(max-width: 600px)" srcset="docs/assets/logo.svg" width="72" height="72"><img src="docs/assets/logo.svg" width="96" height="96" alt=""></picture><br>Baton</h1>
+<p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="README.es-ES.md">Español</a></p>
+<p align="center">在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。</p>
 
 https://github.com/user-attachments/assets/cec36572-e787-4403-9033-68c61bb8edd7
 

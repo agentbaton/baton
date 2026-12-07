@@ -1,8 +1,6 @@
-# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
-
-**English** | [中文](README.zh-CN.md) | [Español](README.es-ES.md)
-
-Pick up your coding-agent tasks on your phone, right where you left off on your computer.
+<h1 align="center"><picture><source media="(max-width: 600px)" srcset="docs/assets/logo.svg" width="72" height="72"><img src="docs/assets/logo.svg" width="96" height="96" alt=""></picture><br>Baton</h1>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="README.es-ES.md">Español</a></p>
+<p align="center">Pick up your coding-agent tasks on your phone, right where you left off on your computer.</p>
 
 https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
 
