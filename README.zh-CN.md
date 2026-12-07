@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/cec36572-e787-4403-9033-68c61bb8edd7
 Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 
 <p align="center">
-  <img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/agents/works-with-mobile.svg" width="460"><img src="docs/assets/agents/works-with.svg" width="100%" alt="Works with Claude Code, Codex, DeepSeek Harness, Kiro, Antigravity, Pi, OpenCode, Hermes and Grok Build"></picture>
 </p>
 
 
@@ -38,8 +38,8 @@ irm https://agentbaton.app/install.ps1 | iex
 
 | iOS | iOS 测试版 | Android | HarmonyOS | macOS | Windows | Linux |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"> | <img src="docs/assets/baton_ios.avif" width="88" alt="iOS 测试版"> | <img src="docs/assets/baton_android.avif" width="88" alt="Android"> | <img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS（鸿蒙）"> | <img src="docs/assets/macOS.avif" width="88" alt="macOS"> | <img src="docs/assets/windows.avif" width="88" alt="Windows"> | <img src="docs/assets/linux.avif" width="88" alt="Linux"> |
-| [App Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [构建与安装](harmony/README.zh-CN.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+| <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios_appstore.avif" width="72"><img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios.avif" width="72"><img src="docs/assets/baton_ios.avif" width="88" alt="iOS 测试版"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_android.avif" width="72"><img src="docs/assets/baton_android.avif" width="88" alt="Android"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/harmonyos.avif" width="72"><img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS（鸿蒙）"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/macOS.avif" width="72"><img src="docs/assets/macOS.avif" width="88" alt="macOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/windows.avif" width="72"><img src="docs/assets/windows.avif" width="88" alt="Windows"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/linux.avif" width="72"><img src="docs/assets/linux.avif" width="88" alt="Linux"></picture> |
+| [App&nbsp;Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [构⁠建⁠与⁠安⁠装](harmony/README.zh-CN.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
 
 扫描 Bridge 显示的二维码，或粘贴 **Start URL** 连接。
 
