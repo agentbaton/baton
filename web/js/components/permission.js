@@ -37,7 +37,7 @@ function pinPermissionPromptToBottom() {
 
 // A lost reply leaves the prompt waiting on the Bridge, which pushes it again on the next renewal.
 function reply(payload) {
-  bridgeRequest('permission_reply', Object.assign({ sessionId: state.wsSessionId }, payload)).catch(function () {});
+  bridgeRequest('permission_reply', Object.assign({ sessionId: (_req && _req.sessionId) || state.wsSessionId }, payload)).catch(function () {});
 }
 
 function resetClaudeState() {
@@ -88,6 +88,8 @@ function showPermissionPrompt(msg) {
   _req = {
     requestId: msg.requestId,
     kind: msg.kind || 'tool',
+    sessionId: msg.childLabel ? msg.sessionId : '', // a watched child's prompt (ws.js) is answered on the child
+    childLabel: msg.childLabel || '',
   };
   resetClaudeState();
   codexPermission.reset();
@@ -140,6 +142,7 @@ function showPermissionPrompt(msg) {
 }
 
 function renderPrompt(prompt) {
+  if (_req && _req.childLabel) prompt = Object.assign({}, prompt, { title: _req.childLabel + ' asks · ' + (prompt.title || '') });
   var existing = document.getElementById('permission-prompt');
   if (existing) existing.remove();
 

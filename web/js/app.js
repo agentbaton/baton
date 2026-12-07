@@ -747,6 +747,15 @@ async function refreshSessionThreads() {
   }
   state.sessionThreads = threads;
   rememberSessionThreads(rootSessionId, threads);
+  // Its running `baton agent run` children: their approvals show on this page, their cards show their state.
+  var children = threads.filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
+  window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
+    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
+  children.forEach(function (t) {
+    document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(t.sessionId) + '"]').forEach(function (el) {
+      el.textContent = t.status === 'completed' ? '' : t.status.replace('_', ' ');
+    });
+  });
   var active = activeSessionThread();
   state.activeThreadCanSend = active ? active.canSend !== false : true;
   applyThreadInputState();

@@ -577,7 +577,25 @@ bridge.onResync(function (device) {
 var STALE_DROPPED = new Set(['messages', 'stream_turn_start', 'stream_block_start', 'stream_delta', 'stream_tool_input',
   'stream_block_stop', 'stream_end']);
 
+// Running `baton agent run` children of the open Session: only their approvals are shown here, labelled.
+var _watchedChildren = new Map(); // sessionId → runtime label
+function watchChildren(children) {
+  var next = new Map(children);
+  _watchedChildren.forEach(function (_, id) { if (!next.has(id)) bridge.unsubscribe(_wsDevice, id); });
+  next.forEach(function (_, id) { if (!_watchedChildren.has(id)) bridge.subscribe(_wsDevice, id); });
+  _watchedChildren = next;
+}
+
 function handleWsMessage(msg) {
+    if (msg?.sessionId && msg.sessionId !== state.wsSessionId && _watchedChildren.has(msg.sessionId)) {
+      var waiting = msg.action === 'permission_request' ? 'needs input' : msg.action === 'permission_resolved' ? 'running' : '';
+      if (waiting) document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(msg.sessionId) + '"]').forEach(function (el) { el.textContent = waiting; });
+      // The open Session's own prompt keeps the bar; the child's comes again on its next renewal.
+      if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.()) {
+        showPermissionPrompt({ ...msg, childLabel: _watchedChildren.get(msg.sessionId) });
+      } else if (msg.action === 'permission_resolved') window.resolvePermissionPrompt?.(msg.requestId);
+      return;
+    }
     var unsynced = state.wsHistoryPhase === 'stale' || state.wsHistoryPhase === 'offline';
     if (unsynced && msg?.sessionId === state.wsSessionId && STALE_DROPPED.has(msg.action)) {
       if (state.wsHistoryPhase === 'stale') window.retrySessionHistory(); // the Bridge is answering again
@@ -1630,6 +1648,7 @@ function selectWsSession(sessionId) {
 }
 
 function leaveSession() {
+  watchChildren([]);
   if (!state.wsSessionId) return;
   bridge.unsubscribe(_wsDevice, state.wsSessionId);
 }
@@ -3041,7 +3060,7 @@ function promoteEchoedBubble(pending, msg) {
 Object.assign(window, {
   updateTitleFromMessages,
   syncMobileViewport,
-  newSessionRequest, subscribeSession, setWsStatus, disconnectWs,
+  newSessionRequest, subscribeSession, setWsStatus, disconnectWs, watchChildren,
   resumeSessionForeground,
   startWs, loadLatestMessages, loadOlderMessages, refreshSessionMessages,
   sendMessage, updateSendBtn, onSendBtnClick, interruptSession, doSend,

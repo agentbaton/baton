@@ -261,15 +261,18 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
     const label = runtimeInfo(runtime).short;
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
-    const status = out?.error || (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
-    const open = session ? `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ${esc(label)} session ›</button>` : '';
+    const status = out?.error || '';
+    const live = out && out.status !== 'completed' ? out.status.replace('_', ' ') : ''; // updated from the thread list (app.js)
+    // In the header, on the right: visible while the card is collapsed.
+    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>` : '';
     return {
       agentCall: true,
       name: label,
       nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
       desc: task || session,
       status,
-      body: (out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '') + open,
+      actionHtml: open,
+      body: out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
       collapsible: (out?.reply || '').length > 500,
     };
   }
@@ -1153,6 +1156,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         ${descHtml}
         ${elevatedHtml}
         ${statusHtml}
+        ${info.actionHtml || ''}
       </div>
       ${bodyHtml}${imagesHtml}`;
   };
