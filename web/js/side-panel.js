@@ -219,10 +219,11 @@ function sync() {
   const nextWidth = [dock, dock && maximized, fold, width].join();
   if (nextWidth === chatWidth) apply();
   else {
+    const previous = chatWidth;
     chatWidth = nextWidth;
     keepChatPlace(apply);
     // Open centered dialogs (modal-viewport.js) follow a maximize or width change too.
-    if (!toggled) queueMicrotask(() => window.dispatchEvent(new Event('resize')));
+    if (!toggled && previous) queueMicrotask(() => window.dispatchEvent(new Event('resize')));
   }
   // CSS marks the matching header button; #top-right is re-rendered too often to hold a class.
   const tool = dock && [...now].find(el => el.id !== 'fileOverlay');
@@ -253,7 +254,7 @@ handle.addEventListener('pointerdown', event => {
     document.body.classList.remove('side-dock-resizing');
     const width = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w'));
     if (width) localStorage.setItem(RATIO_KEY, String(width / layoutPixels(window.innerWidth)));
-    window.dispatchEvent(new Event('resize'));
+    sync();  // dispatches resize for the new width
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
