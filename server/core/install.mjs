@@ -372,6 +372,9 @@ function windowsInstallScript(url, server, apiKey, name) {
     "  $ErrorActionPreference = 'Continue'; & $nodePath (Join-Path $dir 'bridge.mjs') pair; $pairExit = $LASTEXITCODE; $ErrorActionPreference = 'Stop'",
     "  if ($pairExit -ne 0 -and -not $config.apiKey) { throw 'This computer has not joined an account.' }",
     "}",
+    // `baton` on PATH: the user PATH gets the Bridge directory (baton.cmd); `setx` would cut a long PATH.
+    "$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')",
+    "if (-not (@($userPath -split ';') -contains $dir)) { [Environment]::SetEnvironmentVariable('Path', ((@($userPath -split ';' | Where-Object { $_ }) + $dir) -join ';'), 'User') }",
     "$bridge = Join-Path $dir 'bridge-launcher.mjs'",
     "$logPath = Join-Path $dir 'bridge.log'",
     "Remove-Item $logPath -Force -ErrorAction SilentlyContinue",
@@ -514,6 +517,19 @@ export async function installScript({ headers }, apiKey, name, platform, presign
     '  new) node "$DIR/bridge.mjs" pair ;;\n' +
     '  paired) node "$DIR/bridge.mjs" pair || true ;;\n' +
     'esac\n' +
+    '\n' +
+    // `baton` on PATH: a link in the first directory on PATH the user can write; never over another `baton`,
+    // never an rc file. The Bridge writes the launcher itself when it starts.
+    'baton_link=""\n' +
+    'for d in "$HOME/.local/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do\n' +
+    '  case ":$PATH:" in *":$d:"*) ;; *) continue ;; esac\n' +
+    '  [ -d "$d" ] && [ -w "$d" ] || continue\n' +
+    '  if [ -e "$d/baton" ] || [ -L "$d/baton" ]; then [ "$(readlink "$d/baton")" = "$DIR/baton" ] && baton_link=$d && break; continue; fi\n' +
+    '  ln -s "$DIR/baton" "$d/baton" && baton_link=$d && break\n' +
+    'done\n' +
+    'if [ -z "$baton_link" ] && mkdir -p "$HOME/.local/bin" && { [ -L "$HOME/.local/bin/baton" ] || { [ ! -e "$HOME/.local/bin/baton" ] && ln -s "$DIR/baton" "$HOME/.local/bin/baton"; }; }; then\n' +
+    '  printf "  Add %s to PATH to run baton directly (or use %s).\\n" "$HOME/.local/bin" "$DIR/baton"\n' +
+    'fi\n' +
     '\n' +
     '# WSL: symlink Windows .claude directory so bridge can monitor Windows CC sessions\n' +
     'if [ -n "$WSL_DISTRO_NAME" ]; then\n' +

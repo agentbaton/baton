@@ -59,6 +59,9 @@ import {
   resolvedControlActivity,
 } from './permission-queue.mjs';
 import { ClaudeHookServer } from './claude-hook.mjs';
+import { agentCallEvent, configureAgentCalls, holdsDone, probeSkillFlags, startAgentServer } from './agent-calls.mjs';
+import { claudeSkillArgs, enabled as agentCallsEnabled, removeSkills, setEnabled as setAgentCalls } from './agent-skill.mjs';
+import { agentLinks } from './agent-links.mjs';
 import { ActiveTurnRegistry } from './active-turn-registry.mjs';
 import { batonSessions } from './presence.mjs';
 import { LiveExecutionStream } from './live-execution-stream.mjs';
@@ -118,6 +121,7 @@ const _pool = new ClaudePool({
     syncPoolStatus(sessionId, 'completed');
   },
   onControlRequest: (sessionId, req) => queuePermissionRequest(sessionId, req),
+  extraArgs: (bin) => claudeSkillArgs(bin),
 });
 export const _grants = new SessionGrants();
 const _claudeRuntime = getRuntimeAdapter('claude');
@@ -186,6 +190,7 @@ function replayTurns(sessionId, caller) {
 }
 const CLIENT_TURN_ACK_LIMIT = 5000;
 let _claudeHookServer = null;
+let _agentServer = null;
 let _projectFilesModule = null;
 let _gitStatusModule = null;
 let _sharedTerminals = null;
@@ -658,6 +663,13 @@ export function setUpdateChecker(checkUpdate) {
 export function initWs(config, options = {}) {
   _config = config;
   _onSuperseded = options.onSuperseded || null;
+  if (!_agentServer) {
+    configureAgentCalls({ index: sessionIndex, send: agentSend, interrupt: handleInterrupt, drives: drivesTurn, history: (params) => historyService.history(params), threadsChanged: publishLinkedThreads });
+    _agentServer = startAgentServer();
+    // The skill text is this version's: rewrite the copies of a computer that has agent calls on.
+    try { if (agentCallsEnabled()) setAgentCalls(true); } catch (error) { console.error(`[agent] skill not refreshed: ${error.message}`); }
+    probeSkillFlags();
+  }
   if (!_claudeHookServer) {
     _claudeHookServer = new ClaudeHookServer({
       onRequest: handleClaudeHookRequest,
@@ -701,6 +713,7 @@ export function wsSend(data) {
   if (data?.sessionId && SESSION_EVENTS.has(data.action)) {
     // Session events go to the Apps subscribed to them, never through the server.
     rememberTurnEvent(data);
+    agentCallEvent(data);
     _directRpc?.publish(data);
     return true;
   }
@@ -1039,6 +1052,7 @@ async function handleMessage(msg) {
       }
       uninstallBridge();
       stopPrivateServers();
+      try { removeSkills(); } catch {}
       console.log(msg.action === 'account_deleted' ? '[ws] the Baton account was deleted and autostart is off; run the install command again to start a new one'
         : '[ws] this device was removed from Baton and autostart is off; run a new install command from Setup to add it again');
       // falls through: stop exactly like a replaced Bridge
@@ -1131,7 +1145,7 @@ function checkApps(alert, sealed) {
   rpc.publish({ action: 'notify_check', ...alert }, [...targets]);
   return targets.size > 0;
 }
-configureNotifier({ post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
+configureNotifier({ isLinkedChild: (sessionId, project) => !!agentLinks.parentOf(project, sessionId), holdsDone, post, sendAlert: (frame) => (_relay || _directRpc?.relay ? relayAlert(frame) : null), history: params => historyService.history(params), checkApps,
   viewWait: () => (_directRpc?.relay ? 2000 : 3000), // AWS: notify_seen takes two Lambda-routed hops
   notifyKey: () => _directRpc?.keys?.notifyKey });
 setTransferKeys(() => _directRpc?.keys?.files() || null);
@@ -1139,6 +1153,14 @@ setTransferAccess(() => {
   if (!_directRpc) throw new Error('File storage is unavailable');
   return _directRpc.storageAccess();
 });
+
+// A `baton agent run` linked a new Session to its caller: the caller's pages refresh their thread list.
+function publishLinkedThreads(sessionId, project) {
+  const row = sessionIndex.answerRows(project).find((r) => r.sessionId === sessionId);
+  if (!row) return;
+  _directRpc?.publish({ action: 'session_threads_changed', deviceName: _config?.deviceName || '',
+    roots: [{ projectHash: project, rootSessionId: sessionId, agentCount: row.agentCount }] }, _subscribers.targets(sessionId, { root: true }));
+}
 
 // A root's child counts changed: the pages showing that root refresh their thread list.
 onAgentCountUpdates((updates) => {
@@ -1174,10 +1196,36 @@ function requestSendMessage(msg, caller) {
   });
 }
 
+// A `baton agent run` (agent-calls.mjs): the same send, answered to the CLI instead of an App connection.
+// Whether Baton runs this Session's turn (so a message from the Bridge can reach it).
+function drivesTurn(sessionId) {
+  const { runtime, nativeSessionId } = parseStorageSessionId(sessionId);
+  return runtime === 'claude' ? _pool.isBusy(nativeSessionId) : !!getRuntimeAdapter(runtime)?.interaction?.owns?.(nativeSessionId);
+}
+
+function agentSend(msg) {
+  return new Promise((resolve) => {
+    _sendRequests.set(msg.turnId, [...(_sendRequests.get(msg.turnId) || []), { resolve }]);
+    _clientTurnsInFlight.add(msg.turnId);
+    // A refused send leaves an existing Claude Session's flags as they were.
+    const identity = msg.settings && msg.sessionId && parseStorageSessionId(msg.sessionId, msg.runtime);
+    const before = identity?.runtime === 'claude' ? [_pool.sessionArgs.has(identity.nativeSessionId), _pool.sessionArgs.get(identity.nativeSessionId)] : null;
+    _sendRequests.get(msg.turnId).at(-1).restore = (result) => {
+      if (!before || result.ok) return;
+      if (before[0]) _pool.sessionArgs.set(identity.nativeSessionId, before[1]); else _pool.sessionArgs.delete(identity.nativeSessionId);
+    };
+    _clientTurnOrder.run(msg, () => handleSendMessage(msg.sessionId, msg.text, msg.projectHash, msg.requestId, false, msg.turnId, msg.runtime,
+      undefined, undefined, { workCwd: msg.workCwd, settings: msg.settings }))
+      .catch((error) => settleSendRequests({ sessionId: msg.sessionId, requestId: msg.requestId, turnId: msg.turnId, ok: false, error: error.message }))
+      .finally(() => _clientTurnsInFlight.delete(msg.turnId));
+  });
+}
+
 function settleSendRequests(result) {
   for (const request of _sendRequests.get(result.turnId) || []) {
     // The sender watches the Session it sent to; for a new Session this is its first subscription.
-    if (result.ok && result.sessionId) _subscribers.add(result.sessionId, request.replyTo, request.deflate);
+    if (result.ok && result.sessionId && request.replyTo) _subscribers.add(result.sessionId, request.replyTo, request.deflate);
+    request.restore?.(result);
     request.resolve(result);
   }
   _sendRequests.delete(result.turnId);
@@ -1207,6 +1255,9 @@ async function handleSendMessage(
   runtime,
   takeover,
   expectedWriterPid,
+  // `baton agent run`: workCwd = the caller's exact folder (the project hash folds a worktree into its main checkout);
+  // settings = { model?, effort? } for this Session.
+  { workCwd, settings } = {},
 ) {
   if (!text) return;
   if (!sessionId && !projectHash) return;
@@ -1242,7 +1293,7 @@ async function handleSendMessage(
     return;
   }
   let routedText = resolved;
-  let projectCwd = typeof projectHash === 'string' && projectHash
+  let projectCwd = !sessionId && workCwd ? workCwd : typeof projectHash === 'string' && projectHash
     ? projectHashToPath(projectHash)
     : null;
 
@@ -1330,6 +1381,26 @@ async function handleSendMessage(
     }
   }
 
+  // `run --model/--effort` on an existing Grok / Antigravity Session: their own /model and /effort (kept for that
+  // Session, validated). A new one gets them in its create, never as the folder's default.
+  if (settings && sessionId && adapter.interaction?.localCommand) {
+    try {
+      for (const [name, value] of Object.entries(settings)) {
+        await adapter.interaction.localCommand({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: `/${name} ${value}` });
+      }
+    } catch (error) {
+      return wsSend({ action: 'send_message_result', ok: false, sessionId, requestId, turnId, error: error.message });
+    }
+  }
+  // Claude: the spawn flags /model and /effort leave for the next process (a prewarmed one has none: it exits).
+  const claudeArgs = (id) => {
+    if (!settings || adapter.interaction) return;
+    const warm = _pool.procs.get(id);
+    if (warm?.warm) { clearTimeout(warm.warm.timer); warm.warm = null; _pool._exitIfDone(warm); }
+    _pool.sessionArgs.set(id, { ..._pool.sessionArgs.get(id),
+      ...(settings.model ? { '--model': settings.model } : {}), ...(settings.effort ? { '--effort': settings.effort } : {}) });
+  };
+
   // A harness command the Bridge answers itself (Antigravity /model, /effort): no turn.
   const local = await Promise.resolve(adapter.interaction?.localCommand?.({ nativeSessionId: sessionId && identity.nativeSessionId, cwd: projectCwd, text: routedText }))
     .then((commandOutput) => commandOutput != null && { ok: true, error: null, commandOutput }, (error) => ({ ok: false, error: error.message }));
@@ -1348,16 +1419,17 @@ async function handleSendMessage(
           takeover: !!takeover,
           expectedWriterPid,
           reservedTurnId,
+          settings,
         },
       )
-      : await handleHeadlessSend(
+      : (claudeArgs(identity.nativeSessionId), await handleHeadlessSend(
         identity.nativeSessionId,
         resolved,
         turnId,
         projectHash,
         reservedTurnId,
         { takeover: !!takeover, expectedWriterPid },
-      );
+      ));
     if (handled) return;
     wsSend({ action: 'send_message_result', sessionId, ok: false, error: 'Session unavailable.', turnId });
     return;
@@ -1394,6 +1466,7 @@ async function handleSendMessage(
       routedText,
       requestId,
       turnId,
+      settings,
     );
   } else {
     await newRegularSession(
@@ -1401,6 +1474,7 @@ async function handleSendMessage(
       routedText,
       requestId,
       turnId,
+      settings && claudeArgs,
     );
   }
 }
@@ -1635,6 +1709,7 @@ async function handleAdapterSend(adapter, identity, text, turnId, sendOptions = 
       callbacks,
       takeover: sendOptions.takeover,
       expectedWriterPid: sendOptions.expectedWriterPid,
+      settings: sendOptions.settings,
       collaborationMode: sendOptions.collaborationMode,
     });
     ack(true);
@@ -1863,6 +1938,7 @@ async function newAdapterSession(
   text,
   requestId,
   turnId,
+  settings,
 ) {
   const liveTurnId = turnId || newTurnId();
   let callbacks = null;
@@ -1883,6 +1959,7 @@ async function newAdapterSession(
     await adapter.interaction.create({
       cwd,
       text,
+      settings,
       streamId: liveTurnId,
       onCreated: async ({ nativeSessionId, sessionId }) => {
         void syncInteractionStatus(sessionId, 'running', '', adapter.runtime, {
@@ -2041,9 +2118,11 @@ async function newRegularSession(
   text,
   requestId,
   turnId,
+  presetArgs, // (sessionId) => sets its spawn flags; a prewarmed process has none
 ) {
-  const sessionId = _warmNewClaude.get(cwd) || crypto.randomUUID();
-  _warmNewClaude.delete(cwd);
+  const sessionId = (!presetArgs && _warmNewClaude.get(cwd)) || crypto.randomUUID();
+  if (!presetArgs) _warmNewClaude.delete(cwd);
+  presetArgs?.(sessionId);
   _sentPrompts.set(sessionId, text);
   sessionIndex.notePrompt(sessionId, text);
   const liveTurnId = resolveTurnId(sessionId, turnId);

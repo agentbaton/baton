@@ -38,6 +38,16 @@ function alertAndDeliver(old, row) {
   });
 }
 
+// A caller's Done held for its `run --no-wait` children (agent-calls.mjs): dropped once a wake reaches it or it runs
+// again, alerted when a wake could not be sent.
+const heldDone = new Map(); // sessionId → [old, row]
+export const dropHeldDone = (sessionId) => heldDone.delete(sessionId);
+export function releaseHeldDone(sessionId) {
+  const held = heldDone.get(sessionId);
+  heldDone.delete(sessionId);
+  if (held) alertAndDeliver(...held);
+}
+
 export function configureNotifier(next) {
   deps = { ...deps, ...next };
 }
@@ -154,6 +164,7 @@ export async function alertFor(old, row) {
     return null;
   }
   if (!old || row.parentSessionId) return null; // subagent threads surface through their root
+  if (effectiveStatus(row) === 'running') heldDone.delete(row.sessionId);
   if (row.localIdleSec != null && row.localIdleSec < LOCAL_IDLE_ALERT_SEC) return null; // the user is at that computer
   const before = effectiveStatus(old);
   const after = effectiveStatus(row);
@@ -167,6 +178,8 @@ export async function alertFor(old, row) {
   } else if (after === 'completed' && (before === 'running' || (old.backgroundAgents && before === after))) {
     // A held Done is due once its agents are gone; CC reports back as each one ends.
     if (row.backgroundAgents) return null;
+    if (deps.isLinkedChild?.(row.sessionId, row.project)) return null; // a `baton agent run` child: its caller's Done alerts
+    if (deps.holdsDone?.(row.sessionId)) { heldDone.set(row.sessionId, [old, row]); return null; } // the turn they wake alerts
     action = 'Done';
     detail = await completionSummary(row.sessionId, row.lastActive);
     if (detail == null) return null; // the user stopped it, or CC's next turn will alert

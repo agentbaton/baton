@@ -360,6 +360,34 @@ Done:
   held) writes `meta.json` `title` and ItemTable `agentHost:listingProjection.title`; delete = `agent-host sessions delete
   <id>` plus the legacy chat dir of that id (else it is listed again). No prewarm; desktop Cursor App chats are not shown.
 
+### Agent calls (`baton agent`): `bridge/agent-*.mjs`
+- One agent hands a task to another on the same computer: `baton agent run --runtime <id> "<task>"`, `run --session`,
+  `wait`, `list` (the caller's children, for a lost `run`); `enable` / `disable` / `status` (off by default, per computer, no App setting; `run` refuses while off).
+  The launcher (`~/.baton-bridge/baton`, on PATH via install scripts / a `~/.local/bin` link) runs `agent-cli.mjs`
+  directly: built-ins only, writes nothing, so it works in agents' sandboxes (DSH's is read-only outside the workspace).
+- `agent-calls.mjs`: Unix socket `~/.baton-bridge/agent.sock` (Windows pipe). A run is the ordinary send
+  (`handleSendMessage` through `agentSend`); it waits for that turn's `stream_end` (default 100 s: Kiro kills a shell
+  command at 120 s), then reads the reply from history. A running child answers `busy`; nesting ≤ 3; a Bridge restart
+  ends the CLI with a `wait` hint. The caller is the Session whose agent-set variable names it (`CLAUDE_CODE_SESSION_ID`,
+  `CODEX_THREAD_ID`, `OPENCODE_/HERMES_/PI_/DSH_/KIRO_/GROK_SESSION_ID`) and that has a Baton turn running, else the first
+  ancestor pid an ACP runtime started (`pidSession`, Antigravity); variables a shared service inherited are not read.
+- `run --no-wait` returns at once; the child's `stream_end` wakes the caller with a `[Baton] <rt> finished (session …)` message
+  plus the reply (sent like any send, so a busy caller queues/steers it; also after the user interrupted the caller). While
+  such children run, the caller's Done does not alert (`holdsDone`), so the turn the last one wakes alerts once. Wakes live
+  in memory: a Bridge restart ends the children anyway. The App shows the wake as a compact bubble with "Open … session".
+  `stop --session` interrupts a Session the caller started (or one of its descendants) and drops its wake.
+- `run --model / --effort`: Claude as spawn flags (`_pool.sessionArgs`, as `/model`), Codex `thread/settings/update` before
+  the turn, Grok and Antigravity through their own `/model` / `/effort` (validated); other runtimes are refused.
+- Links (`agent-links.mjs`): append-only `~/.baton-bridge/agent-links/<child project>.jsonl`, read per project on demand
+  into a small LRU (2 MB of files; 10 000 links ≈ 2.5 MB). Answers (`session-index.answerRows`) fold a child into its
+  existing parent (count + status), threads list it with its own children, Home counts a running child once as its
+  parent, a child's Done sends no alert. A link whose parent is gone is ignored (the child is listed again).
+- Skill `baton-agent` (`agent-skill.mjs`, frontmatter description quoted: DSH drops a skill with a bare `: `): Baton's
+  own dir per process for Claude (`--plugin-dir`), Pi (extension `resources_discover`), DSH (overlay `customSkillDirs`),
+  Kiro (`additionalDirectories`), Antigravity (`--add-dir`); a copy in the user skill dir for Codex (`$CODEX_HOME/skills`),
+  OpenCode, Hermes, Grok (no per-process route). Flags only for versions whose `--help` lists them; copies are rewritten
+  at Bridge start while on and removed by `disable` / device removal. Design + acceptance: `docs/agent-calls-plan.md`.
+
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.
 - Graph (below Changes, collapsed by default) draws real parent topology with an incremental lane layout

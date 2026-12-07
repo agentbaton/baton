@@ -17,6 +17,7 @@ import { CODEX_SESSION_INDEX, codexSessionIdFromPath, getCodexRunningInfo, readC
 import { claudeParentLive, discoverClaudeSubagents } from './claude-subagent.mjs';
 import { projectHashFromCwd, runtimeDescriptor, runtimeDescriptors, runtimeModules, storageSessionId } from './session-identity.mjs';
 import { repositoryIdentity } from './repository-identity.mjs';
+import { agentLinks, withLinks } from './agent-links.mjs';
 import { resolveCodexHomes } from './runtime-capabilities.mjs';
 import { advance, claudePreview, codexView, newState, summarize, titlesBefore } from './session-summary.mjs';
 
@@ -557,6 +558,18 @@ export class SessionIndex {
     return row.agent?.agentDetail || this.pendingDetail?.(row.sessionId) || '';
   }
 
+  // A project's rows as answers show them: Sessions a `baton agent run` started fold into their caller
+  // (agent-links.mjs). Only the projects an answer shows are looked up.
+  answerRows(project) {
+    const { catalog } = this.snapshot();
+    const maps = new Map();
+    const rowOf = (p, id) => {
+      if (!maps.has(p)) maps.set(p, new Map((catalog.byProject.get(p) || []).map((row) => [row.sessionId, row])));
+      return maps.get(p).get(id) || null;
+    };
+    return withLinks(agentLinks, project, catalog.byProject.get(project) || [], rowOf);
+  }
+
   // ---------- answers ----------
   async home(knownRevision) {
     await this.readyPromise;
@@ -568,7 +581,15 @@ export class SessionIndex {
       if (row.agent) { out.isAgent = true; out.agentName = row.agent.agentName || ''; }
       return out;
     };
-    const active = catalog.roots.filter((row) => row.status !== 'completed');
+    // A running child counts once, as its parent (which may itself be Done).
+    const activeProjects = new Set();
+    for (const row of catalog.roots) {
+      if (row.status === 'completed') continue;
+      activeProjects.add(row.project);
+      const up = agentLinks.parentOf(row.project, row.sessionId);
+      if (up) activeProjects.add(up.parentProject);
+    }
+    const active = [...activeProjects].flatMap((p) => this.answerRows(p)).filter((row) => row.status !== 'completed').sort(newestFirst);
     const answer = {
       device: {
         os: process.platform, // shown on the device card; the server does not keep it
@@ -584,8 +605,8 @@ export class SessionIndex {
       })),
       recentProjects: catalog.projects.slice(0, HOME_PROJECTS).map((project) => ({
         projectHash: project.projectHash, projectName: this.projectName(project.projectHash),
-        lastActive: new Date(project.ms).toISOString(), sessions: project.rows.slice(0, HOME_SESSIONS_PER_PROJECT).map(item),
-      })),
+        lastActive: new Date(project.ms).toISOString(), sessions: this.answerRows(project.projectHash).slice(0, HOME_SESSIONS_PER_PROJECT).map(item),
+      })).filter((project) => project.sessions.length),
     };
     // The revision embeds a per-process id so a restarted Bridge never matches an old one.
     const text = JSON.stringify(answer);
@@ -601,15 +622,18 @@ export class SessionIndex {
     const list = catalog.projects.map((project) => ({ key: [project.ms, project.projectHash], project }));
     const page = paginate(list, cursor, limit);
     return {
-      projects: page.items.map(({ project }) => ({
-        projectHash: project.projectHash,
-        projectName: this.projectName(project.projectHash),
-        projectPath: this.projectPath(project.projectHash),
-        sessionCount: project.rows.length,
-        runningCount: project.rows.filter((row) => row.status === 'running').length,
-        needsInputCount: project.rows.filter((row) => row.status === 'needs_input').length,
-        lastActive: new Date(project.ms).toISOString(),
-      })),
+      projects: page.items.map(({ project }) => {
+        const rows = this.answerRows(project.projectHash);
+        return {
+          projectHash: project.projectHash,
+          projectName: this.projectName(project.projectHash),
+          projectPath: this.projectPath(project.projectHash),
+          sessionCount: rows.length,
+          runningCount: rows.filter((row) => row.status === 'running').length,
+          needsInputCount: rows.filter((row) => row.status === 'needs_input').length,
+          lastActive: new Date(project.ms).toISOString(),
+        };
+      }).filter((project) => project.sessionCount),
       hasMore: page.hasMore,
       nextCursor: page.nextCursor,
     };
@@ -618,8 +642,7 @@ export class SessionIndex {
   async sessions({ project, cursor, limit } = {}) {
     if (!project) throw new Error('project is required');
     await this.readyPromise;
-    const { catalog } = this.snapshot();
-    const rows = catalog.byProject.get(project) || [];
+    const rows = this.answerRows(project);
     const page = paginate(rows.map((row) => ({ key: [row.ms, row.sessionId], row })), cursor, limit);
     const cwd = projectHashToPath(project); // copied resume commands cd here; omitted unless it exists
     const extra = cwd && fs.existsSync(cwd) ? { projectPath: cwd } : {};

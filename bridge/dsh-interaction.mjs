@@ -8,6 +8,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE_HOME } from './config.mjs';
+import { dshSkillOverlay } from './agent-skill.mjs';
 import { RpcStdio } from './rpc-stdio.mjs';
 import { finishProcess, PREWARM_MS, sessionProcess } from './turn-process.mjs';
 import { commonDirs, pickNode } from './runtime-bin.mjs';
@@ -41,7 +42,7 @@ function overlay() {
   const file = path.join(BRIDGE_HOME, 'dsh-baton.patch.yml');
   const plugin = JSON.stringify(fileURLToPath(new URL('./dsh-ask.mjs', import.meta.url)));
   fs.mkdirSync(BRIDGE_HOME, { recursive: true });
-  fs.writeFileSync(file, `- id: approval\n  config:\n    policy: ask\n- insert:\n    - id: tool-ask-user\n      name: '@deepseek-ai/dsh-tool-ask-user'\n    - id: baton-ask\n      name: ${plugin}\n`);
+  fs.writeFileSync(file, `- id: approval\n  config:\n    policy: ask\n- insert:\n    - id: tool-ask-user\n      name: '@deepseek-ai/dsh-tool-ask-user'\n    - id: baton-ask\n      name: ${plugin}\n${dshSkillOverlay()}`);
   return file;
 }
 
