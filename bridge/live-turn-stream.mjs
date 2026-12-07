@@ -81,12 +81,15 @@ function createInterruptMessage(
   };
 }
 
+// CC's own row says "for tool use" when the interrupt stopped a running tool.
+const INTERRUPT_TEXTS = new Set(['[Request interrupted by user]', '[Request interrupted by user for tool use]']);
+
 function isInterruptMessage(message) {
   return message?.type === 'user'
     && Array.isArray(message.content)
     && message.content.length === 1
     && message.content[0]?.type === 'text'
-    && message.content[0].text === '[Request interrupted by user]';
+    && INTERRUPT_TEXTS.has(message.content[0].text);
 }
 
 export function isPromptUserMessage(message) {

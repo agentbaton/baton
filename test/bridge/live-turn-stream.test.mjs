@@ -160,6 +160,12 @@ test('a final runtime interrupt cannot duplicate an earlier client interrupt', (
       text: '[Request interrupted by user]',
     }],
   }), false);
+  // Claude Code's own row when the interrupt stopped a running tool.
+  assert.equal(turn.sendAuthoritative({
+    uuid: 'cc-row',
+    type: 'user',
+    content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }],
+  }), false);
   turn.sendEnd();
 
   assert.equal(sent.at(-1).messages.length, 1);

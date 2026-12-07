@@ -30,6 +30,7 @@ import { updateWsStatusIndicator } from './components/ws-status.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { loadingSpinner, setButtonLoading } from './components/loading.js';
 import {
+  historyEndsTurns,
   resolveActivityState,
   resolveControlActivity,
 } from './runtime-status.js';
@@ -509,7 +510,7 @@ function checkSilentTurn() {
   _silentTurnCheckAt = now;
   var sessionId = state.wsSessionId;
   return refreshSessionMessages({ preserveLive: true }).then(function (result) {
-    if (result?.status !== 'completed' || state.wsSessionId !== sessionId
+    if ((result?.status !== 'completed' && !result?.turnsEnded) || state.wsSessionId !== sessionId
       || Date.now() - _lastTurnEventAt < SILENT_TURN_MS) return;
     // A completed Session has no running execution, so its lost stream_end ends that too.
     _activeExecutionIds.clear();
@@ -1985,10 +1986,11 @@ async function loadLatestMessages(sessionId, options = {}) {
     }
     barrier.beginCommit();
     var changed = false;
+    var turnsEnded = !restError && historyEndsTurns(data.messages || [], outstandingTurnIds());
     try {
       // A skeleton has nothing live to keep (a refresh joined the opening load): the snapshot replaces it.
       if (!restError && !document.querySelector('.skeleton-messages')
-        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed'))) {
+        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed' && !turnsEnded))) {
         commitMessages(data.messages || [], { liveStateChanged: true });
         if (data.status === 'completed' && !hasOutstandingTurns()) state.wsRunning = false;
         if (!state.wsOldestTimestamp) {
@@ -2079,6 +2081,7 @@ async function loadLatestMessages(sessionId, options = {}) {
       error: failure,
       handled: !!failure,
       status: data.status || '',
+      turnsEnded: turnsEnded,
     };
   })().catch(function (error) {
     _historyFetchBarriers.close(barrier);
