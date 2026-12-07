@@ -30,6 +30,7 @@ import { updateWsStatusIndicator } from './components/ws-status.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { loadingSpinner, setButtonLoading } from './components/loading.js';
 import {
+  historyEndsTurns,
   resolveActivityState,
   resolveControlActivity,
 } from './runtime-status.js';
@@ -509,7 +510,7 @@ function checkSilentTurn() {
   _silentTurnCheckAt = now;
   var sessionId = state.wsSessionId;
   return refreshSessionMessages({ preserveLive: true }).then(function (result) {
-    if (result?.status !== 'completed' || state.wsSessionId !== sessionId
+    if ((result?.status !== 'completed' && !result?.turnsEnded) || state.wsSessionId !== sessionId
       || Date.now() - _lastTurnEventAt < SILENT_TURN_MS) return;
     // A completed Session has no running execution, so its lost stream_end ends that too.
     _activeExecutionIds.clear();
@@ -1742,6 +1743,21 @@ function rememberLatestSend(turnId, failed, explicitOrder) {
   if (failed) _latestSendFailed = true;
 }
 
+// The thread list, or null when it does not come within 2.5 s (the history is not held longer).
+function freshThreads() {
+  return Promise.race([
+    window.refreshSessionThreads?.().catch(function () { return null; }) || null,
+    new Promise(function (resolve) { setTimeout(resolve, 2500, null); }),
+  ]);
+}
+
+function childAgentsActive(threads) {
+  return (threads || []).some(function (thread) {
+    return thread.sessionId !== state.rootSessionId
+      && (thread.status === 'running' || thread.status === 'needs_input');
+  });
+}
+
 function hasOutstandingTurns() {
   return outstandingTurnIds().length > 0;
 }
@@ -2001,6 +2017,12 @@ async function loadLatestMessages(sessionId, options = {}) {
       state.threadsPendingRoot = '';
       if (restError || data.agentCount !== 0) window.refreshSessionThreads?.().catch(function () {});
     }
+    // A root reads running while its subagents work: then a history that ends the open turns
+    // ends them, once a fresh thread list shows a working subagent (a Stop hook can continue a
+    // turn past its end_turn row).
+    var turnsEnded = !restError && data.status !== 'completed' && !!data.agentCount
+      && historyEndsTurns(data.messages || [], outstandingTurnIds())
+      && childAgentsActive(await freshThreads());
     if (!_historyFetchBarriers.isCurrent(barrier) || state.wsSessionId !== sessionId) {
       return { ok: false, stale: true };
     }
@@ -2009,7 +2031,7 @@ async function loadLatestMessages(sessionId, options = {}) {
     try {
       // A skeleton has nothing live to keep (a refresh joined the opening load): the snapshot replaces it.
       if (!restError && !document.querySelector('.skeleton-messages')
-        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed'))) {
+        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed' && !turnsEnded))) {
         commitMessages(data.messages || [], { liveStateChanged: true });
         if (data.status === 'completed' && !hasOutstandingTurns()) state.wsRunning = false;
         if (!state.wsOldestTimestamp) {
@@ -2062,7 +2084,7 @@ async function loadLatestMessages(sessionId, options = {}) {
           runtime: state.appState.runtime,
           hasOutstandingTurns: hasOutstandingTurns(),
           outstandingTurnIds: outstandingTurnIds(),
-        }) === 'running';
+        }) === 'running' || (turnsEnded && hasOutstandingTurns()); // a send made while the threads came
       }
     } finally {
       _historyFetchBarriers.close(barrier);
@@ -2100,6 +2122,7 @@ async function loadLatestMessages(sessionId, options = {}) {
       error: failure,
       handled: !!failure,
       status: data.status || '',
+      turnsEnded: turnsEnded,
     };
   })().catch(function (error) {
     _historyFetchBarriers.close(barrier);
