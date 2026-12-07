@@ -3,6 +3,7 @@ import { systemEventId } from '../timeline.js';
 import { copyButtonHtml } from '../copy.js';
 import { loadThinking } from '../tool-details.js';
 import { showToast } from './toast.js';
+import { runtimeInfo } from '../runtimes.js';
 
 // Message bubble components
 (function () {
@@ -180,8 +181,20 @@ import { showToast } from './toast.js';
 
     const displayText = slashCmd ? `/${slashCmd}${text.trim() ? ' ' + text.trim() : ''}` : text.trim();
     const escapedText = esc(displayText);
-    const displayHtml = window.linkifyPreviewAddresses
+    let copyText = '';
+    let displayHtml = window.linkifyPreviewAddresses
       ? window.linkifyPreviewAddresses(escapedText) : escapedText;
+    // The Bridge's wake after `baton agent run --no-wait` (agent-calls.mjs): who finished, its reply, a way in.
+    const wake = displayText.match(/^\[Baton\] (\w+) finished \(session ([^;]+);[^\n]*\n\n([\s\S]*)$/);
+    if (wake) {
+      const [, runtime, session, reply] = wake;
+      const label = esc(runtimeInfo(runtime).short);
+      displayHtml = `<div class="agent-wake-head"><span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
+        + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="Open the ${label} session">Open ›</button></div>`
+        + `<div class="assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(reply) : esc(reply)}</div>`; // the other agent's reply: its Markdown
+      extraClass = `${extraClass || ''} agent-wake`.trim();
+      copyText = reply; // the other agent's own words, not the rendered card
+    }
 
     if (!displayText && !attachHtml) return '';
     const nativeTurn = String(msg.nativeId || '')
@@ -191,9 +204,9 @@ import { showToast } from './toast.js';
     const messageAttr = msg.uuid ? ` data-message-id="${esc(msg.uuid)}"` : '';
     const nativeAttr = msg.nativeId ? ` data-native-id="${esc(msg.nativeId)}"` : '';
     const className = `msg-user${extraClass ? ` ${extraClass}` : ''}`;
-    return `<div class="${className}"${displayText ? ' data-message-actions' : ''}${anchorAttr}${messageAttr}${nativeAttr}${msg.timestamp ? ` data-ts="${esc(msg.timestamp)}"` : ''}>
+    return `<div class="${className}"${displayText ? ' data-message-actions' : ''}${copyText ? ` data-message-text="${esc(copyText).replace(/"/g, '&quot;')}"` : ''}${anchorAttr}${messageAttr}${nativeAttr}${msg.timestamp ? ` data-ts="${esc(msg.timestamp)}"` : ''}>
       ${attachHtml}
-      ${displayText ? `<div class="msg-text" onclick="if(!event.target.closest('a'))toggleExpand(this)">${displayHtml}</div>` : ''}
+      ${displayText ? `<div class="msg-text" onclick="if(!event.target.closest('a,button,.mermaid-block'))toggleExpand(this)">${displayHtml}</div>` : ''}
       <div class="msg-meta"><span class="msg-time">${fmtTime(msg.timestamp)}</span>${displayText ? copyButtonHtml('message') : ''}</div>
     </div>`;
   };

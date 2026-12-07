@@ -9,6 +9,7 @@ import { SessionGrants } from './session-grants.mjs';
 import { StreamFramer } from './stream-framer.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
 import { BRIDGE_HOME } from './config.mjs';
+import { piSkillEnv } from './agent-skill.mjs';
 import { piRows, piTools, withImages } from './pi-catalog.mjs';
 
 const APPROVAL_EXT = fileURLToPath(new URL('./pi-approval-ext.mjs', import.meta.url));
@@ -126,7 +127,7 @@ function end(nativeId, s, error) {
 
 async function start(launch, nativeId, callbacks, { file, cwd, turnId, text }) {
   const s = { callbacks, sent: new Set([turnId]), dialogs: new Map(), edits: new Map(), blocks: new Map(), next: 0,
-    queue: Promise.resolve(), env: { BATON_PI_GRANTS: piGrants.file, BATON_PI_SESSION: nativeId } };
+    queue: Promise.resolve(), env: { BATON_PI_GRANTS: piGrants.file, BATON_PI_SESSION: nativeId, ...piSkillEnv() } };
   s.framer = new StreamFramer((f) => later(s, () => {
     const cb = s.callbacks;
     if (f.t === 'start') cb.onBlockStart(null, f.blockId, f.kind, f.name);

@@ -172,6 +172,7 @@ body.browse-view #content { overflow-y: scroll; scrollbar-gutter: stable; }
 .runtime-icon { display: block; width: 16px; height: 16px; object-fit: contain; }
 :root[data-theme="dark"] .runtime-mark[data-runtime="dsh"] .runtime-icon { filter: brightness(1.45); } /* brand blue is too dark on the dark canvas */
 .runtime-mark[data-runtime="kiro"] .runtime-icon { transform: scale(1.06); } /* a solid disc reads small beside open marks */
+.runtime-mark[data-runtime="grok"] .runtime-icon { transform: scale(1.15); } /* its SVG pads the mark (1024 in a 1184 box) */
 .runtime-mark-svg { color: var(--text-primary); }
 .runtime-mark-mono { position: relative; }
 .runtime-mark-mono .runtime-icon { visibility: hidden; }
@@ -555,9 +556,27 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
   line-height: 1.5;
 }
 .tool-value.clamp { max-height: 5.2em; overflow: hidden; cursor: pointer; }
+/* `baton agent run` card (tool.js renderAgentCall) */
+.tool-name .runtime-mark, .agent-wake-head .runtime-mark { margin-right: 4px; vertical-align: -3.5px; } /* centred on the text */
+.agent-call-reply { white-space: pre-wrap; }
+.agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.tool-header .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; } /* keeps the row 21px: text on the dot */
+.tool-header .agent-call-state { flex-shrink: 0; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
+.tool-header .agent-call-state:empty { display: none; }
+.agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
+/* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
+.msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
+  padding: 8px 12px; margin-top: 12px; }
+.msg-user.agent-wake .msg-text { white-space: normal; color: var(--text-secondary); font-size: 12px; }
 .agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
 .agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
 .tool-value.agent-call-md { font-family: inherit; }
+html.native-mobile .assistant-text.agent-call-md { font-size: 14px; } /* as other tool values, not the 16px chat text */
+.msg-user.agent-wake .msg-text.clamped::after { background: linear-gradient(transparent, var(--canvas)); }
+.agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
+  font-weight: 700; font-size: 13px; color: var(--tool-label); }
+.agent-wake-head .agent-call-open { margin-top: 0; padding: 0 8px; line-height: 19px; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {

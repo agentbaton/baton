@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { layoutPixels } from '../page-zoom.js';
 import { loadingSpinner } from './loading.js';
+import { runtimeInfo } from '../runtimes.js';
 import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSource } from '../tool-details.js';
 
 // Tool rendering: Bash, Read, Edit, Write, Grep, Glob, etc.
@@ -245,8 +246,52 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return '';
   }
 
+  // `baton agent run|wait` (bridge/agent-cli.mjs): the agent it handed work to, the task and that agent's reply.
+  // At the start of the command (after an optional `cd … &&` and env assignments), not quoted inside another one.
+  const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait|stop)\b([\s\S]*)$/;
+  function renderAgentCall(cmd, result) {
+    const [, verb, rest] = cmd.match(AGENT_CALL);
+    const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
+    let out = null;
+    const lines = result != null ? resultText(result).trim().split('\n') : [];
+    const last = lines[lines.length - 1] || '';
+    try { out = JSON.parse(last); } catch {
+      // History keeps the first 500 characters of a result: its leading fields still name the Session.
+      const head = last.match(/^\{"session":"([^"]+)","runtime":"([^"]+)","status":"([^"]+)"(?:,"reply":"(.*))?/s);
+      if (head) {
+        let reply = '';
+        try { reply = JSON.parse(`"${(head[4] || '').replace(/\\?$/, '')}"`); } catch { reply = head[4] || ''; }
+        out = { session: head[1], runtime: head[2], status: head[3], reply: reply && `${reply}…` };
+      }
+    }
+    // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
+    if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
+    const session = out?.session || option('session');
+    const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
+    const label = runtimeInfo(runtime).short;
+    const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
+    const status = out?.error || '';
+    const known = session && window.linkedChildState?.(session); // updated from the thread list and approvals (app.js)
+    const live = known ?? (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
+    // In the header, on the right: visible while the card is collapsed.
+    // A history page leaves the output out: then the Session is read from the details when tapped.
+    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
+      : verb === 'run' && result?.content == null && result != null ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+    return {
+      agentCall: true,
+      name: label,
+      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`)}</span>`,
+      desc: task || session,
+      status,
+      actionHtml: open,
+      body: out?.reply ? `<div class="tool-value agent-call-reply assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(out.reply) : esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
+      collapsible: (out?.reply || '').length > 500,
+    };
+  }
+
   function renderBash(input, result) {
     const cmd = input.command || input.cmd || JSON.stringify(input);
+    if (AGENT_CALL.test(cmd)) return renderAgentCall(cmd, result);
     const actions = result?.codexCommandActions || input.codexCommandActions;
     const summary = codexCommandSummary(actions) || input.description || '';
     const elevated = input.sandbox_permissions === 'require_escalated';
@@ -884,6 +929,11 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     if (code !== null && code !== 0) return 'error';
     // Only check short results (tool stderr/error messages), not long agent outputs
     const t = resultText(result);
+    // `baton agent` prints one JSON line: its own `error` decides, not words in the other agent's reply.
+    try {
+      const out = JSON.parse(t.trim().split('\n').pop());
+      if (out && typeof out === 'object' && 'session' in out && 'runtime' in out) return out.error ? 'error' : '';
+    } catch {}
     if (t.length < 500) {
       const low = t.toLowerCase();
       if (low.includes('error') || low.includes('failed') || low.includes('permission denied')) return 'error';
@@ -975,6 +1025,18 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       window.setToolRunGroupCollapsed?.(groupId, collapsed, root);
     }
     return Promise.all(loads);
+  };
+
+  window.openAgentCall = async function (button) {
+    const toolId = button.closest('.tool-node')?.dataset.toolId;
+    if (!toolId || button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    let full = null;
+    try { full = await loadToolDetails(toolId); } catch {}
+    button.removeAttribute('aria-busy');
+    const result = full?.toolResult;
+    const session = (result ? resultText(result) : '').match(/"session":"([^"]+)"/)?.[1];
+    if (session) window.openLinkedSession(session);
   };
 
   window.loadToolDetailsMore = async function (button, edit = false) {
@@ -1087,7 +1149,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const info = codexMcp
       ? renderCodexMcp(input, toolResult)
       : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
-    if (runtime === 'codex') info.name = codexToolName(name, input, toolResult);
+    if (runtime === 'codex' && !info.agentCall) info.name = codexToolName(name, input, toolResult);
     const imagesHtml = resultImages(toolResult);
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
@@ -1137,10 +1199,11 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return `<div class="${baseHeaderClass}"${headerAttrs}>
         ${chevronHtml}
         ${info.badge ? `<span class="tool-source">${PLUG_SVG}${esc(info.badge)}</span>` : ''}
-        <span class="tool-name">${esc(info.name)}</span>
+        <span class="tool-name">${info.nameHtml || esc(info.name)}</span>
         ${descHtml}
         ${elevatedHtml}
         ${statusHtml}
+        ${info.actionHtml || ''}
       </div>
       ${bodyHtml}${imagesHtml}`;
   };

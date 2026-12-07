@@ -67,6 +67,7 @@ class HeadlessProc {
     const allowed = this.sessionId ? this.pool.allowedTools(this.sessionId) : [];
     if (allowed.length) args.push('--allowedTools', ...allowed);
     args.push(...Object.entries(this.pool.sessionArgs.get(this.sessionId) || {}).filter(([, value]) => value).flat());
+    args.push(...this.pool.extraArgs(bin));
     // --session-id (new) and --resume (existing) are mutually exclusive — both makes CC swallow stdin; createId wins.
     if (this.createId) args.push('--session-id', this.createId);
     else if (this.sessionId) args.push('--resume', this.sessionId);
@@ -366,6 +367,7 @@ export class ClaudePool {
     this._exiting = new Map();  // key → exit of its Done process; the next spawn waits for it
     this.allowedTools = opts.allowedTools || (() => []);  // sessionId → rules granted for the session
     this.sessionArgs = new Map();  // sessionId → { '--model', '--effort' } chosen in the session
+    this.extraArgs = opts.extraArgs || (() => []);  // bin → args for every spawn (the agent-calls skill)
     this._onExit = opts.onExit || null;  // (sessionId, hadPrompts) => void, a busy or prompting proc exited
     this._onControlRequest = opts.onControlRequest || null;  // (sessionId, request) => void, asked with no pool turn
   }
