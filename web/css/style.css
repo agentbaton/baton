@@ -557,7 +557,7 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 }
 .tool-value.clamp { max-height: 5.2em; overflow: hidden; cursor: pointer; }
 /* `baton agent run` card (tool.js renderAgentCall) */
-.tool-name .runtime-mark, .agent-wake-head .runtime-mark { margin-right: 4px; vertical-align: -2px; }
+.tool-name .runtime-mark, .agent-wake-head .runtime-mark { margin-right: 4px; vertical-align: -3.5px; } /* centred on the text */
 .agent-call-reply { white-space: pre-wrap; }
 .agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
@@ -565,7 +565,7 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .tool-header:not(.tool-details-toggle) > .tool-name .agent-call-name { margin-left: 10px; } /* where a › would be, as on finished cards */
 .tool-header .agent-call-state { flex-shrink: 0; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
 .tool-header .agent-call-state:empty { display: none; }
-.agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -2px; }
+.agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
 /* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
 .msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
   padding: 8px 12px; margin-top: 12px; }
