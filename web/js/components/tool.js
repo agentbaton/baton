@@ -273,7 +273,9 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const status = out?.error || '';
     const live = out && out.status !== 'completed' ? out.status.replace('_', ' ') : ''; // updated from the thread list (app.js)
     // In the header, on the right: visible while the card is collapsed.
-    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>` : '';
+    // A history page leaves the output out: then the Session is read from the details when tapped.
+    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
+      : verb === 'run' ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
     return {
       agentCall: true,
       name: label,
@@ -999,6 +1001,17 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       window.setToolRunGroupCollapsed?.(groupId, collapsed, root);
     }
     return Promise.all(loads);
+  };
+
+  window.openAgentCall = async function (button) {
+    const toolId = button.closest('.tool-node')?.dataset.toolId;
+    if (!toolId || button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    try { await loadToolDetails(toolId); } catch {}
+    button.removeAttribute('aria-busy');
+    const result = toolDetailsSource(toolId)?.toolResult;
+    const session = (result ? resultText(result) : '').match(/"session":"([^"]+)"/)?.[1];
+    if (session) window.openLinkedSession(session);
   };
 
   window.loadToolDetailsMore = async function (button, edit = false) {
