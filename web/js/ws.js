@@ -1722,9 +1722,8 @@ function rememberLatestSend(turnId, failed, explicitOrder) {
   if (failed) _latestSendFailed = true;
 }
 
-// While a subagent works the root Session reads running even after its own turn ended.
-function childAgentsActive() {
-  return state.sessionThreads.some(function (thread) {
+function childAgentsActive(threads) {
+  return (threads || []).some(function (thread) {
     return thread.sessionId !== state.rootSessionId
       && (thread.status === 'running' || thread.status === 'needs_input');
   });
@@ -1989,12 +1988,17 @@ async function loadLatestMessages(sessionId, options = {}) {
       state.threadsPendingRoot = '';
       if (restError || data.agentCount !== 0) window.refreshSessionThreads?.().catch(function () {});
     }
+    // A root reads running while its subagents work: then a history that ends the open turns
+    // ends them, once a fresh thread list shows a working subagent (a Stop hook can continue a
+    // turn past its end_turn row).
+    var turnsEnded = !restError && data.status !== 'completed' && !!data.agentCount
+      && historyEndsTurns(data.messages || [], outstandingTurnIds())
+      && childAgentsActive(await window.refreshSessionThreads?.().catch(function () { return null; }));
     if (!_historyFetchBarriers.isCurrent(barrier) || state.wsSessionId !== sessionId) {
       return { ok: false, stale: true };
     }
     barrier.beginCommit();
     var changed = false;
-    var turnsEnded = !restError && childAgentsActive() && historyEndsTurns(data.messages || [], outstandingTurnIds());
     try {
       // A skeleton has nothing live to keep (a refresh joined the opening load): the snapshot replaces it.
       if (!restError && !document.querySelector('.skeleton-messages')
