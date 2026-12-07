@@ -264,7 +264,7 @@ Done:
   re-arm); each runtime passes its own updates, requests, row hooks and result.
 - `kiro.mjs` (also loaded by the workers; top-level files because the Bridge package and its updater carry only
   root `*.mjs` and `project/`): catalog of `$KIRO_HOME/sessions/<hash16>/<id>/messages.jsonl`
-  (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read), titles as the
+  (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read; Kiro Crew's own agent sessions, `_meta.kiro.modeId` `kirocrew-*`, are not listed), titles as the
   `/sessions` dashboard shows them (dashboard renames, placeholder → first prompt line). Status: a lease whose pid
   is alive and started before the lease was taken + open turn → running, open approval → needs_input. History is
   one row per line, by line number; the turn id Baton sends as `userMessageTag` (and `steer-<id>`) becomes
