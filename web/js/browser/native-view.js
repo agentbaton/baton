@@ -42,12 +42,13 @@ export function createNativePreview({ root, area, onState, onError }) {
     const stack = document.querySelector('.inapp-stack'), last = stack?.lastElementChild, box = stack?.getBoundingClientRect();
     const banner = last ? Math.min(box.top + last.offsetTop + last.offsetHeight, box.bottom) - offsetTop : 0;
     const top = Math.max(0, rect.top - offsetTop, banner);
-    // ...and right of the docked panel's drag handle, which straddles the panel's left edge.
+    // The docked panel's drag handle straddles the panel's left edge: the view lets presses on it through.
     const handle = document.querySelector('.side-dock-handle')?.getBoundingClientRect();
-    const trim = handle && handle.left < rect.left && handle.right > rect.left ? handle.right - rect.left : 0;
+    const passLeft = handle && handle.left < rect.left && handle.right > rect.left ? handle.right - rect.left : 0;
     const bounds = {
-      left: rect.left - offsetLeft + trim, top,
-      width: rect.width - trim,
+      left: rect.left - offsetLeft, top,
+      width: rect.width,
+      passLeft,
       height: Math.max(0, Math.min(rect.bottom - offsetTop, viewport?.height || window.innerHeight) - top),
       viewportWidth: window.innerWidth,
       visible: visible && !root.hidden && !document.hidden && root.isConnected && !coveredByDialog(rect),
