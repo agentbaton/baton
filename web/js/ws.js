@@ -1722,6 +1722,14 @@ function rememberLatestSend(turnId, failed, explicitOrder) {
   if (failed) _latestSendFailed = true;
 }
 
+// The thread list, or null when it does not come within 2.5 s (the history is not held longer).
+function freshThreads() {
+  return Promise.race([
+    window.refreshSessionThreads?.().catch(function () { return null; }) || null,
+    new Promise(function (resolve) { setTimeout(resolve, 2500, null); }),
+  ]);
+}
+
 function childAgentsActive(threads) {
   return (threads || []).some(function (thread) {
     return thread.sessionId !== state.rootSessionId
@@ -1993,7 +2001,7 @@ async function loadLatestMessages(sessionId, options = {}) {
     // turn past its end_turn row).
     var turnsEnded = !restError && data.status !== 'completed' && !!data.agentCount
       && historyEndsTurns(data.messages || [], outstandingTurnIds())
-      && childAgentsActive(await window.refreshSessionThreads?.().catch(function () { return null; }));
+      && childAgentsActive(await freshThreads());
     if (!_historyFetchBarriers.isCurrent(barrier) || state.wsSessionId !== sessionId) {
       return { ok: false, stale: true };
     }
@@ -2055,7 +2063,7 @@ async function loadLatestMessages(sessionId, options = {}) {
           runtime: state.appState.runtime,
           hasOutstandingTurns: hasOutstandingTurns(),
           outstandingTurnIds: outstandingTurnIds(),
-        }) === 'running';
+        }) === 'running' || (turnsEnded && hasOutstandingTurns()); // a send made while the threads came
       }
     } finally {
       _historyFetchBarriers.close(barrier);
