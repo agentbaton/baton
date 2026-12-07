@@ -147,8 +147,8 @@ class HeadlessProc {
       }
       // isSynthetic = JSONL isMeta (model-only, e.g. Read image scale note); history drops it too.
       if (t === 'user' && o.isSynthetic) return;
-      // Forked skill's subagent rows; the watcher delivers them to the child thread.
-      if (String(o.parent_tool_use_id || '').startsWith('forked-command-')) return;
+      // Subagent rows (Agent tool, forked skill); the watcher delivers them to the child thread.
+      if (o.parent_tool_use_id) return;
       // Commands emit their synthetic reply before the prompt replay; keep the prompt first.
       const unconsumed = [...this.inputs.values()].filter((input) => !input.consumed);
       if (t === 'assistant' && o.message?.model === '<synthetic>'

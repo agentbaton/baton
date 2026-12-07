@@ -204,7 +204,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   }
 });
 
-test('ClaudePool forwards a forked skill reply after its prompt and drops the subagent prompt', async () => {
+test('ClaudePool forwards a forked skill reply after its prompt and drops subagent rows', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-claude-forked-'));
   const bin = path.join(root, 'fake-claude.mjs');
   // Line order captured from CC 2.1.296 for a `context: fork` skill.
@@ -221,6 +221,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     message: { model: '<synthetic>', stop_reason: 'end_turn', content: [{ type: 'text', text: 'PONG' }] } });
   out({ type: 'user', uuid: input.uuid, isReplay: true, parent_tool_use_id: null,
     timestamp: '2026-10-13T07:00:40.907Z', message: { role: 'user', content: '/probe' } });
+  // Agent-tool subagent prompt (CC 2.1.325); CC writes it to subagents/*.jsonl.
+  out({ type: 'user', uuid: 'agent-prompt', parent_tool_use_id: 'toolu_bdrk_019EA4269N85j7gLiVmgJyTd',
+    timestamp: '2026-12-07T02:24:09.351Z', message: { role: 'user', content: [{ type: 'text', text: 'Count lines' }] } });
   out({ type: 'result', subtype: 'success', user_message_uuids: [input.uuid] });
 });
 `);

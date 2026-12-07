@@ -555,6 +555,9 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
   line-height: 1.5;
 }
 .tool-value.clamp { max-height: 5.2em; overflow: hidden; cursor: pointer; }
+.agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
+.agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
+.tool-value.agent-call-md { font-family: inherit; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {
