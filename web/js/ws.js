@@ -589,7 +589,7 @@ function watchChildren(children) {
 function handleWsMessage(msg) {
     if (msg?.sessionId && msg.sessionId !== state.wsSessionId && _watchedChildren.has(msg.sessionId)) {
       var waiting = msg.action === 'permission_request' ? 'needs input' : msg.action === 'permission_resolved' ? 'running' : '';
-      if (waiting) document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(msg.sessionId) + '"]').forEach(function (el) { el.textContent = waiting; });
+      if (waiting) window.setLinkedChildState?.(msg.sessionId, waiting);
       // The open Session's own prompt keeps the bar; the child's comes again on its next renewal.
       if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.()) {
         showPermissionPrompt({ ...msg, childLabel: _watchedChildren.get(msg.sessionId) });
@@ -1649,6 +1649,7 @@ function selectWsSession(sessionId) {
 
 function leaveSession() {
   watchChildren([]);
+  window.dismissChildPermissionPrompt?.(); // its Stop/Esc must not answer another Session's child
   if (!state.wsSessionId) return;
   bridge.unsubscribe(_wsDevice, state.wsSessionId);
 }
@@ -1658,6 +1659,7 @@ function leaveSession() {
 function joinSession(sessionId) {
   _wsDevice = state.appState.device || '';
   bridge.subscribe(_wsDevice, sessionId, { root: state.wsRootSessionId || sessionId, quiet: true });
+  window.watchLinkedChildren?.(); // back on a parent whose thread list is kept
 }
 
 function subscribeSession(sessionId) {
@@ -3061,7 +3063,7 @@ Object.assign(window, {
   updateTitleFromMessages,
   syncMobileViewport,
   newSessionRequest, subscribeSession, setWsStatus, disconnectWs, watchChildren,
-  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId),
+  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId) && window.permissionPromptSession?.() === sessionId,
   resumeSessionForeground,
   startWs, loadLatestMessages, loadOlderMessages, refreshSessionMessages,
   sendMessage, updateSendBtn, onSendBtnClick, interruptSession, doSend,

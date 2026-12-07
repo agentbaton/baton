@@ -271,11 +271,12 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const label = runtimeInfo(runtime).short;
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || '';
-    const live = out && out.status !== 'completed' ? out.status.replace('_', ' ') : ''; // updated from the thread list (app.js)
+    const known = session && window.linkedChildState?.(session); // updated from the thread list and approvals (app.js)
+    const live = known ?? (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
     // In the header, on the right: visible while the card is collapsed.
     // A history page leaves the output out: then the Session is read from the details when tapped.
-    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
-      : verb === 'run' ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+    const open = session ? `<span class="agent-call-state" data-session="${esc(session)}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
+      : verb === 'run' && result?.content == null && result != null ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
     return {
       agentCall: true,
       name: label,

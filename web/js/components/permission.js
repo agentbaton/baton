@@ -53,7 +53,7 @@ function stopPromptObserver() {
 
 function revealDeferredPrompt() {
   if (!_deferredPrompt) return false;
-  if (_deferredPrompt.sessionId && state.wsSessionId
+  if (_deferredPrompt.sessionId && state.wsSessionId && !_deferredPrompt.childLabel
     && _deferredPrompt.sessionId !== state.wsSessionId) {
     _deferredPrompt = null;
     stopPromptObserver();
@@ -414,6 +414,16 @@ function hasActivePermissionPrompt() {
   return !!_req;
 }
 
+// The Session whose prompt is on screen, when it is a watched child's (ws.js).
+function permissionPromptSession() {
+  return (_req && _req.childLabel && document.getElementById('permission-prompt')) ? _req.sessionId : '';
+}
+
+function dismissChildPermissionPrompt() {
+  if (_req && _req.childLabel) dismissPermissionPrompt();
+  if (_deferredPrompt && _deferredPrompt.childLabel) { _deferredPrompt = null; stopPromptObserver(); }
+}
+
 Object.assign(window, {
   showPermissionPrompt: showPermissionPrompt,
   handlePermissionOption: handlePermissionOption,
@@ -422,5 +432,7 @@ Object.assign(window, {
   dismissPermissionPrompt: dismissPermissionPrompt,
   resolvePermissionPrompt: resolvePermissionPrompt,
   hasActivePermissionPrompt: hasActivePermissionPrompt,
+  permissionPromptSession: permissionPromptSession,
+  dismissChildPermissionPrompt: dismissChildPermissionPrompt,
   revealDeferredPermissionPrompt: revealDeferredPrompt,
 });

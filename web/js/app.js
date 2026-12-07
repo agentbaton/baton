@@ -720,6 +720,20 @@ window.addEventListener('resize', function () {
   });
 });
 
+// The open Session's running `baton agent run` children: their approvals show on this page (ws.js watchChildren),
+// their cards show their state. Also run when the open Session changes within the same thread list.
+var linkedChildState = new Map(); // sessionId → '' | 'running' | 'needs input'
+function watchLinkedChildren() {
+  var children = (state.sessionThreads || []).filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
+  window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
+    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
+  children.forEach(function (t) { setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' ')); });
+}
+function setLinkedChildState(sessionId, text) {
+  linkedChildState.set(sessionId, text);
+  document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) { el.textContent = text; });
+}
+
 async function refreshSessionThreads() {
   if (!state.rootSessionId || !state.appState.project || !state.appState.device) {
     state.sessionThreads = [];
@@ -747,15 +761,7 @@ async function refreshSessionThreads() {
   }
   state.sessionThreads = threads;
   rememberSessionThreads(rootSessionId, threads);
-  // Its running `baton agent run` children: their approvals show on this page, their cards show their state.
-  var children = threads.filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
-  window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
-    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
-  children.forEach(function (t) {
-    document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(t.sessionId) + '"]').forEach(function (el) {
-      el.textContent = t.status === 'completed' ? '' : t.status.replace('_', ' ');
-    });
-  });
+  watchLinkedChildren();
   var active = activeSessionThread();
   state.activeThreadCanSend = active ? active.canSend !== false : true;
   applyThreadInputState();
@@ -2516,6 +2522,7 @@ Object.assign(window, {
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
   refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
+  watchLinkedChildren, setLinkedChildState, linkedChildState: (sessionId) => linkedChildState.get(sessionId),
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,
