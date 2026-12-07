@@ -3063,7 +3063,9 @@ Object.assign(window, {
   updateTitleFromMessages,
   syncMobileViewport,
   newSessionRequest, subscribeSession, setWsStatus, disconnectWs, watchChildren,
-  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId) && window.permissionPromptSession?.() === sessionId,
+  // Seen here: its prompt is on screen, or about to be (the bar is free and its request is on the way).
+  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId)
+    && (window.permissionPromptSession?.() === sessionId || !window.hasActivePermissionPrompt?.()),
   resumeSessionForeground,
   startWs, loadLatestMessages, loadOlderMessages, refreshSessionMessages,
   sendMessage, updateSendBtn, onSendBtnClick, interruptSession, doSend,
