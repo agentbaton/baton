@@ -254,7 +254,16 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
     let out = null;
     const lines = result != null ? resultText(result).trim().split('\n') : [];
-    try { out = JSON.parse(lines[lines.length - 1] || ''); } catch {}
+    const last = lines[lines.length - 1] || '';
+    try { out = JSON.parse(last); } catch {
+      // History keeps the first 500 characters of a result: its leading fields still name the Session.
+      const head = last.match(/^\{"session":"([^"]+)","runtime":"([^"]+)","status":"([^"]+)"(?:,"reply":"(.*))?/s);
+      if (head) {
+        let reply = '';
+        try { reply = JSON.parse(`"${(head[4] || '').replace(/\\?$/, '')}"`); } catch { reply = head[4] || ''; }
+        out = { session: head[1], runtime: head[2], status: head[3], reply: reply && `${reply}…` };
+      }
+    }
     // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
     if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
     const session = out?.session || option('session');
