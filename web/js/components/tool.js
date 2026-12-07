@@ -1007,9 +1007,10 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const toolId = button.closest('.tool-node')?.dataset.toolId;
     if (!toolId || button.getAttribute('aria-busy') === 'true') return;
     button.setAttribute('aria-busy', 'true');
-    try { await loadToolDetails(toolId); } catch {}
+    let full = null;
+    try { full = await loadToolDetails(toolId); } catch {}
     button.removeAttribute('aria-busy');
-    const result = toolDetailsSource(toolId)?.toolResult;
+    const result = full?.toolResult;
     const session = (result ? resultText(result) : '').match(/"session":"([^"]+)"/)?.[1];
     if (session) window.openLinkedSession(session);
   };
