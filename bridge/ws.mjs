@@ -452,7 +452,15 @@ function controlDetail(p) {
 
 export function pendingInteractionDetail(sessionId) {
   const pending = _pendingControl.current(sessionId);
-  return pending ? controlDetail(pending) : null;
+  return pending && !pending.input?.codexPlan ? controlDetail(pending) : null;
+}
+
+// A later turn on the Session (Baton's or another client's) makes the plan offer stale.
+export function dropCodexPlanPrompt(sessionId) {
+  const pending = _pendingControl.current(sessionId);
+  if (!pending?.input?.codexPlan) return false;
+  dismissPendingControl(sessionId, pending.requestId);
+  return true;
 }
 
 function permissionKind(p) {
@@ -637,7 +645,8 @@ function handleClaudeHookRequest(input, reply) {
 
 // Sessions a restart would cut short: a turn (any runtime), an unanswered question, a background task.
 export function busySessions() {
-  const ids = new Set([..._activeTurns.sessions.keys(), ..._pendingControl.sessions.keys()]);
+  const ids = new Set([..._activeTurns.sessions.keys(),
+    ...[..._pendingControl.sessions.keys()].filter((id) => !_pendingControl.current(id)?.input?.codexPlan)]);
   for (const proc of _pool.procs.values()) if (proc.busy || proc.backgroundTasks > 0) ids.add(proc.sessionId || proc.key);
   return [...ids];
 }
@@ -1512,11 +1521,17 @@ export function createStreamCallbacks(sessionId, turnId, cwd, ack, options = {})
           consumedInputIds: result.consumedInputIds,
           continued: result.continued,
         });
+        if (result.controlRequest) {
+          queuePermissionRequest(sessionId, result.controlRequest, {
+            runtime: options.runtime,
+            nativeSessionId: options.nativeSessionId || sessionId,
+          });
+        }
         // A turn awaiting a permission reply stays needs_input; otherwise the turn is done.
         if (options.syncStatus !== false) {
           syncInteractionStatus(
             sessionId,
-            _pendingControl.has(sessionId) ? 'needs_input' : liveTurn.isEnded() ? 'completed' : 'running',
+            _pendingControl.current(sessionId)?.syncStatus ? 'needs_input' : liveTurn.isEnded() ? 'completed' : 'running',
             controlDetail(_pendingControl.current(sessionId)),
             options.runtime,
           );
@@ -1577,6 +1592,8 @@ async function handleAdapterSend(adapter, identity, text, turnId, sendOptions = 
   const ack = (ok, error, meta = {}) => {
     if (acked) return;
     acked = true;
+    // A Bridge-originated send (plan prompt answer) has no App request to answer.
+    if (sendOptions.quiet) return ok || publishNotice(identity.sessionId, error);
     wsSend({
       action: 'send_message_result',
       sessionId: identity.sessionId,
@@ -1586,6 +1603,8 @@ async function handleAdapterSend(adapter, identity, text, turnId, sendOptions = 
       ...meta,
     });
   };
+  // Typing instead of answering the Codex plan prompt dismisses it, as in Codex.
+  if (_pendingControl.current(identity.sessionId)?.input?.codexPlan) clearPendingControls(identity.sessionId);
   const conflict = adapter.interaction.heldElsewhere && await writerConflict(identity.nativeSessionId,
     sendOptions.takeover, sendOptions.expectedWriterPid,
     { runtime: identity.runtime, label: adapter.displayName, findWriter: (id) => adapter.interaction.heldElsewhere(id) });
@@ -1616,6 +1635,7 @@ async function handleAdapterSend(adapter, identity, text, turnId, sendOptions = 
       callbacks,
       takeover: sendOptions.takeover,
       expectedWriterPid: sendOptions.expectedWriterPid,
+      collaborationMode: sendOptions.collaborationMode,
     });
     ack(true);
     return true;
@@ -2228,6 +2248,17 @@ async function downloadBridgeImage(key) {
   } catch { return null; }
 }
 
+// As Codex's TUI: implement = Default mode + "Implement the plan."; feedback stays in Plan mode.
+function answerCodexPlan(sessionId, decision, answerText) {
+  clearPendingControls(sessionId);
+  const text = decision === 'allow' ? 'Implement the plan.' : decision === 'answer' ? answerText || '' : '';
+  if (!text) return syncInteractionStatus(sessionId, 'completed', '', 'codex');
+  handleAdapterSend(getRuntimeAdapter('codex'), parseStorageSessionId(sessionId), text, '', {
+    quiet: true,
+    ...(decision === 'allow' ? { collaborationMode: 'default' } : {}),
+  }).catch((error) => console.log(`[ws] codex plan answer failed: ${error.message}`));
+}
+
 // App answered permission_request. Claude plans use native approval; questions
 // and plan feedback use deny+answerText. Codex preserves its native decision.
 function handlePermissionReply(msg) {
@@ -2236,6 +2267,7 @@ function handlePermissionReply(msg) {
   } = msg;
   const pending = _pendingControl.current(sessionId);
   if (!pending || (requestId && pending.requestId !== requestId)) return;
+  if (pending.input?.codexPlan) return answerCodexPlan(sessionId, decision, answerText);
 
   let replied = false;
   if (pending.runtime !== 'claude') {

@@ -31,6 +31,29 @@ function turnStatusError(turn) {
   return ['failed', 'interrupted'].includes(status) ? status : undefined;
 }
 
+// Codex's "Implement this plan?" is a TUI popup; Baton raises it as the plan prompt after the turn.
+export function codexPlanRequest(turnId, plan) {
+  return {
+    request_id: `codex-plan:${turnId}`,
+    request: {
+      tool_name: 'ExitPlanMode',
+      input: {
+        plan,
+        codexPlan: true,
+        labels: {
+          title: 'Implement this plan?',
+          accept: 'Yes, implement this plan',
+          reject: 'No, stay in Plan mode',
+          placeholder: 'Tell Codex what to do instead...',
+        },
+      },
+      requires_user_interaction: true,
+      // An offer after a finished turn, not a wait: the Session stays Done and does not hold updates.
+      sync_status: false,
+    },
+  };
+}
+
 function commandApprovalDecisions(params) {
   if (Array.isArray(params.availableDecisions) && params.availableDecisions.length) {
     return params.availableDecisions;
@@ -654,6 +677,9 @@ export class CodexInteraction {
           ...options,
           pendingTurn: turn,
         });
+        if (options.collaborationMode && !session.active) {
+          await this.#setCollaborationMode(session, options.collaborationMode);
+        }
         if (session.active) await this.#steerTurn(session, turn);
         else await this.#startTurn(session, turn);
         return { queued: false };
@@ -1137,59 +1163,60 @@ export class CodexInteraction {
     const session = this.#session(options.nativeSessionId, options.sessionId);
     if (options.cwd) session.cwd = options.cwd;
     const operation = session.sendLock.then(async () => {
-      await this.#resume(session, options);
-      const name = options.name;
-      const args = String(options.args || '').trim();
-      const planSwitch = name === 'plan' && /^(on|off)$/i.test(args);
-      if (name === 'plan' && session.active) {
-        throw new Error('/plan is disabled while a task is in progress.');
-      }
-      if (name === 'review' || name === 'compact' || (name === 'plan' && args && !planSwitch)) {
-        if (name === 'compact' && args) throw new Error('Usage: /compact');
-        if (session.active) {
-          throw new Error(`/${name} is disabled while a task is in progress.`);
-        }
-        const turn = {
-          streamId: options.streamId,
-          text: name === 'plan' ? args : `/${name}${args ? ` ${args}` : ''}`,
-          callbacks: options.callbacks || {},
-          command: name,
-        };
-        try {
-          if (name === 'review') {
-            session.active = turn;
-            this.#prepareTurn(session, turn);
-            const target = args
-              ? { type: 'custom', instructions: args }
-              : { type: 'uncommittedChanges' };
-            const response = await session.client.request('review/start', {
-              threadId: session.nativeSessionId,
-              target,
-              delivery: 'inline',
-            });
-            this.#bindTurnId(turn, response?.turn?.id);
-          } else if (name === 'compact') {
-            session.active = turn;
-            this.#prepareTurn(session, turn);
-            await session.client.request('thread/compact/start', {
-              threadId: session.nativeSessionId,
-            });
-          } else {
-            await this.#setCollaborationMode(session, 'plan');
-            await this.#startTurn(session, turn);
-          }
-          return { streaming: true };
-        } catch (error) {
-          session.active = null;
-          turn.framer?.cancel();
-          this.#drainOrRelease(session);
-          throw error;
-        }
-      }
-
-      // Counted as in flight: a notification it causes (archive clears the Goal) must not release the client.
+      // Counted as in flight from the resume on: notifications it causes (Codex clears the Goal after
+      // thread/resume; archive clears it too) must not release the client mid-request.
       session.submitting++;
       try {
+        await this.#resume(session, options);
+        const name = options.name;
+        const args = String(options.args || '').trim();
+        const planSwitch = name === 'plan' && /^(on|off)$/i.test(args);
+        if (name === 'plan' && session.active) {
+          throw new Error('/plan is disabled while a task is in progress.');
+        }
+        if (name === 'review' || name === 'compact' || (name === 'plan' && args && !planSwitch)) {
+          if (name === 'compact' && args) throw new Error('Usage: /compact');
+          if (session.active) {
+            throw new Error(`/${name} is disabled while a task is in progress.`);
+          }
+          const turn = {
+            streamId: options.streamId,
+            text: name === 'plan' ? args : `/${name}${args ? ` ${args}` : ''}`,
+            callbacks: options.callbacks || {},
+            command: name,
+          };
+          try {
+            if (name === 'review') {
+              session.active = turn;
+              this.#prepareTurn(session, turn);
+              const target = args
+                ? { type: 'custom', instructions: args }
+                : { type: 'uncommittedChanges' };
+              const response = await session.client.request('review/start', {
+                threadId: session.nativeSessionId,
+                target,
+                delivery: 'inline',
+              });
+              this.#bindTurnId(turn, response?.turn?.id);
+            } else if (name === 'compact') {
+              session.active = turn;
+              this.#prepareTurn(session, turn);
+              await session.client.request('thread/compact/start', {
+                threadId: session.nativeSessionId,
+              });
+            } else {
+              await this.#setCollaborationMode(session, 'plan');
+              await this.#startTurn(session, turn);
+            }
+            return { streaming: true };
+          } catch (error) {
+            session.active = null;
+            turn.framer?.cancel();
+            this.#drainOrRelease(session);
+            throw error;
+          }
+        }
+
         switch (name) {
           case 'model':
             return { output: await this.#setModel(session, args) };
@@ -1825,6 +1852,7 @@ export class CodexInteraction {
     // intermediate delta notification was missed so the shared CC stream
     // contract always flushes the final buffered frame before completing.
     if (finalText) {
+      if (completedItem.type === 'plan') turn.proposedPlan = finalText;
       this.#startItemBlocks(turn, state, completedItem);
       let missing = '';
       if (!state.text) missing = finalText;
@@ -2065,6 +2093,9 @@ export class CodexInteraction {
           subtype,
           status: params.turn?.status,
           ...(interruptMessage ? { interruptAuthority: true } : {}),
+          ...(turn.proposedPlan && !subtype && !errorMessage
+            ? { controlRequest: codexPlanRequest(turn.turnId, turn.proposedPlan) }
+            : {}),
         },
       );
       this.turns.delete(this.#turnKey(

@@ -104,16 +104,17 @@ function showPermissionPrompt(msg) {
     return true;
   }
   if (msg.kind === 'plan') {
+    var labels = (msg.input && msg.input.labels) || {};
     renderPrompt({
-      title: 'Accept this plan?',
+      title: labels.title || 'Accept this plan?',
       description: msg.plan || (msg.input && msg.input.plan) || '',
       options: [
-        { label: 'Yes, proceed', act: 'plan-accept' },
+        { label: labels.accept || 'Yes, proceed', act: 'plan-accept' },
         {
-          label: 'No, keep planning',
+          label: labels.reject || 'No, keep planning',
           act: 'plan-reject',
           hasInput: true,
-          placeholder: 'Tell Claude what to do instead...',
+          placeholder: labels.placeholder || 'Tell Claude what to do instead...',
         },
       ],
     });
