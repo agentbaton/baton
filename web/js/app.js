@@ -893,6 +893,7 @@ async function openAgentThreadsModal() {
   if (!modal) return;
   var rootSessionId = state.rootSessionId;
   updateAgentThreadsMainButton();
+  modal.classList.toggle('dock-chat', !!window.sideDockFromChat?.());
   modal.style.display = 'flex';
   modal.classList.remove('open');
   void modal.offsetWidth;

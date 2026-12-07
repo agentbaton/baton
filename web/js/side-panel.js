@@ -293,9 +293,6 @@ document.addEventListener('pointerdown', event => {
   if (event.target.closest?.('#imgOverlay, .modal-overlay')) return;
   lastPanel = [...visible].find(el => el.contains(event.target)) || null;
   if (lastPanel && lastPanel.id === auto) auto = null;
-  // A dialog opened from the chat sits over the chat (side-panel.css); one already open stays put.
-  const open = [...document.body.children].some(el => el.classList.contains('modal-overlay') && getComputedStyle(el).display !== 'none');
-  if (!open) document.body.dataset.dockFrom = lastPanel ? 'panel' : 'chat';
 }, true);
 function keyInPanel(event) {
   if (event.target === document.body) return visible.has(lastPanel);
@@ -304,6 +301,8 @@ function keyInPanel(event) {
 // Navigation within the device keeps the docked tool open.
 window.sideDockKeeps = device => active && owner.device === device;
 window.sideDockOutside = event => active && !keyInPanel(event);
+// A dialog opened now from the chat (focus, else the last click) covers the chat column only.
+window.sideDockFromChat = () => active && !maximized && !keyInPanel({ target: document.activeElement || document.body });
 window.sideDockInside = event => active && keyInPanel(event);
 window.sideDockPanel = selector => active && [...visible].some(el => el.matches(selector));
 window.syncSidePanel = sync;
