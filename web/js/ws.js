@@ -1722,6 +1722,14 @@ function rememberLatestSend(turnId, failed, explicitOrder) {
   if (failed) _latestSendFailed = true;
 }
 
+// While a subagent works the root Session reads running even after its own turn ended.
+function childAgentsActive() {
+  return state.sessionThreads.some(function (thread) {
+    return thread.sessionId !== state.rootSessionId
+      && (thread.status === 'running' || thread.status === 'needs_input');
+  });
+}
+
 function hasOutstandingTurns() {
   return outstandingTurnIds().length > 0;
 }
@@ -1986,7 +1994,7 @@ async function loadLatestMessages(sessionId, options = {}) {
     }
     barrier.beginCommit();
     var changed = false;
-    var turnsEnded = !restError && historyEndsTurns(data.messages || [], outstandingTurnIds());
+    var turnsEnded = !restError && childAgentsActive() && historyEndsTurns(data.messages || [], outstandingTurnIds());
     try {
       // A skeleton has nothing live to keep (a refresh joined the opening load): the snapshot replaces it.
       if (!restError && !document.querySelector('.skeleton-messages')
