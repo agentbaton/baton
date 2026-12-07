@@ -3061,6 +3061,7 @@ Object.assign(window, {
   updateTitleFromMessages,
   syncMobileViewport,
   newSessionRequest, subscribeSession, setWsStatus, disconnectWs, watchChildren,
+  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId),
   resumeSessionForeground,
   startWs, loadLatestMessages, loadOlderMessages, refreshSessionMessages,
   sendMessage, updateSendBtn, onSendBtnClick, interruptSession, doSend,

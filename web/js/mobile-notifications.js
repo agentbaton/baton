@@ -219,7 +219,8 @@ onPush(event => {
     || document.visibilityState !== 'visible' || !document.hasFocus()) return;
   checked.add(event.eventId);
   if (checked.size > 100) checked.delete(checked.values().next().value);
-  if (event.rootSessionId !== state.wsRootSessionId
+  // A child whose approvals this page shows (ws.js watchChildren) counts as shown here.
+  if (event.rootSessionId !== state.wsRootSessionId && !window.isWatchedChild?.(event.sessionId)
     && !(enabled() && showInAppNotification(event, (alert) => openSessionInTab(alert) || (window.openNotificationSession || goToIndex)(alert)))) return;
   request(event.device, 'notify_seen', { eventId: event.eventId }, { oneWay: true }).catch(() => {});
 });
