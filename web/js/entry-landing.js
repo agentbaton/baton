@@ -35,7 +35,13 @@ setNativeTabTitle('Baton');
   if (pageLink) {
     history.replaceState(null, '', location.pathname + location.search);
     releaseNativeSkeleton();
-    form.attempt(function () { return form.applyLink(pageLink, !!state.KEY); });
+    // Signed in, an App link signs this browser in again once confirmed; a computer's code is added.
+    var replace = !!state.KEY && pageLink.kind === 'c';
+    if (replace && !confirm('Sign in with this link? This browser\'s current login is replaced.')) {
+      location.replace('index.html');
+      return;
+    }
+    form.attempt(function () { return form.applyLink(pageLink, !!state.KEY && !replace); });
     return;
   }
 
