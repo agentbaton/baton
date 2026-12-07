@@ -779,6 +779,9 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
   var replyKey = downloadId({ ...fileContext(), path: absPath });
   var cached = _readReplies.get(replyKey);
   var view = _view;
+  var mode = view?.mode;
+  // A cached text render moves the token on (render → setFileViewMode), so it checks the file and mode instead.
+  var stillShown = function () { return cached ? _view === view && view.mode === mode : token === _fileRequestToken; };
   if (cached) handleFileResponse(cached, line, snippet, token);
   try {
     var message = await requestProjectFiles('read', {
@@ -795,14 +798,15 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
       },
     });
     rememberRead(replyKey, message);
-    // A cached text render moves the token on (render → setFileViewMode), so it checks the file instead.
-    if (cached ? _view !== view : token !== _fileRequestToken) return;
+    if (!stillShown()) return;
     prefetchSiblings();
     // An expired stored copy fails the cached render; the Bridge has uploaded it again by now.
     if (cached && sameRead(cached, message) && !document.querySelector('#fileOverlayBody > .file-error')) return;
     handleFileResponse(message, line, snippet, cached ? ++_fileRequestToken : token);
   } catch (error) {
-    if (token !== _fileRequestToken || cached) return;
+    // A deleted or changed file shows its error, not the remembered reply.
+    _readReplies.delete(replyKey);
+    if (!stillShown()) return;
     if (error.message === 'is a directory' && _view?.options.fromDocument
       && openProjectDirectory(absPath, fileContext().projectHash)) return;
     if (retriesLeft > 0) {
@@ -1131,7 +1135,7 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('keydown', function (e) {
   var o = overlay();
   if (!o || o.style.display !== 'flex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || window.sideDockOutside?.(e)) return;
+  if (e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || window.sideDockOutside?.(e)) return;
   if (document.getElementById('imgOverlay')?.style.display === 'flex') return;
   if (e.target.closest?.('input, textarea, select, [contenteditable], video, audio')) return;
   if (siblingIndex() < 0) return;
