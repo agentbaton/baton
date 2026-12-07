@@ -673,6 +673,15 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return { name: 'Update Todos', desc: '', body: note + list };
   }
 
+  // Newer CC wraps the report in a model-facing frame and indents its lines; show the report only.
+  function agentReport(text) {
+    const m = /\[Subagent hand-back\][\s\S]*?The report follows:\n?/.exec(text);
+    if (!m) return text;
+    const lines = text.slice(m.index + m[0].length).split('\n');
+    const indent = lines.filter(l => l.trim()).reduce((n, l) => Math.min(n, /^ */.exec(l)[0].length), 99);
+    return lines.map(l => l.replace(new RegExp(`^ {0,${indent}}`), '')).join('\n').trim();
+  }
+
   // Render Agent tool with stats
   function renderAgent(input, result) {
     const desc = input.description || input.subagent_type || '';
@@ -700,12 +709,13 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         }, 1000);
       }, 50);
     }
-    const bodyText = result ? resultText(result) : '';
+    const bodyText = result ? agentReport(resultText(result)) : '';
+    const md = window.renderAssistantText ? window.renderAssistantText(bodyText) : esc(bodyText);
     return {
       name: 'Agent',
       desc,
       _statsHtml: statsHtml,
-      body: bodyText ? `<div class="tool-value">${esc(bodyText)}</div>` : '',
+      body: bodyText ? `<div class="tool-value assistant-text agent-call-md">${md}</div>` : '',
       collapsible: bodyText.length > 500,
     };
   }
