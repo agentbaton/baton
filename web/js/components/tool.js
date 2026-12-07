@@ -284,7 +284,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       desc: task || session,
       status,
       actionHtml: open,
-      body: out?.reply ? `<div class="tool-value agent-call-reply">${esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
+      body: out?.reply ? `<div class="tool-value agent-call-reply assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(out.reply) : esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
       collapsible: (out?.reply || '').length > 500,
     };
   }

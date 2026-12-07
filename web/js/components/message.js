@@ -190,7 +190,7 @@ import { runtimeInfo } from '../runtimes.js';
       const label = esc(runtimeInfo(runtime).short);
       displayHtml = `<div class="agent-wake-head"><span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
         + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="Open the ${label} session">Open ›</button></div>`
-        + esc(reply);
+        + `<div class="assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(reply) : esc(reply)}</div>`; // the other agent's reply: its Markdown
       extraClass = `${extraClass || ''} agent-wake`.trim();
     }
 

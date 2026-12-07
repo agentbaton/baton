@@ -569,7 +569,9 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 /* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
 .msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
   padding: 8px 12px; margin-top: 12px; }
-.msg-user.agent-wake .msg-text { white-space: pre-wrap; color: var(--text-secondary); font-size: 12px; }
+.msg-user.agent-wake .msg-text { white-space: normal; color: var(--text-secondary); font-size: 12px; }
+.agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
+.agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
 .msg-user.agent-wake .msg-text.clamped::after { background: linear-gradient(transparent, var(--canvas)); }
 .agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
   font-weight: 700; font-size: 13px; color: var(--tool-label); }
