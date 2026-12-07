@@ -262,7 +262,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const label = runtimeInfo(runtime).short;
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || (out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
-    const open = session ? `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session))})">Open ${esc(label)} session ›</button>` : '';
+    const open = session ? `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ${esc(label)} session ›</button>` : '';
     return {
       agentCall: true,
       name: label,

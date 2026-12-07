@@ -189,7 +189,7 @@ import { runtimeInfo } from '../runtimes.js';
       const [, runtime, session, reply] = wake;
       const label = esc(runtimeInfo(runtime).short);
       displayHtml = `<div class="agent-wake-head"><span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
-        + `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session))})">Open ${label} session ›</button></div>`
+        + `<button type="button" class="agent-call-open" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ${label} session ›</button></div>`
         + esc(reply);
       extraClass = `${extraClass || ''} agent-wake`.trim();
     }
