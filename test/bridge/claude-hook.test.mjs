@@ -60,3 +60,18 @@ test('Claude hook allow uses the documented PreToolUse response', () => {
     },
   });
 });
+
+test('baton update asks the running Bridge and gets its answer before it restarts', async (t) => {
+  const { runUpdate } = await import('../../bridge/updater.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-claude-hook-'));
+  const endpoint = path.join(dir, 'hook.sock');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let flushed = false;
+  const server = new ClaudeHookServer({ endpoint, onUpdate: async (message, report) => { await report({ state: message.now ? 'updating' : 'busy', from: '1', version: '2', turns: 1 }); flushed = true; } });
+  await server.start();
+  t.after(() => server.close());
+  assert.equal(await runUpdate(true, endpoint), 0);
+  assert.equal(flushed, true);
+  assert.equal(await runUpdate(false, endpoint), 1);
+  assert.equal(await runUpdate(false, path.join(dir, 'none.sock')), 1);
+});
