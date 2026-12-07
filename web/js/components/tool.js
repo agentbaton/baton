@@ -718,6 +718,18 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return { name: 'Update Todos', desc: '', body: note + list };
   }
 
+  // CC ≥ 2.1.3xx frames the report for the model (optional notes, frame, indented report, footer).
+  const HANDBACK_START = /^\s*(?:(?:<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>|\[harness: [^\n]*\])\s*)*\[Subagent hand-back\]/;
+  function agentReport(text) {
+    const start = HANDBACK_START.exec(text);
+    if (!start) return null;
+    const at = text.indexOf('The report follows:', start[0].length);
+    if (at < 0) return '';
+    const lines = text.slice(at + 19).replace(/\nagentId: \S+ \(use SendMessage[\s\S]*$/, '').split('\n');
+    const indent = lines.filter(l => l.trim()).reduce((n, l) => Math.min(n, /^ */.exec(l)[0].length), 99);
+    return lines.map(l => l.replace(new RegExp(`^ {0,${indent}}`), '')).join('\n').trim();
+  }
+
   // Render Agent tool with stats
   function renderAgent(input, result) {
     const desc = input.description || input.subagent_type || '';
@@ -746,12 +758,23 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       }, 50);
     }
     const bodyText = result ? resultText(result) : '';
+    const report = agentReport(bodyText);
+    let body = bodyText ? `<div class="tool-value">${esc(bodyText)}</div>` : '';
+    let shown = bodyText;
+    if (report) {
+      const md = window.renderAssistantText ? window.renderAssistantText(report) : esc(report);
+      body = `<div class="tool-value assistant-text agent-call-md">${md}</div>`;
+      shown = report;
+    } else if (report === '' && result?.truncated) {
+      body = '<div class="tool-value">Subagent report</div>'; // the preview ended inside CC's frame; Show more loads it
+      shown = '';
+    }
     return {
       name: 'Agent',
       desc,
       _statsHtml: statsHtml,
-      body: bodyText ? `<div class="tool-value">${esc(bodyText)}</div>` : '',
-      collapsible: bodyText.length > 500,
+      body,
+      collapsible: shown.length > 500,
     };
   }
 
