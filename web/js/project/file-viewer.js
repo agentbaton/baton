@@ -778,6 +778,7 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
   var token = ++_fileRequestToken;
   var replyKey = downloadId({ ...fileContext(), path: absPath });
   var cached = _readReplies.get(replyKey);
+  var view = _view;
   if (cached) handleFileResponse(cached, line, snippet, token);
   try {
     var message = await requestProjectFiles('read', {
@@ -793,8 +794,9 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
         }
       },
     });
-    if (token !== _fileRequestToken) return;
     rememberRead(replyKey, message);
+    // A cached text render moves the token on (render → setFileViewMode), so it checks the file instead.
+    if (cached ? _view !== view : token !== _fileRequestToken) return;
     prefetchSiblings();
     // An expired stored copy fails the cached render; the Bridge has uploaded it again by now.
     if (cached && sameRead(cached, message) && !document.querySelector('#fileOverlayBody > .file-error')) return;
