@@ -114,7 +114,7 @@ function scan(file, from, onLine) {
 }
 
 const newState = () => ({ offset: 0, lines: 0, users: 0, first: '', title: '', cwd: '', model: '', open: false,
-  pending: 0, question: '', metaMs: 0, parentId: '', reason: '' });
+  pending: 0, question: '', metaMs: 0, parentId: '', reason: '', crew: false });
 
 function readMeta(file, where, state) {
   const metaFile = path.join(path.dirname(file), 'session.json');
@@ -126,7 +126,8 @@ function readMeta(file, where, state) {
     state.metaMs = st.mtimeMs;
   } catch { return; } // mid-rename: the next change reads it
     Object.assign(state, { cwd: m.workspacePaths?.[0] || m.rootPaths?.[0] || '', title: titleText(m.title), model: m.modelId || '',
-      parentId: m.parentSessionId || m._meta?.kiro?.serverSession?.ownerSessionId || '', reason: typeof m.createdReason === 'string' ? m.createdReason : '' });
+      parentId: m.parentSessionId || m._meta?.kiro?.serverSession?.ownerSessionId || '', reason: typeof m.createdReason === 'string' ? m.createdReason : '',
+      crew: /^kirocrew(-|$)/.test(m._meta?.kiro?.modeId || '') });
 }
 
 // Whole lines only; session.json is re-read whenever its mtime changed (it is rewritten at each turn end).
@@ -157,8 +158,8 @@ function view(rec, index) {
   const st = rec.state;
   const where = parse(rec.file);
   if (where.parent) return { project: '', preview: 'Sub-agent', parent: where.parent, visible: true };
-  // The dashboard hides prompt-less sessions and subagent sessions without a parent.
-  if (!st.users || (isSubagent(st) && !st.parentId) || !st.cwd) return null;
+  // The dashboard hides prompt-less sessions and subagent sessions without a parent; Kiro Crew's agent sessions are Crew's own.
+  if (st.crew || !st.users || (isSubagent(st) && !st.parentId) || !st.cwd) return null;
   const name = renamed(rec.id);
   return { project: index.cwdProject(st.cwd), preview: name ? titleText(name) : PLACEHOLDERS.has(st.title) ? st.first || '(no title)' : st.title,
     agentCount: 0 };
