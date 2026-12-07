@@ -188,3 +188,13 @@ export function acpSessions(rt, o) {
     interaction: { runtime: rt, owns: (id) => conns.has(id), isBusy: (id) => !!conns.get(id)?.turn, replyControl,
       pidSession: (pid) => [...conns.values()].find((c) => c.pid === pid)?.id } };
 }
+
+// A value for /model or /effort (`baton agent run --model haiku`): exact, else the one option whose value or label
+// contains it. None or several: the error lists what the runtime offers. No list known: the value as given.
+export function matchOption(options, value, what) {
+  if (!options?.length || options.some((o) => o.value === value)) return value;
+  const v = String(value).toLowerCase();
+  const hits = options.filter((o) => `${o.value} ${o.label || ''}`.toLowerCase().includes(v));
+  if (hits.length === 1) return hits[0].value;
+  throw new Error(`${what} "${value}" is ${hits.length ? 'ambiguous' : 'not offered'}; choose one of: ${options.map((o) => o.value).join(', ')}`);
+}

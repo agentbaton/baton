@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import agy, { APPS, HOME, AgyReader, cwdOf, holders, ls, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
-import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
+import { acpPrompt, acpSessions, picker, matchOption } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
 import { executableOptions } from './platform.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
@@ -247,8 +247,9 @@ const agyInteraction = defineInteractionAdapter({
     // `baton agent run --model/--effort`: checked like /model then /effort (the levels of that model), kept for this Session only.
     const check = `check:${streamId}`;
     try {
-      for (const [commandName, value] of Object.entries(settings || {})) {
+      for (const [commandName, given] of Object.entries(settings || {})) {
         const offered = await this.listCommandOptions({ cwd, commandName, key: settings.model ? check : undefined });
+        const value = settings[commandName] = matchOption(offered, given, `Antigravity ${commandName === 'model' ? 'model' : 'thinking level'}`);
         if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
         if (commandName === 'model') choices.grants[check] = { model: value };
       }
@@ -310,9 +311,10 @@ const agyInteraction = defineInteractionAdapter({
   // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions) and set from its
   // next process on; a model choice drops the thinking level (each model offers its own); a value agy does not offer is refused.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
+    let [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
     if (!commandName) return null;
     const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
+    value = matchOption(offered, value, `Antigravity ${commandName === 'model' ? 'model' : 'thinking level'}`);
     if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
     choices.grants[key] = commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value }; choices.save();
     return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;

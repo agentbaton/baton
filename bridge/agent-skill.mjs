@@ -49,7 +49,8 @@ their CLIs (such as \`codex\` or \`claude -p\`) yourself. Always use this comman
   your shell command a timeout of at least that long.
 - Long tasks, or several agents at once: add \`--no-wait\` to each \`run\`, then end your turn. Each one's reply
   comes to you as a message starting with \`[Baton]\` when it ends. \`stop\` ends a run you no longer need.
-- \`--model <m>\` / \`--effort <e>\` pick the other agent's model (claude, codex, grok, agy) only when the user asks.
+- \`--model <m>\` / \`--effort <e>\` pick the other agent's model (claude, codex, grok, agy) only when the user asks;
+  a short name the user said (e.g. haiku) is fine: an unknown one is refused with the values on offer.
 - If a sandbox blocks the command (EPERM, EACCES, connection refused), run it again with escalated permissions.
 - The other agent's Session is visible to the user in Baton. Check its findings before acting on them.
 `;

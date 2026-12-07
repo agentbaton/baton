@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, permissionTool, recordFile, stored, toolId, unstreamed } from './grok.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
-import { acpPrompt, acpSessions } from './acp-session.mjs';
+import { acpPrompt, acpSessions, matchOption } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
 import { executableOptions } from './platform.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
@@ -213,7 +213,9 @@ const grokInteraction = defineInteractionAdapter({
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve(), created: true });
-      // `baton agent run --model/--effort`: this Session only; Grok refuses a value it does not offer.
+      // `baton agent run --model/--effort`: this Session only, matched to the options session/new returned.
+      const offers = (name) => (optionOf(configs.get(c.id) || configs.get(''), name)?.options || []).map((o) => ({ value: o.value, label: o.name }));
+      if (settings) settings = Object.fromEntries(Object.entries(settings).map(([name, v]) => [name, matchOption(offers(name), v, `Grok Build ${name}`)]));
       await configure(c, { ...newChoices.get(cwd), ...settings }, !!settings);
       conns.set(c.id, c);
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
@@ -261,11 +263,13 @@ const grokInteraction = defineInteractionAdapter({
   },
   // `/mode|/model|/effort <value>`: set on the Session now (Grok keeps it), or kept for the folder's next new Session.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    const [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S+)\s*$/) || [];
+    let [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S+)\s*$/) || [];
     if (!name) return null;
     // Checked and set on one process: the running one, else one prompt-less resume (it also reads the options).
     const apply = async (s) => {
-      const offered = (await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name })).find((o) => o.value === value);
+      const list = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name });
+      value = matchOption(list, value, `Grok Build ${name}`);
+      const offered = list.find((o) => o.value === value);
       if (!offered) throw new Error(`Grok Build offers no ${name} "${value}" here.`);
       if (s) await configure(s, { [name]: value }, true);
       else newChoices.set(cwd, { ...newChoices.get(cwd), [name]: value });
