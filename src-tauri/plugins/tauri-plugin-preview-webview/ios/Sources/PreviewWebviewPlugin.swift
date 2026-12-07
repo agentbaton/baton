@@ -26,8 +26,8 @@ private struct ViewBounds: Decodable {
 // Presses on the left `passLeft` points go to the page below: the side panel's drag handle.
 private final class PreviewWebView: WKWebView {
   var passLeft: CGFloat = 0
-  override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-    point.x >= passLeft && super.point(inside: point, with: event)
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    point.x < passLeft ? nil : super.hitTest(point, with: event)
   }
 }
 
