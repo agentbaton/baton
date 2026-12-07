@@ -45,3 +45,16 @@ test('kiro: rename is refused while another client holds the session', async () 
   sessionIndex.touch(file);
   await assert.rejects(kiro.rename('s', 'New', sessionIndex.view(sessionIndex.records.get(file)).project), /in use/);
 });
+
+test('kiro: Kiro Crew agent sessions are not listed', async () => {
+  const { default: kiro } = await import('../../bridge/kiro.mjs');
+  const index = { cwdProject: () => 'p' };
+  const listed = (modeId, id = `c-${modeId}`) => {
+    const f = path.join(home, `sessions/0123456789abcdef/${id}/messages.jsonl`);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(path.join(path.dirname(f), 'session.json'), JSON.stringify({ workspacePaths: [home], _meta: { kiro: { modeId } } }));
+    fs.writeFileSync(f, `${JSON.stringify({ id: 'u', timestamp: '', payload: { type: 'user', content: '[AGENT SYSTEM PROMPT]' } })}\n`);
+    return !!kiro.catalog.view({ file: f, id, state: kiro.catalog.summarize(f, id) }, index);
+  };
+  assert.deepEqual([listed('kirocrew-mate-conductor'), listed('vibe'), listed(undefined, 'plain')], [false, true, true]);
+});
