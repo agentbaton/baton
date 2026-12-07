@@ -311,7 +311,7 @@ const agyInteraction = defineInteractionAdapter({
   // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions) and set from its
   // next process on; a model choice drops the thinking level (each model offers its own); a value agy does not offer is refused.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    let [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
+    let [, commandName, value] = text.match(/^\/(model|effort)\s+(\S.*?)\s*$/) || [];
     if (!commandName) return null;
     const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
     value = matchOption(offered, value, `Antigravity ${commandName === 'model' ? 'model' : 'thinking level'}`);

@@ -194,6 +194,8 @@ export function acpSessions(rt, o) {
 export function matchOption(options, value, what) {
   if (!options?.length || options.some((o) => o.value === value)) return value;
   const v = String(value).toLowerCase();
+  const same = options.find((o) => o.value.toLowerCase() === v || (o.label || '').toLowerCase() === v); // "High" is high
+  if (same) return same.value;
   const hits = options.filter((o) => `${o.value} ${o.label || ''}`.toLowerCase().includes(v));
   if (hits.length === 1) return hits[0].value;
   throw new Error(`${what} "${value}" is ${hits.length ? 'ambiguous' : 'not offered'}; choose one of: ${options.map((o) => o.value).join(', ')}`);

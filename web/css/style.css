@@ -572,6 +572,7 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
 .agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
 .tool-value.agent-call-md { font-family: inherit; }
+html.native-mobile .assistant-text.agent-call-md { font-size: 14px; } /* as other tool values, not the 16px chat text */
 .msg-user.agent-wake .msg-text.clamped::after { background: linear-gradient(transparent, var(--canvas)); }
 .agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
   font-weight: 700; font-size: 13px; color: var(--tool-label); }

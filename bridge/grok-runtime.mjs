@@ -263,7 +263,7 @@ const grokInteraction = defineInteractionAdapter({
   },
   // `/mode|/model|/effort <value>`: set on the Session now (Grok keeps it), or kept for the folder's next new Session.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    let [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S+)\s*$/) || [];
+    let [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S.*?)\s*$/) || [];
     if (!name) return null;
     // Checked and set on one process: the running one, else one prompt-less resume (it also reads the options).
     const apply = async (s) => {
