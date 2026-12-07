@@ -1,8 +1,6 @@
-# <sub><img src="docs/assets/logo.svg" width="36" height="36" alt=""></sub>Baton
-
-[English](README.md) | [中文](README.zh-CN.md) | **Español**
-
-Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.
+<h1 align="center"><picture><source media="(max-width: 600px)" srcset="docs/assets/logo.svg" width="72" height="72"><img src="docs/assets/logo.svg" width="96" height="96" alt=""></picture><br>Baton</h1>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <b>Español</b></p>
+<p align="center">Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.</p>
 
 https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
 
