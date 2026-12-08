@@ -70,15 +70,35 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 ---
 
+## 和同类工具比一比
+
+| | Baton | Orca | t3code | Herdr | Paseo | Happy |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 会话实时同步 | ✔ | — | — | — | — | — |
+| 自动发现所有会话 | ✔ | ◐ | ◐ | — | ◐ | — |
+| 手机 ⇄ 电脑接力 | ✔ | ◐ | ◐ | ◐ | ◐ | ◐ |
+| 手机审批 | ✔ | ◐ | ◐ | ◐ | ◐ | ◐ |
+| 推送通知 | ✔ | ✔ | ◐ | — | ✔ | ◐ |
+| 文件预览 | ✔ | ◐ | ◐ | — | ◐ | ◐ |
+| 本地端口预览 | ✔ | ◐ | ✔ | — | ◐ | ✔ |
+| 端到端加密 | ✔ | ✔ | ◐ | ✔ | ◐ | ✔ |
+| 免注册 | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ |
+| 安装包大小（macOS） | 5.7 MB | 266 MB | 236 MB | 26.4 MB | 204 MB | 144 MB |
+
+✔ 手机上直接可用 · ◐ 需额外步骤或功能受限 · — 不支持。完整 15 项对比及每项依据见 [agentbaton.app](https://agentbaton.app/#compare)（核对于 2026-12-07）。
+
+---
+
 ## 功能
 
 ### 核心功能
 
 - **主流 Agent** — Claude Code、Codex、DeepSeek Harness、Antigravity、OpenCode、Hermes、Kiro、Pi、Grok Build，统一在一个列表里。
-- **双向接力** — 电脑上的 Session 实时同步到手机，并显示运行中、等待输入、已完成状态；在手机上新建项目和 Session，回到电脑也能接着用。
-- **审批与回答** — 在手机上批准或拒绝工具调用、回答问题、审阅计划。
-- **通知提醒** — Session 完成或需要你处理时提醒你，点一下就能打开。
-- **端到端加密聊天** — 聊天记录保存在你的电脑上，中继只转发消息，不保存记录。
+- **双向接力** — 电脑上的 Session 实时同步到手机，哪个在跑、哪个在等你、哪个已完成，一眼就能看到；在手机上开的 Session，回到电脑也能接着用。
+- **手机上审批** — 批准或拒绝 Agent 的操作，回答它的提问，确认它的计划，不用回到电脑前。
+- **完成就提醒** — 任务跑完或需要你处理时推送通知，点开直接进入那个 Session。
+- **Agent 互相派活** — 让一个 Agent 把任务交给另一个，比如 Claude Code 写完后交给 Codex 审查，结果自动交回。
+- **数据安全优先** — 端到端加密，对话只存在你的电脑上，中继只转发不保存，服务器看不到内容。
 
 ### 开发工具
 
@@ -86,10 +106,10 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/project-files.avif" width="48%"><img src="docs/assets/showcase/project-files.avif" alt="项目文件" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/git.avif" width="48%"><img src="docs/assets/showcase/git.avif" alt="Git 变更" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/terminal.avif" width="48%"><img src="docs/assets/showcase/terminal.avif" alt="移动端终端" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/remote-preview.avif" width="48%"><img src="docs/assets/showcase/remote-preview.avif" alt="远程预览" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile-second.svg"><img src="docs/assets/showcase/tools-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **项目文件** — 浏览源码并高亮指定行，使用系统原生功能下载或分享文件，还能上传文件、新建文件夹，或在桌面端直接拖入文件和文件夹。
-- **Git** — 查看变更，暂存、取消暂存或丢弃文件变更，提交、推送或发布分支，并通过分支图浏览历史差异。
-- **终端** — 每个项目最多支持五个 Shell，跨设备实时共享，返回时恢复；提供移动端快捷键栏、长按方向键摇杆（拖动越远，重复越快）和平滑惯性滚动。
-- **本地服务预览** — 点击 Session 中的链接或输入端口，即可在原生 App 中打开 Bridge 所在电脑的 `http://localhost:3000` 或其他本地端口，无需 SSH、端口转发或暴露公网。
+- **项目文件** — 在手机上翻看源码，下载或分享文件，也能把文件传到电脑上。
+- **Git** — 看改了什么，暂存、提交、推送，翻看分支历史。
+- **终端** — 在手机上直接敲命令。每个项目最多开 5 个终端，手机和电脑看到的是同一个，带手机快捷键栏。
+- **本地网页预览** — 在手机上打开电脑上运行的 `localhost:3000` 等页面，无需 SSH、端口转发或暴露公网。
 
 ### 丰富的内容展示
 
@@ -97,36 +117,25 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/permissions.avif" width="48%"><img src="docs/assets/showcase/permissions.avif" alt="权限审批" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/mermaid.avif" width="48%"><img src="docs/assets/showcase/mermaid.avif" alt="Mermaid 图表" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/inline-html.avif" width="48%"><img src="docs/assets/showcase/inline-html.avif" alt="内嵌 HTML 预览" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/file-preview.avif" width="48%"><img src="docs/assets/showcase/file-preview.avif" alt="文件预览" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile-second.svg"><img src="docs/assets/showcase/rendering-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **执行时间线** — 工具调用与结果可折叠，完整输出按需加载。
-- **差异、Mermaid 和 LaTeX** — 在实时输出过程中直接渲染，可复制源码及下载为图片。
-- **对话内嵌 HTML** — 支持交互式预览，可展开至全屏并保留当前状态。
-- **文件预览** — 预览项目或消息中的 Markdown、HTML、PDF、Office、图片和视频文件；HTML 页面会加载相对路径的 CSS、脚本和图片，无需本地服务器即可完整显示；消息中的图片直接展示，支持全屏打开和双指缩放。
+- **看清每一步** — Agent 调用了哪些工具、得到什么结果，一目了然，长输出点开再看。
+- **代码改动、图表和公式** — 代码差异、Mermaid 图、LaTeX 公式边生成边显示，可以复制或保存为图片。
+- **对话里的网页直接能用** — Agent 写的 HTML 在对话里就能交互，也可以全屏查看。
+- **文件预览** — Markdown、HTML、PDF、Office、图片、视频，在手机上直接打开。
 
 ### 快速、稳定、轻量
 
-- **接近原生的 App 体验** — 原生启动画面与各阶段的骨架屏无缝衔接，无白屏闪烁；从屏幕边缘滑动返回时，可看到下层页面。
-- **浅色与深色主题** — 在设置中选择跟随系统、浅色或深色，界面、代码、图表和原生 App 外观同步切换。
-- **页面大小调节** — 移动端可调整字号，桌面端可使用缩放快捷键；设置在切换页面和重启 App 后保留。
-- **大屏与折叠屏** — 在桌面、iPad 和 iPhone Duo 上，终端、项目文件、Git 和预览停靠在对话旁；展开折叠屏时两者沿折痕分屏。
-- **即时加载** — 列表、历史记录和项目数据先从本地页面缓存加载，再在后台刷新。
-- **实时输出** — 回复、思考过程和工具调用随生成过程实时显示。
-- **稳定传输** — 有序传输、自动重连和消息发送队列，让 Session 在移动网络不稳定或 App 切换到后台后仍能保持连贯。
-- **轻量 App** — 基于 Tauri 构建的小体积原生安装包，以及适用于 HarmonyOS NEXT 的 ArkWeb 壳。
-- **免维护 Bridge** — 支持 macOS、Linux 和 Windows 常驻运行，可将多台电脑连接到同一账户，并自动更新。
+- **打开就能看** — 列表和历史记录立即显示，回复和思考过程边生成边显示。
+- **网络差也不丢消息** — 在地铁里信号时断时续，或者 App 切到后台再回来，消息都完整，没发出去的会自动补发。
+- **小巧的 App** — macOS 安装包约 6 MB，手机、电脑、鸿蒙都能用。
+- **装好就不用管** — Bridge 在 macOS、Linux、Windows 上开机常驻、自动更新，多台电脑可以连到同一个账户。
+- **适配大屏和多任务** — 在电脑、iPad 和折叠屏上，终端、文件、Git 并排显示在对话旁边；macOS 上可以开多个标签页；支持浅色、深色主题，字号可调。
 
 ### 更多功能
 
-- **随时介入** — 在回复过程中追加消息，或中断正在执行的任务。
-- **斜杠命令与 Skills** — 输入 `/` 自动补全各 Agent 的内置命令、自定义命令、Skills 和已保存的提示词。
-- **子代理** — 子代理归入主 Session，并显示实时状态。
-- **Claude 后台代理** — 远程启动，断开连接后仍可继续跟踪。
-- **文件、图片与语音输入** — 添加文件附件，在桌面端拖入文件或图片，发送压缩图片，并在 iOS 上通过语音输入消息。
-- **Session 草稿** — 在同一设备上切换 Session 或重新打开 App 时，保留文字和已上传的附件。
-- **Session 管理** — 通过对应运行环境的原生能力重命名 Session，长按可多选并删除 Session 或项目，也可同时删除本地文件。
-- **配对与设备** — 通过二维码添加电脑和手机，移除设备（同时更换恢复短语），并可使用恢复短语找回账户。
-- **API key 轮换** — 支持通过 `--rotate-key` 轮换 API key，保留已有数据。
-- **macOS 标签页** — 通过独立标签页同时处理多个 Session。
-- **Claude 用量分析** — 查看状态、设置、速率限制、Token 历史和模型用量图表。
+- **斜杠命令与 Skills** — 输入 `/` 补全各 Agent 的命令、Skills 和常用提示词。
+- **子代理和后台代理** — 子代理归在主 Session 下，实时看到进度；Claude 后台代理也能在手机上启动和跟进。
+- **发文件、图片和语音** — 可以附加文件和图片，iOS 上可以语音输入；没发出的消息和附件自动保存为草稿。
+- **Claude 用量** — 查看速率限制、Token 用量和各模型的使用情况。
 
 ---
 
@@ -145,9 +154,9 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
                                  └──────────────────────┘
 ```
 
-- **Bridge** 在本地电脑上发现代理 Session，统一事件格式，保留主代理与子代理的关系，并处理本地代理控制、项目文件、Git 命令和终端进程。
-- **Relay** 对同一账户下的设备进行身份验证，并转发它们之间端到端加密的消息；它只保存账户、设备和令牌记录（Session 留在你的电脑上），以及临时的文件中转区。
-- **App/Web** 加载缓存的历史记录，订阅 Session 和根代理更新，将嵌套线程归入主 Session，并把用户操作发送给对应的本地运行环境。
+- **Bridge** 运行在你的电脑上，读取各 Agent 的会话，替你执行发消息、审批、文件、Git 和终端操作。
+- **Relay（中继）** 只在你的设备之间转发加密消息，除了账户和设备记录不保存任何内容，文件也只是临时中转。
+- **App/Web** 显示会话、发送你的操作，并在本地缓存，下次打开更快。
 
 ---
 
