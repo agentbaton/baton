@@ -34,15 +34,10 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. 下载 App 并连接
 
-<p align="center">
-  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios.svg" width="23%"><img src="docs/assets/downloads/zh/ios.svg" width="13.5%" alt="iOS：App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios-beta.svg" width="23%"><img src="docs/assets/downloads/zh/ios-beta.svg" width="13.5%" alt="iOS 测试版：TestFlight"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/android.svg" width="23%"><img src="docs/assets/downloads/zh/android.svg" width="13.5%" alt="Android：Baton.apk"></picture></a>
-  <a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/harmonyos.svg" width="23%"><img src="docs/assets/downloads/zh/harmonyos.svg" width="13.5%" alt="HarmonyOS：构建与安装"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/macos.svg" width="23%"><img src="docs/assets/downloads/zh/macos.svg" width="13.5%" alt="macOS：Baton.dmg"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/windows.svg" width="23%"><img src="docs/assets/downloads/zh/windows.svg" width="13.5%" alt="Windows：Baton.exe"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/linux.svg" width="23%"><img src="docs/assets/downloads/zh/linux.svg" width="13.5%" alt="Linux：Baton.deb"></picture></a>
-</p>
+| iOS | iOS 测试版 | Android | HarmonyOS | macOS | Windows | Linux |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios_appstore.avif" width="72"><img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios.avif" width="72"><img src="docs/assets/baton_ios.avif" width="88" alt="iOS 测试版"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_android.avif" width="72"><img src="docs/assets/baton_android.avif" width="88" alt="Android"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/harmonyos.avif" width="72"><img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS（鸿蒙）"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/macOS.avif" width="72"><img src="docs/assets/macOS.avif" width="88" alt="macOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/windows.avif" width="72"><img src="docs/assets/windows.avif" width="88" alt="Windows"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/linux.avif" width="72"><img src="docs/assets/linux.avif" width="88" alt="Linux"></picture> |
+| [App&nbsp;Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [构⁠建⁠与⁠安⁠装](harmony/README.zh-CN.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
 
 扫描 Bridge 显示的二维码，或粘贴 **Start URL** 连接。
 
