@@ -2,6 +2,8 @@
 // Builds the README download cards docs/assets/downloads/<lang>/<platform>.svg: one clickable card per
 // platform (the README wraps each in its link), QR codes drawn as paths, themed by their own CSS.
 //   node scripts/readme-downloads.mjs [zh|en|es]
+// GitHub's image cache keeps old copies of a changed file: after a change, bump the `?v=` the READMEs give the
+// cards (any new value; e.g. the first 8 hex digits of the cards' SHA-256).
 // Platform icons: Simple Icons (CC0).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import qrcode from 'qrcode-generator';
@@ -27,13 +29,14 @@ const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvet
 // Two text sizes: a card on a desktop page is ~140 px wide; on a phone (~80 px, the SVG's own media query)
 // the text is enlarged. Each size is shared by all cards of a language: the largest at which its longest text
 // fits (estimated widths: CJK ≈ 1 em, Latin ≈ 0.6 em, bold 0.65 em).
-const SIZES = { t: [13.5, 18], a: [12.5, 17] };
+const SIZES = { t: [15, 19], a: [15, 18] };
 const textW = (t, size, bold) => [...t].reduce((w, ch) => w + size * (ch > '\u2e80' ? 1 : ch === ' ' ? 0.3 : bold ? 0.65 : 0.6), 0);
 const fit = (cls, i, k) => +Math.min(SIZES[cls][k], ...CARDS.map(c => SIZES[cls][k] * 140 / textW(c[i], SIZES[cls][k], cls === 't'))).toFixed(1);
-const STYLE = `.c{fill:#f6f8fa;stroke:#d1d9e0}.t{fill:#1f2328;font-size:${fit('t', 1, 0)}px}.a{fill:#0969da;font-size:${fit('a', 2, 0)}px}.i{fill:#1f2328}`
-  + `@media (prefers-color-scheme: dark){.c{fill:#151b23;stroke:#3d444d}.t{fill:#f0f6fc}.a{fill:#4493f8}.i{fill:#f0f6fc}}`
+const STYLE = `.c{fill:#f6f8fa}.t{fill:#1f2328;font-size:${fit('t', 1, 0)}px}.a{fill:#0969da;font-size:${fit('a', 2, 0)}px}.i{fill:#1f2328}`
+  + `@media (prefers-color-scheme: dark){.c{fill:#151b23}.t{fill:#f0f6fc}.a{fill:#4493f8}.i{fill:#f0f6fc}}`
   + `@media (max-width: 100px){.t{font-size:${fit('t', 1, 1)}px}.a{font-size:${fit('a', 2, 1)}px}}`;
-const W = 160, H = 200, TILE = 108;
+// MT: top of the QR code / icon square; the title sits above it, the link below, each with some air.
+const W = 160, H = 200, TILE = 108, MT = 52;
 // The logo needs fewer digits than it carries at 24 px; the leading space keeps `1.2.3` (two numbers)
 // apart. Not for the icons: Simple Icons packs arc flags into numbers (`01.5` = flags 0 1, then .5).
 const round = (d, digits) => d.replace(/-?\d*\.\d+/g, v => ' ' + +(+v).toFixed(digits)).replace(/([A-Za-z,]) /g, '$1');
@@ -45,7 +48,7 @@ function qr(text) {
   q.addData(text);
   q.make();
   // Module units, scaled once: horizontal runs as `M x y h len v1 h-len z`.
-  const n = q.getModuleCount(), m = (TILE - 8) / n, x0 = (W - TILE) / 2 + 4, y0 = 46 + 4;
+  const n = q.getModuleCount(), m = (TILE - 8) / n, x0 = (W - TILE) / 2 + 4, y0 = MT + 4;
   let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (!q.isDark(r, c)) continue;
@@ -54,20 +57,20 @@ function qr(text) {
     d += `M${c} ${r}h${len}v1h-${len}z`;
     c += len - 1;
   }
-  const L = 24, lx = W / 2 - L / 2, ly = 46 + TILE / 2 - L / 2;
-  return `<rect x="${(W - TILE) / 2}" y="46" width="${TILE}" height="${TILE}" rx="8" fill="#fff"/><path fill="#1f2328" transform="translate(${x0} ${y0}) scale(${+m.toFixed(4)})" d="${d}"/>`
+  const L = 24, lx = W / 2 - L / 2, ly = MT + TILE / 2 - L / 2;
+  return `<rect x="${(W - TILE) / 2}" y="${MT}" width="${TILE}" height="${TILE}" rx="8" fill="#fff"/><path fill="#1f2328" transform="translate(${x0} ${y0}) scale(${+m.toFixed(4)})" d="${d}"/>`
     + `<rect x="${lx - 3}" y="${ly - 3}" width="${L + 6}" height="${L + 6}" rx="6" fill="#fff"/>`
     + `<g fill="#171A20" transform="translate(${lx} ${ly}) scale(${L / 720}) translate(2 -147)">${LOGO.map(p => `<path d="${round(p, 0)}"/>`).join('')}</g>`;
 }
 
-const icon = name => `<path class="i" transform="translate(${W / 2 - 30} 70) scale(2.5)" d="${ICONS[name]}"/>`;
+const icon = name => `<path class="i" transform="translate(${W / 2 - 30} ${MT + TILE / 2 - 30}) scale(2.5)" d="${ICONS[name]}"/>`;
 
 mkdirSync(new URL(`../docs/assets/downloads/${lang}/`, import.meta.url), { recursive: true });
 for (const [file, title, link, media] of CARDS) {
   writeFileSync(new URL(`../docs/assets/downloads/${lang}/${file}.svg`, import.meta.url),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}">`
-    + `<style>${STYLE}</style><rect class="c" x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="14" stroke-width="1.5"/>`
-    + `<text class="t" x="${W / 2}" y="32" font-weight="600" text-anchor="middle">${title.replace(/&/g, '&amp;')}</text>`
+    + `<style>${STYLE}</style><rect class="c" x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="14"/>`
+    + `<text class="t" x="${W / 2}" y="30" font-weight="600" text-anchor="middle">${title.replace(/&/g, '&amp;')}</text>`
     + (media.qr ? qr(media.qr) : icon(media.icon))
-    + `<text class="a" x="${W / 2}" y="183" font-weight="500" text-anchor="middle">${link.replace(/&/g, '&amp;')}</text></svg>\n`);
+    + `<text class="a" x="${W / 2}" y="187" font-weight="500" text-anchor="middle">${link.replace(/&/g, '&amp;')}</text></svg>\n`);
 }
