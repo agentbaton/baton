@@ -62,9 +62,23 @@ function settle(turnId) {
 
 export function configureAgentCalls(next) { deps = next; loadWakes(); }
 
+// A child is listed only once its runtime writes it: then its caller's pages re-read their thread list (ws.mjs onDirty).
+const unlisted = new Map(); // child sessionId → { caller, until }
+export function publishListed() {
+  for (const [child, { caller, until }] of unlisted) {
+    const listed = !!rootRow(child);
+    if (!listed && Date.now() < until) continue;
+    unlisted.delete(child);
+    if (listed) deps.threadsChanged?.(caller.sessionId, caller.project);
+  }
+}
+
+// A send steered into a running turn (a grandchild's wake) ends a segment `continued`: only the last end counts.
+export const finalEnd = (data) => data?.action === 'stream_end' && !(data.continued && data.executionId);
+
 // From wsSend: the end of a turn wakes whoever waits for it.
 export function agentCallEvent(data) {
-  if (data?.action !== 'stream_end') return;
+  if (!finalEnd(data)) return;
   // Claude's turn events name the sent turn `sent-<id>`; its execution id is the id the send carried.
   const turnId = turnWaiters.has(data.executionId) || wakes.has(data.executionId) ? data.executionId : data.turnId;
   if (wakes.has(turnId)) void wake(turnId);
@@ -119,11 +133,15 @@ const blockText = (content) => (Array.isArray(content)
   ? content.filter((b) => b?.type === 'text').map((b) => String(b.text ?? '')).join('\n')
   : typeof content === 'string' ? content : '').trim();
 
-// The assistant text after the turn's prompt (by its turn id where the runtime keeps it, else the last prompt).
+// The turn's final answer: assistant text after its last tool call (the turn's prompt found by its turn id where the
+// runtime keeps it, else the last prompt); a turn that ends on a tool call gives its last text.
 export function replyFrom(messages, turnId) {
   let start = messages.findLastIndex((m) => m.type === 'user' && turnId && JSON.stringify([m.uuid, m.nativeId]).includes(turnId));
   if (start === -1) start = messages.findLastIndex((m) => m.type === 'user' && blockText(m.content));
-  return messages.slice(start + 1).filter((m) => m.type === 'assistant').map((m) => blockText(m.content)).filter(Boolean).join('\n\n');
+  const turn = messages.slice(start + 1);
+  const tool = turn.findLastIndex((m) => Array.isArray(m.content) && m.content.some((b) => b?.type === 'tool_use' || b?.type === 'tool_result'));
+  const texts = (rows) => rows.filter((m) => m.type === 'assistant').map((m) => blockText(m.content)).filter(Boolean);
+  return texts(turn.slice(tool + 1)).join('\n\n') || texts(turn).at(-1) || '';
 }
 
 const NO_REPLY = 'The turn ended without a reply (it may have been interrupted, e.g. by a Bridge restart).';
@@ -226,6 +244,7 @@ async function run(req, onStarted, onClose) {
       ? projectHashFromCwd(msg.cwd, CLAUDE_PROJECTS, false) : deps.index.cwdProject(msg.cwd);
     agentLinks.add({ child: session, childProject, parent: caller.sessionId, parentProject: caller.project, turnId });
     deps.threadsChanged?.(caller.sessionId, caller.project);
+    if (!rootRow(session)) unlisted.set(session, { caller, until: Date.now() + 10 * 60_000 });
   }
   if (!closed) onStarted(session);
   const done = await ended;

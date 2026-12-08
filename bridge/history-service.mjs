@@ -91,10 +91,14 @@ export class HistoryService {
     await rowsWithImageKeys(page.messages);
     // The root's subagent count (the App asks for `threads` only when there are some) and title, as of now.
     const rootId = String(params.rootSessionId || params.sessionId || '');
-    const root = this.index.snapshot().catalog.roots.find((row) => row.sessionId === rootId);
+    const { catalog } = this.index.snapshot();
+    const root = catalog.roots.find((row) => row.sessionId === rootId);
     // A Session Baton started whose transcript is still empty (a forked Skill): the prompt it sent.
     const sentPrompt = status === 'running' && !page.messages.length && !params.after && this.index.sentPrompts?.get(target.nativeSessionId);
-    const agentCount = root && (this.index.answerRows?.(root.project).find((r) => r.sessionId === rootId)?.agentCount ?? root.agentCount);
+    // Subagents plus listed linked children (also for a linked child, which answers fold into its caller).
+    const listed = (c) => (catalog.byProject.get(c.childProject) || []).some((r) => r.sessionId === c.child);
+    const linked = root ? agentLinks.childrenOf(root.project, rootId).filter(listed).length : 0;
+    const agentCount = root && (linked ? (root.agentCount || 0) + linked : root.agentCount);
     return { ...page, status, ...(sentPrompt ? { sentPrompt } : {}), ...(root ? { agentCount } : {}),
       // The list's title; Claude's come as title rows.
       ...(root?.sessionId === params.sessionId && root.rec.runtime !== 'claude' ? { preview: root.preview } : {}), ...(root?.rec.view?.readOnly ? { canSend: false } : {}) };

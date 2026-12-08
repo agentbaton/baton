@@ -723,15 +723,37 @@ window.addEventListener('resize', function () {
 // The open Session's running `baton agent run` children: their approvals show on this page (ws.js watchChildren),
 // their cards show their state. Also run when the open Session changes within the same thread list.
 var linkedChildState = new Map(); // sessionId → '' | 'running' | 'needs input'
+var linkedChildActivity = new Map(); // sessionId → what its live turn is doing ('Bash · npm test')
 function watchLinkedChildren() {
   var children = (state.sessionThreads || []).filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
   window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
     .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
   children.forEach(function (t) { setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' ')); });
 }
+function linkedChildText(sessionId) {
+  var status = linkedChildState.get(sessionId);
+  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…';
+}
+function linkedChildBusy(sessionId) { // its activity shows (phones hide the task for it)
+  var status = linkedChildState.get(sessionId);
+  return !!status && status !== 'needs input' && !!linkedChildActivity.get(sessionId);
+}
 function setLinkedChildState(sessionId, text) {
   linkedChildState.set(sessionId, text);
-  document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) { el.textContent = text; });
+  setLinkedChildActivity(sessionId, text ? linkedChildActivity.get(sessionId) : '');
+  // The Agents dot follows at once; the next thread list read confirms it.
+  var thread = state.sessionThreads.find(function (t) { return t.sessionId === sessionId; });
+  if (!thread) return;
+  thread.status = text === 'needs input' ? 'needs_input' : text ? 'running' : 'completed';
+  document.querySelectorAll('.agent-thread-dot').forEach(function (dot) { dot.className = 'agent-thread-dot ' + agentThreadStatus(state.sessionThreads); });
+}
+function setLinkedChildActivity(sessionId, activity) {
+  linkedChildActivity.set(sessionId, activity || '');
+  var shown = linkedChildText(sessionId);
+  var busy = linkedChildBusy(sessionId);
+  document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) {
+    el.textContent = shown; el.title = shown; el.classList.toggle('has-activity', busy);
+  });
 }
 
 async function refreshSessionThreads() {
@@ -2525,7 +2547,8 @@ Object.assign(window, {
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
   refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
-  watchLinkedChildren, setLinkedChildState, linkedChildState: (sessionId) => linkedChildState.get(sessionId),
+  watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
+  linkedChildBusy,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

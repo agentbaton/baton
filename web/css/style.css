@@ -562,8 +562,14 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 .tool-header .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; } /* keeps the row 21px: text on the dot */
-.tool-header .agent-call-state { flex-shrink: 0; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
+.tool-header .agent-call-state { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
 .tool-header .agent-call-state:empty { display: none; }
+.agent-call-name { white-space: nowrap; }
+/* Phones: the child's activity takes the task's place. */
+@media (max-width: 600px) {
+  .tool-header:has(.agent-call-state.has-activity) .tool-desc { display: none; }
+  .tool-header .agent-call-state.has-activity { flex: 1 1 auto; max-width: none; }
+}
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
 /* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
 .msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
