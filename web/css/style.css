@@ -592,7 +592,7 @@ html.native-mobile .tool-header:has(> .tool-detail-chevron) + .agent-call-activi
 html.native-mobile .assistant-text.agent-call-md { font-size: 14px; } /* as other tool values, not the 16px chat text */
 .agent-wake-head { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; line-height: 21px; color: var(--tool-label); cursor: pointer; }
 html.native-mobile .agent-wake-head { font-size: 15px; } /* as a tool header */
-.agent-wake-head .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; white-space: nowrap; }
+.agent-wake-head .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; white-space: nowrap; font-weight: 400; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {
