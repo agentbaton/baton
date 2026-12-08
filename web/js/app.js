@@ -778,6 +778,10 @@ function watchLinkedChildren() {
     if (!running.has(t.sessionId)) setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' '));
   });
   running.forEach(function (id) { if (!linkedChildState.get(id)) setLinkedChildState(id, 'running'); });
+  document.querySelectorAll('.agent-wake-gist[data-session]').forEach(function (el) {
+    var title = agentThreadTitle(el.dataset.session);
+    if (title && el.textContent !== title) el.textContent = title;
+  });
   document.querySelectorAll('[data-pending-runtime]:not([data-session])').forEach(function (el) {
     var session = agentCallSession(el.closest('.tool-node')?.dataset.toolId, el.dataset.pendingRuntime);
     if (!session) return;
@@ -785,6 +789,10 @@ function watchLinkedChildren() {
     if (el.classList.contains('agent-call-activity')) el.innerHTML = agentActivityHtml(session);
   });
   syncAgentActivityClock();
+}
+// A linked child's title (its task), for its wake node; the wake's own text until the thread list has it.
+function agentThreadTitle(sessionId) {
+  return (state.sessionThreads || []).find(function (t) { return t.sessionId === sessionId; })?.preview || '';
 }
 function linkedChildText(sessionId) {
   var status = linkedChildState.get(sessionId);
@@ -2744,7 +2752,7 @@ Object.assign(window, {
   refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
   embedBack, embedToggleMax, openNativeLink,
   watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
-  agentCallSession, agentActivityHtml, watchAgentCall,
+  agentCallSession, agentActivityHtml, watchAgentCall, agentThreadTitle,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

@@ -1877,14 +1877,14 @@ function markTurnAdjacency(container) {
     window.markToolRunGroups?.(container);
   }
   window.afterToolDomMutation?.(container);
+  // An agent's wake (a timeline node between two turns) carries the line on like a turn.
+  var linked = function (el) { return !!el && (el.classList.contains('assistant-turn') || el.classList.contains('agent-wake')); };
   var kids = container.children;
   for (var i = 0; i < kids.length; i++) {
     var el = kids[i];
-    if (!el.classList || !el.classList.contains('assistant-turn')) continue;
-    var next = el.nextElementSibling;
-    el.classList.toggle('has-next-turn', !!(next && next.classList.contains('assistant-turn')));
-    var prev = el.previousElementSibling;
-    el.classList.toggle('follows-turn', !!(prev && prev.classList.contains('assistant-turn')));
+    if (!linked(el)) continue;
+    el.classList.toggle('has-next-turn', linked(el.nextElementSibling));
+    el.classList.toggle('follows-turn', linked(el.previousElementSibling));
   }
 }
 window.markTurnAdjacency = markTurnAdjacency;

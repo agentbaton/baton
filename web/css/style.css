@@ -572,18 +572,27 @@ html.native-mobile .tool-header:has(> .tool-detail-chevron) + .agent-call-activi
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-call-activity code, .agent-thread-meta.live code { padding: 0; background: none; color: inherit; font-size: .95em; }
 .agent-activity-clock { flex: 0 0 auto; margin-left: auto; padding-left: 8px; color: var(--text-muted); font-size: 11px; }
-/* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
-.msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
-  padding: 8px 12px; margin-top: 12px; }
-.msg-user.agent-wake .msg-text { white-space: normal; color: var(--text-secondary); font-size: 12px; }
+/* The Bridge's wake: a folded timeline node with a tool's dot and line (it stays a user row: its turn's replies anchor
+   to it); tapping it shows the reply. */
+.msg-user.agent-wake { position: relative; margin: 0; padding: 6px 0 6px 30px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.msg-user.agent-wake::before { content: ''; position: absolute; left: 9px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--tool-node); z-index: 2; }
+.msg-user.agent-wake::after { content: ''; position: absolute; left: 12px; top: 16px; bottom: calc(100% - 16px); width: 1px; background: var(--border-strong); z-index: 0; }
+.msg-user.agent-wake.follows-turn::after { top: -2px; }
+.msg-user.agent-wake.has-next-turn::after { bottom: -2px; }
+.msg-user.agent-wake > .msg-meta { display: none; }
+.msg-user.agent-wake .msg-text { white-space: normal; padding: 0; color: var(--text-normal); }
+.agent-wake-gist { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-secondary); }
+.agent-wake.open .agent-wake-gist { visibility: hidden; }
+.agent-wake:not(.open) .tool-detail-chevron { transform: rotate(0); }
+.agent-wake:not(.open) .agent-call-md { display: none; }
+.agent-wake .agent-call-md { margin-top: 6px; padding: 8px 10px; border-radius: 6px; background: var(--surface-raised); }
 .agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
 .agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
 .tool-value.agent-call-md { font-family: inherit; }
 html.native-mobile .assistant-text.agent-call-md { font-size: 14px; } /* as other tool values, not the 16px chat text */
-.msg-user.agent-wake .msg-text.clamped::after { background: linear-gradient(transparent, var(--canvas)); }
-.agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
-  font-weight: 700; font-size: 13px; color: var(--tool-label); }
-.agent-wake-head .agent-call-open { margin-top: 0; padding: 0 8px; line-height: 19px; }
+.agent-wake-head { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; line-height: 21px; color: var(--tool-label); cursor: pointer; }
+html.native-mobile .agent-wake-head { font-size: 15px; } /* as a tool header */
+.agent-wake-head .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; white-space: nowrap; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {
