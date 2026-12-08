@@ -49,10 +49,10 @@ function build(file, o) {
       ? `<text class="${c ? 'h' : 't'}" x="${x(c)}" y="${mid + 5}" font-size="${c ? o.font - 1 : o.font}" font-weight="${c ? 500 : 700}" text-anchor="middle">${cell[1]}</text>`
       : mark(cell[0], x(c), mid, o.mark)));
   });
-  // Text widths are estimated (CJK ≈ 1 em, Latin ≈ 0.55 em), enough to space three short items evenly.
-  const size = o.font - 1, gap = 28, textW = t => [...t].reduce((w, ch) => w + (ch > '\u2e80' ? size : size * 0.55), 0);
-  const items = LEGEND.map(t => 19 + textW(t)), total = items.reduce((a, b) => a + b) + gap * 2;
-  let lx = o.width / 2 - total / 2;
+  // Left-aligned with the note below the image. Text widths are estimated (CJK ≈ 1 em, Latin ≈ 0.55 em).
+  const size = o.font - 1, gap = 24, textW = t => [...t].reduce((w, ch) => w + (ch > '\u2e80' ? size : size * 0.55), 0);
+  const items = LEGEND.map(t => 19 + textW(t));
+  let lx = 0;
   ['y', 'p', 'n'].forEach((kind, i) => {
     out.push(mark(kind, lx + 7, top + o.legend / 2 + 2, 14), `<text class="h" x="${lx + 19}" y="${top + o.legend / 2 + 6}" font-size="${size}">${LEGEND[i]}</text>`);
     lx += items[i] + gap;
