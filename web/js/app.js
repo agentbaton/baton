@@ -788,17 +788,17 @@ function agentCallSession(toolId, runtime) {
   agentCallClaims.set(toolId, child.sessionId);
   return child.sessionId;
 }
-// One line: a dot under the runtime icon, then 'Bash' + the command (or 'Writing…'), then the time since it started.
+// One line under the title's text: 'Bash' + the command (or 'Writing…'), then the time since it started.
 function agentActivityHtml(sessionId, withClock) {
   var text = linkedChildText(sessionId);
   if (!text) return '';
   var needs = text === 'needs input';
   var cut = needs ? -1 : text.indexOf(' · ');
-  var body = needs ? '<span class="agent-activity-text">Needs input · tap Open to answer</span>'
+  var body = needs ? '<span class="agent-activity-text needs">Needs input · tap Open to answer</span>'
     : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
     : '<span class="agent-activity-text">' + esc(text) + '</span>';
-  // An invisible copy of the title's runtime icon holds the dot, so it sits under the icon at any size.
-  return '<span class="agent-activity-dot' + (needs ? ' needs' : '') + '" aria-hidden="true">' + runtimeIcon(sessionId) + '<i></i></span>' + body
+  // An invisible copy of the title's runtime icon: the text starts where the title's text does, at any icon size.
+  return '<span class="agent-activity-indent" aria-hidden="true">' + runtimeIcon(sessionId) + '</span>' + body
     + (withClock === false ? '' : '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>');
 }
 var agentActivityStart = new Map(); // child sessionId → when this page first saw it running
