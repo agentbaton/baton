@@ -376,8 +376,14 @@ Done:
 - `run --no-wait` returns at once; the child's `stream_end` wakes the caller with a `[Baton] <rt> finished (session …)` message
   plus the reply (sent like any send, so a busy caller queues/steers it; also after the user interrupted the caller). While
   such children run, the caller's Done does not alert (`holdsDone`), so the turn the last one wakes alerts once. Wakes live
-  in memory: a Bridge restart ends the children anyway. The App shows the wake as a compact bubble with "Open … session".
+  in memory: a Bridge restart ends the children anyway. The App shows the wake as a folded timeline node (the child's
+  title + Open; tapping shows the reply), joined to the line of the turns around it.
   `stop --session` interrupts a Session the caller started (or one of its descendants) and drops its wake.
+- App cards (`tool.js` `renderAgentCall`, `app.js`): a running `run` card finds its child in the thread list (`agentCallSession`,
+  the oldest running linked child of that runtime no other card has), so Open works at once; while the command runs the
+  card subscribes to the child (`watchAgentCall`; `run --session` adds no thread) and shows its progress as a bar under
+  the title's text; the Agents list shows it as the child's second line. Codex's `/bin/bash -lc "…"` is unwrapped first
+  (`shellInner`). The skill asks for one written-out command per hand-off, so each gets its own card.
 - `run --model / --effort`: Claude as spawn flags (`_pool.sessionArgs`, as `/model`), Codex `thread/settings/update` before
   the turn, Grok and Antigravity through their own `/model` / `/effort` (validated); other runtimes are refused.
 - Links (`agent-links.mjs`): append-only `~/.baton-bridge/agent-links/<child project>.jsonl`, read per project on demand

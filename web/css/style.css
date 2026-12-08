@@ -552,27 +552,47 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-open { margin-top: 8px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-elevated); color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 .tool-header .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; } /* keeps the row 21px: text on the dot */
-.tool-header .agent-call-state { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
-.tool-header .agent-call-state:empty { display: none; }
 .agent-call-name { white-space: nowrap; }
-/* Phones: the child's activity takes the task's place (not the agent panel's frame, as narrow on a desktop). */
-@media (max-width: 600px) {
-  body:not(.embed) .tool-header:has(.agent-call-state.has-activity) .tool-desc { display: none; }
-  body:not(.embed) .tool-header .agent-call-state.has-activity { flex: 1 1 auto; max-width: none; }
-}
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
-/* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
-.msg-user.agent-wake { background: transparent; border: 1px solid var(--border); box-shadow: inset 3px 0 rgba(var(--accent-rgb), .55);
-  padding: 8px 12px; margin-top: 12px; }
-.msg-user.agent-wake .msg-text { white-space: normal; color: var(--text-secondary); font-size: 12px; }
+/* What a running child does (app.js agentActivityHtml): on the card under the title's text, in the Agents list as its meta line. */
+.agent-call-activity, .agent-thread-meta.live small { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.agent-call-activity { margin-top: 3px; font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
+/* The card's line is a light bar from the title's text to the card's right edge (as a running step in a CI log). */
+.agent-activity-box { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--surface-raised); }
+.agent-call-activity:empty { display: none; }
+/* A header with its › (the card has details): the same invisible › first, so the text still starts under the title's. */
+.tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { content: '\203A'; visibility: hidden; margin-right: 2px; font-size: 13px; }
+html.native-mobile .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { font-size: 15px; }
+.agent-thread-meta.live, .agent-thread-meta.live small { align-items: baseline; } /* the tool name, its command and the time share one baseline */
+.agent-thread-meta.live small { gap: 4px; }
+.agent-activity-indent { flex: 0 0 auto; display: inline-flex; visibility: hidden; }
+.agent-activity-text.needs { color: var(--warning); }
+.agent-call-activity b, .agent-thread-meta.live b { flex: 0 0 auto; color: var(--text-primary); font-weight: 600; }
+.agent-call-activity :is(code, .agent-activity-text), .agent-thread-meta.live :is(code, .agent-activity-text) {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-call-activity code, .agent-thread-meta.live code { padding: 0; background: none; color: inherit; font-size: .95em; }
+.agent-activity-clock { flex: 0 0 auto; margin-left: auto; padding-left: 8px; color: var(--text-muted); font-size: 11px; }
+/* The Bridge's wake: a folded timeline node with a tool's dot and line (it stays a user row: its turn's replies anchor
+   to it); tapping it shows the reply. */
+.msg-user.agent-wake { position: relative; margin: 0; padding: 6px 0 6px 30px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.msg-user.agent-wake::before { content: ''; position: absolute; left: 9px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--tool-node); z-index: 2; }
+.msg-user.agent-wake::after { content: ''; position: absolute; left: 12px; top: 16px; bottom: calc(100% - 16px); width: 1px; background: var(--border-strong); z-index: 0; }
+.msg-user.agent-wake.follows-turn::after { top: -2px; }
+.msg-user.agent-wake.has-next-turn::after { bottom: -2px; }
+.msg-user.agent-wake > .msg-meta { display: none; }
+.msg-user.agent-wake .msg-text { white-space: normal; padding: 0; color: var(--text-normal); }
+.agent-wake-gist { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-secondary); }
+.agent-wake.open .agent-wake-gist { visibility: hidden; }
+.agent-wake:not(.open) .tool-detail-chevron { transform: rotate(0); }
+.agent-wake:not(.open) .agent-call-md { display: none; }
+.agent-wake .agent-call-md { margin-top: 6px; padding: 8px 10px; border-radius: 6px; background: var(--surface-raised); }
 .agent-call-md { white-space: normal; font-size: 12.5px; line-height: 1.5; }
 .agent-call-md > :first-child { margin-top: 0; } .agent-call-md > :last-child { margin-bottom: 0; }
 .tool-value.agent-call-md { font-family: inherit; }
 html.native-mobile .assistant-text.agent-call-md { font-size: 14px; } /* as other tool values, not the 16px chat text */
-.msg-user.agent-wake .msg-text.clamped::after { background: linear-gradient(transparent, var(--canvas)); }
-.agent-wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
-  font-weight: 700; font-size: 13px; color: var(--tool-label); }
-.agent-wake-head .agent-call-open { margin-top: 0; padding: 0 8px; line-height: 19px; }
+.agent-wake-head { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; line-height: 21px; color: var(--tool-label); cursor: pointer; }
+html.native-mobile .agent-wake-head { font-size: 15px; } /* as a tool header */
+.agent-wake-head .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; white-space: nowrap; font-weight: 400; }
 .tool-value.read-value { white-space: pre; word-break: normal; overflow-x: auto; overflow-y: hidden; }
 .read-code-grid { display: flex; min-width: max-content; align-items: stretch; }
 .read-line-numbers {
@@ -736,6 +756,12 @@ html[data-theme="light"] .d2h-info { background-color: var(--surface-info); }
   body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label {
     position: relative; width: 30px; height: 26px; padding: 0; border: 0; background: none;
   }
+  /* A 36px round target, as the top bar's buttons, without making the row taller. */
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger { width: 36px; height: 36px; margin: -5px 0; border-radius: 50%; }
+  /* The title row clips (truncation): room above and below for that circle, the row's height unchanged. */
+  body:not(.embed) .breadcrumb.session-detail .breadcrumb-nav:not(.expanded):has(.agent-thread-trigger) { padding-block: 8px; margin-block: -8px; max-height: 42px; }
+  html.native-mobile body:not(.embed) .breadcrumb.session-detail .breadcrumb-nav:not(.expanded):has(.agent-thread-trigger) { max-height: 46px; }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger:active { background: var(--surface-raised); }
   body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label :is(.runtime-mark, .runtime-icon),
   body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label .runtime-mark-mono::before {
     width: 20px; height: 20px; flex-basis: 20px;
@@ -743,6 +769,7 @@ html[data-theme="light"] .d2h-info { background-color: var(--surface-info); }
   body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-dot {
     position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; box-shadow: 0 0 0 2px var(--canvas);
   }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger .agent-thread-dot { right: 6px; bottom: 8px; }
 }
 .session-runtime-name { font: inherit; }
 .session-runtime-label {
@@ -751,7 +778,8 @@ html[data-theme="light"] .d2h-info { background-color: var(--surface-info); }
   background: var(--surface); color: var(--text-secondary);
   font-family: inherit; line-height: inherit; white-space: nowrap;
 }
-.agent-thread-trigger { cursor: pointer; transition: color 0.15s, background 0.15s; }
+.agent-thread-trigger { cursor: pointer; transition: color 0.15s, background 0.15s; -webkit-tap-highlight-color: transparent; }
+.agent-thread-trigger:active { color: var(--text-primary); background: var(--surface-raised); }
 .agent-thread-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) {
   .agent-thread-trigger:hover { color: var(--text-primary); background: var(--surface-raised); }

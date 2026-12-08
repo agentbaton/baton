@@ -184,12 +184,16 @@ import { runtimeInfo } from '../runtimes.js';
     let copyText = '';
     let displayHtml = window.linkifyPreviewAddresses
       ? window.linkifyPreviewAddresses(escapedText) : escapedText;
-    // The Bridge's wake after `baton agent run --no-wait` (agent-calls.mjs): who finished, its reply, a way in.
+    // The Bridge's wake after `baton agent run --no-wait` (agent-calls.mjs): a folded timeline node (who finished, the
+    // child's title, a way in); tapping it shows the reply.
     const wake = displayText.match(/^\[Baton\] (\w+) finished \(session ([^;]+);[^\n]*\n\n([\s\S]*)$/);
     if (wake) {
       const [, runtime, session, reply] = wake;
       const label = esc(runtimeInfo(runtime).short);
-      displayHtml = `<div class="agent-wake-head"><span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
+      const gist = window.agentThreadTitle?.(session) || reply.split('\n').map((line) => line.replace(/[`*_#>|]/g, '').trim()).find(Boolean) || '';
+      displayHtml = `<div class="agent-wake-head"><span class="tool-detail-chevron" aria-hidden="true">&#8250;</span>`
+        + `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
+        + `<span class="agent-wake-gist" data-session="${esc(session)}">${esc(gist)}</span>`
         + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="Open the ${label} session">Open ›</button></div>`
         + `<div class="assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(reply) : esc(reply)}</div>`; // the other agent's reply: its Markdown
       extraClass = `${extraClass || ''} agent-wake`.trim();
@@ -315,6 +319,8 @@ import { runtimeInfo } from '../runtimes.js';
   window.toggleExpand = function (el) {
     var sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
+    var wake = el.closest('.agent-wake');
+    if (wake) return wake.classList.toggle('open'); // a folded node, not a clamped bubble
     var preview = el.closest('.tool-body-content[data-tool-preview]');
     if (preview) return window.loadToolDetailsMore?.(preview.querySelector('.tool-preview-more'));
     // A tool body owns one expand state for all of its values.
@@ -333,7 +339,7 @@ import { runtimeInfo } from '../runtimes.js';
 
   window.clampOverflow = function (container) {
     if (!container) return;
-    container.querySelectorAll('.msg-text:not(.clamped):not(.expanded)').forEach(function (el) {
+    container.querySelectorAll('.msg-user:not(.agent-wake) > .msg-text:not(.clamped):not(.expanded)').forEach(function (el) {
       if (el.scrollHeight > 60) {
         el.classList.add('clamped');
         var meta = el.parentElement.querySelector('.msg-meta');
