@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 | 免注册 | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ |
 | 安装包大小（macOS） | 5.7 MB | 266 MB | 236 MB | 26.4 MB | 204 MB | 144 MB |
 
-✔ 手机上直接可用 · ◐ 需额外步骤或功能受限 · — 不支持。完整 15 项对比及每项依据见 [agentbaton.app](https://agentbaton.app/#compare)（核对于 2026-12-07）。
+✔ 支持 · ◐ 部分支持 · — 不支持。完整对比见 [agentbaton.app](https://agentbaton.app/#compare)（2026-12 核对）。
 
 ---
 
