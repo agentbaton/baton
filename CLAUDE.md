@@ -382,7 +382,8 @@ Done:
   into a small LRU (2 MB of files; 10 000 links ≈ 2.5 MB). Answers (`session-index.answerRows`) fold a child into its
   existing parent (count + status), threads list it with its own children, Home counts a running child once as its
   parent, a child's Done sends no alert. Deleting a Session or project also deletes the Sessions it started (any project,
-  any depth; `ws.mjs` `linkedChildren`), children first: one that cannot be deleted keeps its caller (and project). A link whose parent is gone is ignored (the child is listed again).
+  any depth; `ws.mjs` `linkedChildren`), children first, so one that cannot be deleted
+  (in use) normally keeps its caller; only children the list still shows are followed. A link whose parent is gone is ignored (the child is listed again).
 - Skill `baton-agent` (`agent-skill.mjs`, frontmatter description quoted: DSH drops a skill with a bare `: `): Baton's
   own dir per process for Claude (`--plugin-dir`), Pi (extension `resources_discover`), DSH (overlay `customSkillDirs`),
   Kiro (`additionalDirectories`), Antigravity (`--add-dir`); a copy in the user skill dir for Codex (`$CODEX_HOME/skills`),
