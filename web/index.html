@@ -658,7 +658,7 @@
 </script>
 </head>
 <body>
-<script>if(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2)document.body.classList.add('is-macos');</script>
+<script>if(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2)document.body.classList.add('is-macos');if(/[?&]embed=1(&|$)/.test(location.search)){document.body.classList.add('embed');try{var a=localStorage.getItem('__baton_safe_area').split(',');['sat','sab','sal','sar'].forEach(function(n,i){document.documentElement.style.setProperty('--'+n,a[i]+'px');});}catch(e){}}</script>
 
 <!-- Top bar -->
 <div class="top-bar" data-tauri-drag-region onclick="document.getElementById('content').scrollTo({top:0,behavior:'smooth'})">

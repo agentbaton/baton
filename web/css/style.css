@@ -63,7 +63,7 @@ body {
   display: inline-block; cursor: pointer; color: var(--text-normal); background: var(--surface); border: 1px solid var(--chip-border);
   padding: 1px 5px; border-radius: 12px; font-size: 11px; white-space: nowrap;
   max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
-  transition: all 0.15s; text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s; text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .breadcrumb-nav span:not(.breadcrumb-sep):not(.breadcrumb-title):not(.badge):not(.runtime-mark):hover,
@@ -85,21 +85,11 @@ body {
   overflow: hidden;
   white-space: nowrap;
 }
-.breadcrumb.session-detail .breadcrumb-nav.is-truncated:not(.expanded) {
-  padding-right: 24px;
-}
-.breadcrumb.session-detail .breadcrumb-nav.is-truncated:not(.expanded)::after {
-  content: "...";
-  position: absolute;
-  top: 50%;
-  right: 0;
-  padding-left: 10px;
-  background: linear-gradient(90deg, transparent, var(--canvas) 9px);
-  color: var(--text-normal);
-  font-size: 15px;
-  line-height: 1;
-  transform: translateY(-42%);
-}
+/* One line: only the title truncates; tapping it expands. */
+.breadcrumb.session-detail .breadcrumb-nav:not(.expanded) { display: flex; align-items: center; }
+.breadcrumb.session-detail .breadcrumb-nav:not(.expanded) > * { flex: none; }
+.breadcrumb.session-detail .breadcrumb-nav:not(.expanded) > .breadcrumb-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.breadcrumb.session-detail .breadcrumb-nav:not(.expanded) > .session-title-meta { flex-wrap: nowrap; }
 .breadcrumb.session-detail .breadcrumb-nav.expanded {
   max-height: none;
   padding-right: 0;
@@ -565,10 +555,10 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .tool-header .agent-call-state { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; color: var(--warning, #d29922); font-size: 12px; }
 .tool-header .agent-call-state:empty { display: none; }
 .agent-call-name { white-space: nowrap; }
-/* Phones: the child's activity takes the task's place. */
+/* Phones: the child's activity takes the task's place (not the agent panel's frame, as narrow on a desktop). */
 @media (max-width: 600px) {
-  .tool-header:has(.agent-call-state.has-activity) .tool-desc { display: none; }
-  .tool-header .agent-call-state.has-activity { flex: 1 1 auto; max-width: none; }
+  body:not(.embed) .tool-header:has(.agent-call-state.has-activity) .tool-desc { display: none; }
+  body:not(.embed) .tool-header .agent-call-state.has-activity { flex: 1 1 auto; max-width: none; }
 }
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
 /* The Bridge's wake: a system card, not the user's bubble (it stays a user row: its turn's replies anchor to it). */
@@ -739,7 +729,22 @@ html[data-theme="light"] .d2h-info { background-color: var(--surface-info); }
 .list.select-mode .session-item .session-rename-button { display: inline-flex; }
 .session-rename-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .session-rename-button:hover { color: var(--text-primary); border-color: var(--accent); } }
-.breadcrumb-nav.is-truncated:not(.expanded) > .session-title-meta { display: none; }
+/* Phones: the runtime is a frameless icon (with the agents' status dot); a truncated title keeps only it. */
+@media (max-width: 600px) {
+  body:not(.embed) .breadcrumb-nav.is-truncated:not(.expanded) > .session-title-meta > :not(.session-runtime-label) { display: none; }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label > .session-runtime-name { display: none; }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label {
+    position: relative; width: 30px; height: 26px; padding: 0; border: 0; background: none;
+  }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label :is(.runtime-mark, .runtime-icon),
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label .runtime-mark-mono::before {
+    width: 20px; height: 20px; flex-basis: 20px;
+  }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-dot {
+    position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; box-shadow: 0 0 0 2px var(--canvas);
+  }
+}
+.session-runtime-name { font: inherit; }
 .session-runtime-label {
   display: inline-flex; align-items: center; justify-content: center;
   gap: 6px; border: 1px solid var(--border);
@@ -1666,9 +1671,6 @@ html.native-mobile .runtime-mark-mono::before { width: 18px; height: 18px; }
 html.native-mobile .breadcrumb { padding: 7px 12px 7px 8px; font-size: 14px; }
 html.native-mobile .breadcrumb.session-detail .breadcrumb-nav:not(.expanded) {
   max-height: 30px;
-}
-html.native-mobile .breadcrumb.session-detail .breadcrumb-nav.is-truncated:not(.expanded)::after {
-  font-size: 17px;
 }
 html.native-mobile .breadcrumb-nav span:not(.breadcrumb-sep):not(.breadcrumb-title):not(.badge):not(.runtime-mark),
 html.native-mobile .breadcrumb-nav a { max-width: 140px; padding: 2px 7px; font-size: 13px; }

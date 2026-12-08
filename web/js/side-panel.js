@@ -1,4 +1,6 @@
-import { state } from './state.js';
+import { EMBED, state } from './state.js';
+import { previewNativeAvailable } from './native-shell.js';
+import { nativeTabsPlatform } from './macos-tabs.js';
 import { layoutPixels } from './page-zoom.js';
 import '../css/side-panel.css';
 
@@ -11,6 +13,7 @@ const PANELS = {
   projectFilesPage: () => window.deactivateProjectFiles?.(),
   internalBrowserPage: el => el.querySelector('[data-browser-action="close"]')?.click(),
   fileOverlay: () => window.closeFileViewer?.({ refresh: false }),
+  linkedSessionPage: () => closeLinkedPanel(),
 };
 const ENTRY_PANELS = [
   ['.project-terminal-entry', 'projectTerminalPage'],
@@ -69,7 +72,69 @@ function panelWidth() {
 }
 
 function canDock() {
-  return large() && !!state.appState.device;
+  return !EMBED && large() && !!state.appState.device;
+}
+
+// Another agent of the page's Session (`root`): index.html in embed mode, in an iframe.
+function openLinkedPanel(root, url) {
+  let page = document.getElementById('linkedSessionPage');
+  if (!page) {
+    page = document.createElement('section');
+    page.id = 'linkedSessionPage';
+    page.setAttribute('aria-label', 'Agent Session');
+  }
+  page.dataset.root = root;
+  // A new frame each time: changing only the hash would not reload it, and a navigation would add history entries.
+  const frame = document.createElement('iframe');
+  frame.title = 'Agent Session';
+  frame.allow = 'clipboard-read; clipboard-write; fullscreen; microphone';
+  frame.src = url;
+  // Each document in the frame (it replaces itself per step) learns the maximize state and the insets.
+  frame.addEventListener('load', () => {
+    delete frame.dataset.embed;
+    postEmbed(active);
+    if (panelSessions().includes(window.permissionPromptSession?.())) window.dismissChildPermissionPrompt?.(); // asked in the panel
+  });
+  page.querySelector('iframe')?.remove();
+  page.prepend(frame);
+  if (!page.isConnected) document.body.appendChild(page);
+}
+
+// The Session in the agent panel (side-panel.js openLinkedPanel: index.html?embed=1[&root=…]#device/project/session).
+export function panelSessions() {
+  try {
+    const loc = document.querySelector('#linkedSessionPage > iframe')?.contentWindow?.location;
+    return loc ? [decodeURIComponent(loc.hash.split('/')[2] || ''), new URLSearchParams(loc.search).get('root')].filter(Boolean) : [];
+  } catch { return []; }
+}
+window.panelSessions = panelSessions;
+
+// Closes the panel unless it belongs to `keep`; the page asks again for the prompts the panel was showing.
+function closeLinkedPanel(keep) {
+  const page = document.getElementById('linkedSessionPage');
+  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); }
+}
+
+window.addEventListener('message', event => {
+  const frame = document.querySelector('#linkedSessionPage > iframe');
+  if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
+  if (event.data?.type === 'baton-embed-close') closeLinkedPanel();
+  else if (event.data?.type === 'baton-embed-maximize' && active) { maximized = !maximized; sync(); }
+  else if (event.data?.type === 'baton-embed-open' && typeof event.data.href === 'string' && previewNativeAvailable()) window.openNativeLink?.(event.data.href);
+});
+
+// What the frame cannot learn itself: the maximize state, the native insets (main.mm sets them on the top document only)
+// and whether the shell is native (Tauri injects its globals into the top document only).
+function postEmbed(dock) {
+  const frame = document.querySelector('#linkedSessionPage > iframe');
+  if (!frame) return;
+  const style = document.documentElement.style;
+  const insets = ['--sat', '--sab', '--sal', '--sar'].map(name => dock && !maximized && name === '--sal' ? '0px' : style.getPropertyValue(name));
+  const native = previewNativeAvailable(), tabs = nativeTabsPlatform(window);
+  const value = [dock ? maximized : null, native, tabs, ...insets].join();
+  if (frame.dataset.embed === value) return;
+  frame.dataset.embed = value;
+  frame.contentWindow?.postMessage({ type: 'baton-embed-max', maximized: dock ? maximized : null, insets, native, tabs }, location.origin);
 }
 
 function ensureToggle(el) {
@@ -193,9 +258,10 @@ function sync() {
         if (!opened.includes(el)) { now.delete(el); PANELS[el.id](el); }
       }
     }
-    now.forEach(ensureToggle);
+    now.forEach(el => { if (el.id !== 'linkedSessionPage') ensureToggle(el); });
   }
   if (!canDock()) maximized = false;
+  postEmbed(dock);
   visible = now;
   if (dock) {
     // Stack the handle just above the front panel, below anything opened over it.
@@ -287,6 +353,7 @@ function watchPanels() {
 }
 new MutationObserver(watchPanels).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
 new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
+new MutationObserver(() => postEmbed(active)).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 wide.addEventListener('change', sync);
 touch.addEventListener('change', sync);
 window.addEventListener('resize', () => { if (active || touch.matches) sync(); });
@@ -323,3 +390,8 @@ window.sideDockFromChat = () => {
 window.sideDockInside = event => active && keyInPanel(event);
 window.sideDockPanel = selector => active && [...visible].some(el => el.matches(selector));
 window.syncSidePanel = sync;
+// app.js reaches the dock through these, so it does not load this module (and its listeners) by itself.
+window.sideDockCanDock = canDock;
+window.sideDockIcon = max => max ? RESTORE_ICON : MAX_ICON;
+window.openLinkedPanel = openLinkedPanel;
+window.closeLinkedPanel = closeLinkedPanel;
