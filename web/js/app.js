@@ -760,17 +760,63 @@ function watchLinkedChildren() {
   window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
     .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
   children.forEach(function (t) { setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' ')); });
+  document.querySelectorAll('[data-pending-runtime]:not([data-session])').forEach(function (el) {
+    var session = agentCallSession(el.closest('.tool-node')?.dataset.toolId, el.dataset.pendingRuntime);
+    if (!session) return;
+    el.dataset.session = session;
+    if (el.classList.contains('agent-call-activity')) el.innerHTML = agentActivityHtml(session);
+  });
+  syncAgentActivityClock();
 }
 function linkedChildText(sessionId) {
   var status = linkedChildState.get(sessionId);
   return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…';
 }
-function linkedChildBusy(sessionId) { // its activity shows (phones hide the task for it)
-  var status = linkedChildState.get(sessionId);
-  return !!status && status !== 'needs input' && !!linkedChildActivity.get(sessionId);
+// A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets the oldest
+// running linked child of that runtime under this Session that no other card has.
+var agentCallClaims = new Map(); // tool id → child sessionId
+function agentCallSession(toolId, runtime) {
+  if (!toolId) return '';
+  if (agentCallClaims.has(toolId)) return agentCallClaims.get(toolId);
+  var claimed = new Set(agentCallClaims.values());
+  document.querySelectorAll('.agent-call-open[data-session]').forEach(function (el) { claimed.add(el.dataset.session); });
+  var child = (state.sessionThreads || []).find(function (t) {
+    return t.linked && t.parentSessionId === state.wsSessionId && (t.runtime || 'claude') === runtime
+      && t.status !== 'completed' && !claimed.has(t.sessionId);
+  });
+  if (!child) return '';
+  agentCallClaims.set(toolId, child.sessionId);
+  return child.sessionId;
+}
+// One line: a dot under the runtime icon, then 'Bash' + the command (or 'Writing…'), then the time since it started.
+function agentActivityHtml(sessionId, withClock) {
+  var text = linkedChildText(sessionId);
+  if (!text) return '';
+  var needs = text === 'needs input';
+  var cut = needs ? -1 : text.indexOf(' · ');
+  var body = needs ? '<span class="agent-activity-text">Needs input · tap Open to answer</span>'
+    : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
+    : '<span class="agent-activity-text">' + esc(text) + '</span>';
+  return '<span class="agent-activity-dot' + (needs ? ' needs' : '') + '" aria-hidden="true"><i></i></span>' + body
+    + (withClock === false ? '' : '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>');
+}
+var agentActivityStart = new Map(); // child sessionId → when this page first saw it running
+var agentActivityTimer = 0;
+function syncAgentActivityClock() {
+  var clocks = document.querySelectorAll('.agent-activity-clock');
+  clocks.forEach(function (el) {
+    var start = agentActivityStart.get(el.dataset.session);
+    var card = Date.parse(el.closest('.tl-item')?.dataset.ts || '');
+    if (!start) agentActivityStart.set(el.dataset.session, start = card > 0 ? Math.min(card, Date.now()) : Date.now());
+    var sec = Math.max(0, Math.floor((Date.now() - start) / 1000));
+    el.textContent = sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm' + (sec % 60 ? ' ' + (sec % 60) + 's' : '');
+  });
+  if (clocks.length && !agentActivityTimer) agentActivityTimer = setInterval(syncAgentActivityClock, 1000);
+  if (!clocks.length && agentActivityTimer) { clearInterval(agentActivityTimer); agentActivityTimer = 0; }
 }
 function setLinkedChildState(sessionId, text) {
   linkedChildState.set(sessionId, text);
+  if (!text) agentActivityStart.delete(sessionId);
   setLinkedChildActivity(sessionId, text ? linkedChildActivity.get(sessionId) : '');
   // The Agents dot follows at once; the next thread list read confirms it.
   var thread = state.sessionThreads.find(function (t) { return t.sessionId === sessionId; });
@@ -780,11 +826,12 @@ function setLinkedChildState(sessionId, text) {
 }
 function setLinkedChildActivity(sessionId, activity) {
   linkedChildActivity.set(sessionId, activity || '');
-  var shown = linkedChildText(sessionId);
-  var busy = linkedChildBusy(sessionId);
-  document.querySelectorAll('.agent-call-state[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) {
-    el.textContent = shown; el.title = shown; el.classList.toggle('has-activity', busy);
+  document.querySelectorAll('.agent-call-activity[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) {
+    el.innerHTML = agentActivityHtml(sessionId);
   });
+  syncAgentActivityClock();
+  var modal = document.getElementById('agentThreadsModal');
+  if (modal && modal.style.display !== 'none') renderAgentThreadsModal(); // its row's second line and badge
 }
 
 async function refreshSessionThreads() {
@@ -926,6 +973,8 @@ function renderAgentThreadsModal() {
       ));
     }
     var selected = thread.sessionId === state.activeThreadId;
+    // A running linked child shows what it is doing instead (its title stays).
+    var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, false) : '';
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
     var mainRuntime = byId.get(state.rootSessionId)?.runtime;
     // Every child shows whose it is: another runtime's Session or the root runtime's own subagent.
@@ -939,7 +988,8 @@ function renderAgentThreadsModal() {
       + '<strong>' + icon + esc(name) + '</strong>'
       + '<span class="badge ' + statusClass(thread.status) + '">'
       + esc(statusLabel(thread.status)) + '</span></span>'
-      + '<span class="agent-thread-meta"><small>' + esc(metaParts.join(' · ')) + '</small>'
+      + (live ? '<span class="agent-thread-meta live"><small>' + live + '</small>'
+        : '<span class="agent-thread-meta"><small>' + esc(metaParts.join(' · ')) + '</small>')
       + (thread.lastActive ? '<time>' + esc(timeAgo(thread.lastActive)) + '</time>' : '')
       + '</span>'
       + '</span></button>';
@@ -2670,7 +2720,7 @@ Object.assign(window, {
   refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
   embedBack, embedToggleMax, openNativeLink,
   watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
-  linkedChildBusy,
+  agentCallSession, agentActivityHtml,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

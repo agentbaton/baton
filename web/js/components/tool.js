@@ -249,7 +249,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   // `baton agent run|wait` (bridge/agent-cli.mjs): the agent it handed work to, the task and that agent's reply.
   // At the start of the command (after an optional `cd … &&` and env assignments), not quoted inside another one.
   const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait|stop)\b([\s\S]*)$/;
-  function renderAgentCall(cmd, result) {
+  function renderAgentCall(cmd, result, toolId) {
     const [, verb, rest] = cmd.match(AGENT_CALL);
     const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
     let out = null;
@@ -266,19 +266,23 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     }
     // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
     if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
-    const session = out?.session || option('session');
-    const runtime = out?.runtime || option('runtime') || (session.includes(':') ? session.slice(0, session.indexOf(':')) : 'claude');
+    const runtime = out?.runtime || option('runtime') || (option('session').includes(':') ? option('session').slice(0, option('session').indexOf(':')) : 'claude');
+    // A new run names its Session only when the command ends: until then it is the child the thread list shows (app.js).
+    const pending = verb === 'run' && result == null && !option('session');
+    const session = out?.session || option('session') || (pending && window.agentCallSession?.(toolId, runtime)) || '';
     const label = runtimeInfo(runtime).short;
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || '';
-    const known = session && window.linkedChildState?.(session); // updated from the thread list and approvals (app.js)
-    const live = known ?? (out?.status === 'running' ? 'Working…' : out && out.status !== 'completed' ? out.status.replace('_', ' ') : '');
-    const busy = session && window.linkedChildBusy?.(session) ? ' has-activity' : '';
     const heading = verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`;
     // In the header, on the right: visible while the card is collapsed.
     // A history page leaves the output out: then the Session is read from the details when tapped.
-    const open = session ? `<span class="agent-call-state${busy}" data-session="${esc(session)}" title="${esc(live).replace(/"/g, '&quot;')}">${esc(live)}</span><button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})">Open ›</button>`
-      : verb === 'run' && result?.content == null && result != null ? `<button type="button" class="agent-call-open" title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+    // History leaves a result's output out: then the Session is read from the details when tapped.
+    const target = session ? ` data-session="${esc(session)}"` : pending ? ` data-pending-runtime="${esc(runtime)}"` : '';
+    const open = target || (verb === 'run' && result?.content == null && result != null)
+      ? `<button type="button" class="agent-call-open"${target} title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+    // Under the header while the child runs: what it is doing now (app.js agentActivityHtml).
+    const live = target && verb !== 'stop' && (pending || out?.status !== 'completed')
+      ? `<div class="agent-call-activity"${target}>${session ? window.agentActivityHtml?.(session) || '' : ''}</div>` : '';
     return {
       agentCall: true,
       name: label,
@@ -287,14 +291,15 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       desc: task || session,
       status,
       actionHtml: open,
+      afterHeaderHtml: live,
       body: out?.reply ? `<div class="tool-value agent-call-reply assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(out.reply) : esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
       collapsible: (out?.reply || '').length > 500,
     };
   }
 
-  function renderBash(input, result) {
+  function renderBash(input, result, toolId) {
     const cmd = input.command || input.cmd || JSON.stringify(input);
-    if (AGENT_CALL.test(cmd)) return renderAgentCall(cmd, result);
+    if (AGENT_CALL.test(cmd)) return renderAgentCall(cmd, result, toolId);
     const actions = result?.codexCommandActions || input.codexCommandActions;
     const summary = codexCommandSummary(actions) || input.description || '';
     const elevated = input.sandbox_permissions === 'require_escalated';
@@ -1031,7 +1036,11 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   };
 
   window.openAgentCall = async function (button) {
+    const runtime = button.dataset.pendingRuntime;
     const toolId = button.closest('.tool-node')?.dataset.toolId;
+    const known = button.dataset.session || (runtime && window.agentCallSession?.(toolId, runtime));
+    if (known) return window.openLinkedSession(known);
+    if (runtime) return window.openAgentThreadsModal?.(); // the child is not listed yet
     if (!toolId || button.getAttribute('aria-busy') === 'true') return;
     button.setAttribute('aria-busy', 'true');
     let full = null;
@@ -1130,7 +1139,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const remoteDetails = editRemote || (toolResult?.truncated === true && !Object.hasOwn(toolResult, 'content'));
     const detailPolicy = window.getToolDetailPolicy(runtime);
     const requestedDetailsCollapsed = detailPolicy.enabled && !!options.collapsed;
-    const info = toolInfo(name, input, toolResult, runtime, editPending);
+    const info = toolInfo(name, input, toolResult, runtime, editPending, toolUse.id);
     const imagesHtml = resultImages(toolResult);
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
@@ -1186,13 +1195,13 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         ${statusHtml}
         ${info.actionHtml || ''}
       </div>
-      ${bodyHtml}${imagesHtml}`;
+      ${info.afterHeaderHtml || ''}${bodyHtml}${imagesHtml}`;
   };
 
-  function toolInfo(name, input, toolResult, runtime, editPending) {
+  function toolInfo(name, input, toolResult, runtime, editPending, toolId) {
     const codexMcp = runtime === 'codex' && codexMcpInfo(input, toolResult);
     const dispatchers = {
-      Bash: () => renderBash(input, toolResult),
+      Bash: () => renderBash(input, toolResult, toolId),
       Read: () => renderRead(input, toolResult),
       Edit: () => renderEdit(editPending ? { file_path: input.file_path } : input, toolResult),
       Write: () => renderWrite(input, toolResult),
