@@ -35,13 +35,13 @@ irm https://agentbaton.app/install.ps1 | iex
 #### 2. Descarga la App y conéctate
 
 <p align="center">
-  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/ios.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/ios.svg?v=c954bc1f" width="13.5%" alt="iOS: App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/ios-beta.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/ios-beta.svg?v=c954bc1f" width="13.5%" alt="iOS Beta: TestFlight"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/android.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/android.svg?v=c954bc1f" width="13.5%" alt="Android: Baton.apk"></picture></a>
-  <a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/harmonyos.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/harmonyos.svg?v=c954bc1f" width="13.5%" alt="HarmonyOS: instalación"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/macos.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/macos.svg?v=c954bc1f" width="13.5%" alt="macOS: Baton.dmg"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/windows.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/windows.svg?v=c954bc1f" width="13.5%" alt="Windows: Baton.exe"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/linux.svg?v=c954bc1f" width="23%"><img src="docs/assets/downloads/es/linux.svg?v=c954bc1f" width="13.5%" alt="Linux: Baton.deb"></picture></a>
+  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/ios.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/ios.svg?v=472903e2" width="13.5%" alt="iOS: App Store"></picture></a>
+  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/ios-beta.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/ios-beta.svg?v=472903e2" width="13.5%" alt="iOS Beta: TestFlight"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/android.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/android.svg?v=472903e2" width="13.5%" alt="Android: Baton.apk"></picture></a>
+  <a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/harmonyos.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/harmonyos.svg?v=472903e2" width="13.5%" alt="HarmonyOS: instalación"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/macos.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/macos.svg?v=472903e2" width="13.5%" alt="macOS: Baton.dmg"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/windows.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/windows.svg?v=472903e2" width="13.5%" alt="Windows: Baton.exe"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/es/linux.svg?v=472903e2" width="23%"><img src="docs/assets/downloads/es/linux.svg?v=472903e2" width="13.5%" alt="Linux: Baton.deb"></picture></a>
 </p>
 
 Escanea el código QR que muestra el Bridge o pega su **Start URL**.

@@ -29,7 +29,7 @@ const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvet
 // Two text sizes: a card on a desktop page is ~140 px wide; on a phone (~80 px, the SVG's own media query)
 // the text is enlarged. Each size is shared by all cards of a language: the largest at which its longest text
 // fits (estimated widths: CJK ≈ 1 em, Latin ≈ 0.6 em, bold 0.65 em).
-const SIZES = { t: [18, 23], a: [17, 22] };
+const SIZES = { t: [20, 23], a: [19, 22] };
 const textW = (t, size, bold) => [...t].reduce((w, ch) => w + size * (ch > '\u2e80' ? 1 : ch === ' ' ? 0.3 : bold ? 0.65 : 0.6), 0);
 const fit = (cls, i, k) => +Math.min(SIZES[cls][k], ...CARDS.map(c => SIZES[cls][k] * 140 / textW(c[i], SIZES[cls][k], cls === 't'))).toFixed(1);
 const STYLE = `.c{fill:#f6f8fa}.t{fill:#1f2328;font-size:${fit('t', 1, 0)}px}.a{fill:#0969da;font-size:${fit('a', 2, 0)}px}.i{fill:#1f2328}`
