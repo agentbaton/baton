@@ -558,12 +558,12 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-activity, .agent-thread-meta.live small { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .agent-call-activity { margin-top: 3px; font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
 /* The card's line is a light bar from the title's text to the card's right edge (as a running step in a CI log). */
-.agent-activity-box { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--surface-raised); }
+.agent-activity-box { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--surface-raised); }
 .agent-call-activity:empty { display: none; }
 /* A header with its › (the card has details): the same invisible › first, so the text still starts under the title's. */
 .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { content: '\203A'; visibility: hidden; margin-right: 2px; font-size: 13px; }
 html.native-mobile .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { font-size: 15px; }
-.agent-thread-meta.live small { gap: 4px; }
+.agent-thread-meta.live small { gap: 4px; align-items: baseline; } /* the tool name, its command and the time share one baseline */
 .agent-activity-indent { flex: 0 0 auto; display: inline-flex; visibility: hidden; }
 .agent-activity-text.needs { color: var(--warning); }
 .agent-call-activity b, .agent-thread-meta.live b { flex: 0 0 auto; color: var(--text-primary); font-weight: 600; }
