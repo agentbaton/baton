@@ -336,6 +336,7 @@ function windowsInstallScript(url, server, apiKey, name) {
     "Invoke-WebRequest -UseBasicParsing -Uri " + pkg + " -OutFile $archive",
     "$tar = Get-Command tar.exe -ErrorAction SilentlyContinue",
     "if (-not $tar) { throw 'tar.exe is required.' }",
+    "Remove-Item (Join-Path $dir 'release-key.mjs') -Force -ErrorAction SilentlyContinue", // a package from another server
     "& $tar.Source -xzf $archive -C $dir",
     "if ($LASTEXITCODE -ne 0) { throw 'Bridge package extraction failed.' }",
     "Remove-Item $archive -Force -ErrorAction SilentlyContinue",
@@ -494,6 +495,7 @@ export async function installScript({ headers }, apiKey, name, platform, presign
     nameBlock + '\n' +
     'NODE=$(command -v node)\n' +
     'mkdir -p "$DIR" && cd "$DIR"\n' +
+    'rm -f release-key.mjs\n' + // a package from another server: its key would refuse this one's updates
     'curl -sL "' + url + '" | tar xz 2>/dev/null\n' +
     'install_bridge_dependencies() {\n' +
     '  npm ci --omit=dev --include=optional --silent --no-audit --no-fund 2>/dev/null &&\n' +

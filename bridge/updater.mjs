@@ -1,8 +1,28 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
 import { claudeHookEndpoint } from './claude-hook.mjs';
+
+// The running Bridge's release-key.mjs (written by the deploy, scripts/sign-bridge.mjs) names the only key a new
+// package may be signed with, over its version and SHA-256. A Bridge without one (older, or a dev copy) takes it unsigned.
+const releaseKey = () => {
+  try { return fs.readFileSync(new URL('./release-key.mjs', import.meta.url), 'utf8').match(/RELEASE_KEY = '([\w+/=]+)'/)?.[1]; } catch { return null; }
+};
+const semantic = (version) => String(version).split('-')[0].split('.').map(Number);
+
+export function verifyPackage(archive, version, signature, current, key = releaseKey()) {
+  if (!key) return;
+  const [next, now] = [semantic(version), semantic(current)];
+  const differ = next.findIndex((n, i) => n !== now[i]);
+  if (differ >= 0 && next[differ] < now[differ]) throw new Error(`package ${version} is older than ${current}`);
+  const digest = crypto.createHash('sha256').update(archive).digest('hex');
+  const message = Buffer.from(`baton-bridge\n${version}\n${digest}`);
+  if (!signature || !crypto.verify(null, message, { key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }, Buffer.from(signature, 'base64'))) {
+    throw new Error('package is not signed with this Bridge\'s release key');
+  }
+}
 
 function removable(target) {
   try { fs.rmSync(target, { recursive: true, force: true }); } catch {}

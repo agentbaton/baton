@@ -10,7 +10,10 @@ import {
   cleanupUpdateWorkspace,
   createUpdateWorkspace,
   installStagedBridge,
+  verifyPackage,
 } from '../../bridge/updater.mjs';
+import { sha256, sign } from '../../scripts/sign-bridge.mjs';
+import { generateKeyPairSync } from 'node:crypto';
 import {
   findExecutable,
   installProductionDependencies,
@@ -239,4 +242,16 @@ test('staged update restores dependencies when the new directory cannot be insta
     fs.renameSync = renameSync;
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('updates must be signed with the running Bridge\'s release key, version not older', () => {
+  const [{ privateKey, publicKey }, other] = [generateKeyPairSync('ed25519'), generateKeyPairSync('ed25519').privateKey];
+  const key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), archive = Buffer.from('package');
+  const signed = (k, version) => sign(k.export({ type: 'pkcs8', format: 'pem' }), version, sha256(archive));
+  verifyPackage(archive, '2.1.0-a', signed(privateKey, '2.1.0-a'), '2.0.9-b', key);
+  assert.throws(() => verifyPackage(Buffer.from('packagE'), '2.1.0-a', signed(privateKey, '2.1.0-a'), '2.0.9-b', key));
+  assert.throws(() => verifyPackage(archive, '2.1.0-a', signed(other, '2.1.0-a'), '2.0.9-b', key));
+  assert.throws(() => verifyPackage(archive, '2.1.0-a', null, '2.0.9-b', key));
+  assert.throws(() => verifyPackage(archive, '2.0.8-a', signed(privateKey, '2.0.8-a'), '2.0.9-b', key), /older/);
+  verifyPackage(archive, '2.1.0-a', null, '2.0.9-b', null); // no release key yet: taken as before
 });
