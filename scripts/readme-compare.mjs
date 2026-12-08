@@ -11,6 +11,7 @@ const data = JSON.parse(readFileSync(dataPath, 'utf8'));
 // README rows, by the homepage's English row names.
 const ROWS = ['Live session sync', 'Auto-discovers all sessions', 'Phone ⇄ computer handoff', 'Approvals on the phone',
   'Push notifications', 'File preview', 'Localhost preview', 'End-to-end encryption', 'No sign-up', 'App size (macOS)'];
+const CORNER = { zh: '功能', en: 'Feature', es: 'Función' }[lang];
 const LEGEND = {
   zh: ['支持', '部分支持', '不支持'], en: ['Supported', 'Partly supported', 'Not supported'], es: ['Compatible', 'Parcial', 'No compatible'],
 }[lang];
@@ -63,6 +64,7 @@ function build(file, o) {
   const x = c => o.label + colW * c + colW / 2;
   const out = [`<rect class="c" x=".5" y=".5" width="${o.width - 1}" height="${top - 1}" rx="12"/>`,
     `<rect class="b" x="${o.label + 3}" y="4" width="${colW - 6}" height="${top - 8}" rx="9"/>`];
+  out.push(`<text class="h" x="${o.pad}" y="${head / 2 + 5}" font-size="${o.font}" font-weight="600">${CORNER}</text>`);
   data.names.forEach((name, c) => out.push(`<text class="${c ? 'h' : 't'}" x="${x(c)}" y="${head / 2 + 5}" font-size="${c ? o.font : o.font + 1}" font-weight="600" text-anchor="middle">${name}</text>`));
   rows.forEach(({ label, cells }, r) => {
     const y = head + r * o.row, mid = y + o.row / 2;
