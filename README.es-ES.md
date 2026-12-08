@@ -34,10 +34,15 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. Descarga la App y conéctate
 
-| iOS | iOS Beta | Android | HarmonyOS | macOS | Windows | Linux |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios_appstore.avif" width="72"><img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios.avif" width="72"><img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_android.avif" width="72"><img src="docs/assets/baton_android.avif" width="88" alt="Android"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/harmonyos.avif" width="72"><img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/macOS.avif" width="72"><img src="docs/assets/macOS.avif" width="88" alt="macOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/windows.avif" width="72"><img src="docs/assets/windows.avif" width="88" alt="Windows"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/linux.avif" width="72"><img src="docs/assets/linux.avif" width="88" alt="Linux"></picture> |
-| [App&nbsp;Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Compilar&nbsp;e&nbsp;instalar](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+<p align="center">
+  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="13.5%" alt="iOS: App Store"></picture></a>
+  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios-beta-en.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios-beta-en.svg?v=a2e0562c" width="13.5%" alt="iOS Beta: TestFlight"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="13.5%" alt="Android: Baton.apk"></picture></a>
+  <a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-es.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/harmonyos-es.svg?v=a2e0562c" width="13.5%" alt="HarmonyOS: instalación"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="13.5%" alt="macOS: Baton.dmg"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/windows.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/windows.svg?v=a2e0562c" width="13.5%" alt="Windows: Baton.exe"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/linux.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/linux.svg?v=a2e0562c" width="13.5%" alt="Linux: Baton.deb"></picture></a>
+</p>
 
 Escanea el código QR que muestra el Bridge o pega su **Start URL**.
 
@@ -70,15 +75,26 @@ Después, descarga la App indicada arriba y escanea el código QR o introduce la
 
 ---
 
+## Comparativa con herramientas similares
+
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/compare/compare-es-mobile.svg" width="460"><img src="docs/assets/compare/compare-es.svg" width="100%" alt="Baton frente a Orca, t3code, Herdr, Paseo y Happy: Baton admite Sessions en directo, detección de todas las Sessions, relevo móvil ⇄ ordenador, aprobaciones en el móvil, notificaciones push, vista previa de archivos y de localhost, cifrado de extremo a extremo y uso sin registro; instalador de macOS de 5,7 MB para Baton y de 26,4 a 266 MB para los demás"></picture>
+</p>
+
+Comparativa completa y la justificación de cada casilla en [agentbaton.app](https://agentbaton.app/#compare) (revisada en 2026-12).
+
+---
+
 ## Funcionalidades
 
 ### Funciones principales
 
 - **Agentes populares** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi y Grok Build, en una sola lista.
-- **Relevo en ambos sentidos** — las Sessions de tu ordenador llegan en directo al móvil, con su estado (en curso, necesita respuesta, terminada); crea proyectos y Sessions en el móvil y continúa en el ordenador.
-- **Aprobaciones y preguntas** — aprueba o rechaza llamadas a herramientas, responde preguntas y revisa planes desde el móvil.
-- **Notificaciones** — recibe un aviso cuando una Session termina o te necesita; tócalo para abrirla.
-- **Chat cifrado de extremo a extremo** — tu ordenador guarda el historial de chat; el relay reenvía los mensajes sin guardarlos.
+- **Relevo en ambos sentidos** — las Sessions de tu ordenador llegan en directo al móvil y ves de un vistazo cuáles están en curso, cuáles te necesitan y cuáles han terminado; las Sessions que abres en el móvil continúan en el ordenador.
+- **Aprobaciones desde el móvil** — aprueba o rechaza lo que quiere hacer un agente, responde a sus preguntas y confirma sus planes sin volver al ordenador.
+- **Avisos al terminar** — recibe una notificación cuando una tarea termina o te necesita; tócala para abrir esa Session.
+- **Agentes que delegan en agentes** — un agente puede pasar una tarea a otro, por ejemplo Claude Code escribe el código y Codex lo revisa, y el resultado vuelve solo.
+- **La seguridad, primero** — cifrado de extremo a extremo; tus conversaciones se quedan en tu ordenador y el relay solo las reenvía, sin guardarlas ni ver su contenido.
 
 ### Herramientas de desarrollo
 
@@ -86,10 +102,10 @@ Después, descarga la App indicada arriba y escanea el código QR o introduce la
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/project-files.avif" width="48%"><img src="docs/assets/showcase/project-files.avif" alt="Archivos del proyecto" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/git.avif" width="48%"><img src="docs/assets/showcase/git.avif" alt="Cambios de Git" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/terminal.avif" width="48%"><img src="docs/assets/showcase/terminal.avif" alt="Terminal móvil" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/remote-preview.avif" width="48%"><img src="docs/assets/showcase/remote-preview.avif" alt="Vista previa remota" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile-second.svg"><img src="docs/assets/showcase/tools-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **Archivos del proyecto** — explora el código fuente con resaltado de líneas, descarga o comparte archivos mediante las funciones nativas del sistema, y sube archivos, crea carpetas o arrastra archivos y carpetas desde el escritorio.
-- **Git** — revisa cambios, añade o retira archivos del área de preparación, descarta cambios, crea commits, envía cambios o publica una rama y explora el gráfico de ramas con diferencias históricas.
-- **Terminales** — hasta cinco sesiones de shell por proyecto, compartidas en directo entre dispositivos y restauradas al volver, con una barra de teclas móvil, un control de dirección que repite las pulsaciones al mantenerlo presionado y acelera cuanto más lo arrastras, y desplazamiento suave con inercia.
-- **Vista previa de localhost** — abre `http://localhost:3000` (o cualquier puerto local) del ordenador donde se ejecuta el Bridge dentro de la App nativa, tocando un enlace de la Session o introduciendo el puerto, sin SSH, reenvío de puertos ni exposición pública.
+- **Archivos del proyecto** — explora el código desde el móvil, descarga o comparte archivos y envía archivos a tu ordenador.
+- **Git** — mira qué ha cambiado, prepara cambios, crea commits, envíalos y explora el historial de ramas.
+- **Terminales** — ejecuta comandos desde el móvil. Hasta cinco por proyecto, el mismo terminal en el móvil y en el ordenador, con barra de teclas móvil.
+- **Vista previa de localhost** — abre en el móvil páginas que se ejecutan en tu ordenador, como `localhost:3000`, sin SSH, reenvío de puertos ni exposición pública.
 
 ### Visualización de contenido
 
@@ -97,57 +113,37 @@ Después, descarga la App indicada arriba y escanea el código QR o introduce la
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/permissions.avif" width="48%"><img src="docs/assets/showcase/permissions.avif" alt="Aprobación de permisos" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/mermaid.avif" width="48%"><img src="docs/assets/showcase/mermaid.avif" alt="Diagramas Mermaid" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/inline-html.avif" width="48%"><img src="docs/assets/showcase/inline-html.avif" alt="Vista previa de HTML integrado" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/file-preview.avif" width="48%"><img src="docs/assets/showcase/file-preview.avif" alt="Vista previa de archivos" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile-second.svg"><img src="docs/assets/showcase/rendering-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **Cronología de ejecución** — llamadas a herramientas y resultados plegables, con la salida completa disponible bajo demanda.
-- **Diferencias, Mermaid y LaTeX** — se muestran integrados mientras se recibe la respuesta; copia el código fuente y descarga como imágenes.
-- **HTML integrado en las conversaciones** — vistas previas interactivas que se pueden ampliar a pantalla completa sin perder su estado.
-- **Vista previa de archivos** — archivos Markdown, HTML, PDF, Office, imágenes y vídeos de proyectos o mensajes; las páginas HTML cargan sus CSS, scripts e imágenes con rutas relativas y se muestran completas sin un servidor local; las imágenes de los mensajes se muestran integradas y se pueden abrir a pantalla completa y ampliar con dos dedos.
+- **Cada paso a la vista** — qué herramientas ha usado el agente y qué ha obtenido; la salida larga se abre al tocarla.
+- **Diferencias, diagramas y fórmulas** — las diferencias de código, los diagramas Mermaid y las fórmulas LaTeX se muestran mientras se generan; cópialos o guárdalos como imagen.
+- **Páginas web que funcionan en el chat** — el HTML que escribe el agente es interactivo dentro de la conversación y se abre a pantalla completa.
+- **Vista previa de archivos** — Markdown, HTML, PDF, Office, imágenes y vídeos se abren directamente en el móvil.
 
 ### Rápido, estable y ligero
 
-- **Experiencia de App nativa** — la pantalla de inicio nativa da paso sin interrupciones a las pantallas de carga de cada etapa, sin destellos blancos; al deslizar desde el borde para volver, se revela la página anterior.
-- **Temas claro y oscuro** — elige Sistema, Claro u Oscuro en Ajustes; la interfaz, el código, los diagramas y la apariencia nativa cambian juntos.
-- **Tamaño de página ajustable** — cambia el tamaño de letra en el móvil o usa los atajos de zoom en el escritorio; la elección se conserva entre páginas y al reiniciar la App.
-- **Pantallas grandes y plegables** — en escritorio, iPad y iPhone Duo, el terminal, los archivos del proyecto, Git y las vistas previas se acoplan junto al chat; un plegable abierto los divide por la bisagra.
-- **Carga instantánea** — las listas, el historial y los datos del proyecto se abren desde la caché local y se actualizan en segundo plano.
-- **Transmisión en tiempo real** — las respuestas, el razonamiento y las llamadas a herramientas aparecen a medida que se generan.
-- **Entrega estable** — la transmisión ordenada, la reconexión automática y la cola de envíos mantienen la continuidad de las Sessions con redes móviles inestables y después de pasar la App a segundo plano.
-- **Apps ligeras** — paquetes nativos pequeños basados en Tauri, además de una App contenedora con ArkWeb para HarmonyOS NEXT.
-- **Bridge sin mantenimiento** — funciona de forma permanente en macOS, Linux y Windows, conecta varios ordenadores a una cuenta y se actualiza automáticamente.
+- **Se abre al instante** — las listas y el historial aparecen enseguida; las respuestas y el razonamiento se muestran a medida que se generan.
+- **Sin perder mensajes con mala conexión** — con cobertura intermitente en el metro, o al volver de segundo plano, los mensajes llegan completos y los pendientes se envían solos.
+- **Apps ligeras** — el instalador de macOS ocupa unos 6 MB; Apps para móvil, ordenador y HarmonyOS.
+- **Instalar y olvidarse** — el Bridge se inicia con macOS, Linux y Windows, se actualiza solo y conecta varios ordenadores a una misma cuenta.
+- **Pantallas grandes y multitarea** — en ordenadores, iPad y plegables, el terminal, los archivos y Git se colocan junto al chat; pestañas en macOS; temas claro y oscuro y tamaño de letra ajustable.
 
 ### Más funciones
 
-- **Interviene en cualquier momento** — envía mensajes mientras el agente trabaja o interrumpe un turno en curso.
-- **Comandos con barra y Skills** — autocompletado con `/` de los comandos integrados y personalizados de cada agente, Skills y prompts guardados.
-- **Subagentes** — los subagentes se agrupan bajo su Session principal, con estado en directo.
-- **Agentes en segundo plano de Claude** — inícialos de forma remota y sigue su progreso después de desconectarte.
-- **Entrada de archivos, imágenes y voz** — adjunta archivos, arrastra archivos o imágenes en el escritorio, envía imágenes comprimidas y dicta mensajes en iOS.
-- **Borradores de Session** — conserva el texto y los archivos adjuntos ya subidos al cambiar de Session o volver a abrir la App en el mismo dispositivo.
-- **Gestión de Sessions** — cambia el nombre de las Sessions mediante su entorno nativo y mantén pulsado para seleccionar y eliminar varias Sessions o proyectos, con la opción de eliminar también sus archivos locales.
-- **Emparejamiento y dispositivos** — añade ordenadores y teléfonos con un código QR, elimina un dispositivo (lo que sustituye la frase de recuperación) y recupera tu cuenta con una frase de recuperación.
-- **Rotación de la clave API** — cambia la clave API con `--rotate-key` y conserva los datos existentes.
-- **Pestañas en macOS** — trabaja en varias Sessions mediante pestañas independientes.
-- **Estadísticas de uso de Claude** — consulta el estado, la configuración, los límites de uso, el historial de tokens y los gráficos de uso de modelos.
+- **Comandos con barra y Skills** — escribe `/` para completar los comandos, Skills y prompts guardados de cada agente.
+- **Subagentes y agentes en segundo plano** — los subagentes se agrupan bajo su Session principal con su progreso en directo; inicia y sigue los agentes en segundo plano de Claude desde el móvil.
+- **Archivos, imágenes y voz** — adjunta archivos e imágenes y dicta en iOS; los mensajes y adjuntos sin enviar se guardan como borrador.
+- **Uso de Claude** — límites de uso, consumo de tokens y uso por modelo.
 
 ---
 
 ## Arquitectura
 
-```
-┌────────────────┐               ┌──────────────────────┐               ┌──────────────────┐
-│     Bridge     │ ◀────WS─────▶ │        Relay         │ ◀────WS─────▶ │     App/Web      │
-│ (local hosts)  │               │ API Gateway + Lambda │               │  (phone/desktop) │
-└────────────────┘               └──────────┬───────────┘               └──────────────────┘
-                                            │
-                                            ▼
-                                 ┌──────────────────────┐
-                                 │ accounts + devices,  │
-                                 │ file transfer area   │
-                                 └──────────────────────┘
-```
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop)"></picture>
+</p>
 
-- El **Bridge** descubre las Sessions de los agentes, normaliza sus eventos, conserva las relaciones entre agentes principales y subagentes y gestiona el control local de agentes, los archivos del proyecto, los comandos de Git y los procesos de terminal.
-- El **Relay** autentica los dispositivos de una misma cuenta y retransmite sus mensajes cifrados de extremo a extremo; solo guarda los registros de cuentas, dispositivos y tokens (las Sessions permanecen en tu ordenador) y una zona temporal de tránsito de archivos.
-- La **App/Web** carga el historial en caché, se suscribe a las actualizaciones de las Sessions y los agentes raíz, agrupa los hilos anidados bajo la Session principal y envía las acciones del usuario al entorno local correspondiente.
+- El **Bridge** se ejecuta en tu ordenador: lee las Sessions de cada agente y se encarga por ti de los mensajes, las aprobaciones, los archivos, Git y los terminales.
+- El **Relay** solo reenvía mensajes cifrados entre tus dispositivos; aparte de los registros de cuentas y dispositivos no guarda nada, y los archivos solo pasan por él.
+- La **App/Web** muestra tus Sessions, envía tus acciones y guarda una caché local para abrirse más rápido la próxima vez.
 
 ---
 
