@@ -1,4 +1,4 @@
-import { state } from '../state.js';
+import { state, threadProject } from '../state.js';
 import { requestWsRpc } from '../ws-rpc.js';
 import { showCenteredModal, hideCenteredModal } from './modal-viewport.js';
 import { setButtonLoading } from './loading.js';
@@ -9,7 +9,7 @@ export function openSessionRename(sessionId) {
   if (document.getElementById('sessionRenameModal')) return;
   const target = {
     device: state.appState.device,
-    projectHash: state.appState.project.hash,
+    projectHash: threadProject(sessionId),
     sessionId,
   };
   const previousFocus = document.activeElement;

@@ -4,7 +4,7 @@ import './theme.js';
 // lazily by globals.js -> loadViewerLibs(), triggered after the inline shell renders
 // the device list. Diff rendering stays deferred until an Edit is expanded.
 
-import './state.js';
+import { EMBED } from './state.js';
 import './api.js';
 import { showToast } from './components/toast.js';
 import { onDeviceOnline, request } from './v2/direct-transport.js';
@@ -33,8 +33,10 @@ import { initMobileNotifications } from './mobile-notifications.js';
 initMacosZoom();
 initPageZoomShortcuts();
 initMacosTabs();
-initSystemBack();
-void initMobileNotifications();
+if (!EMBED) {
+  initSystemBack();
+  void initMobileNotifications();
+}
 
 // Replay any clicks queued by the inline shell before app.js was ready.
 if (Array.isArray(window.__navQueue)) {

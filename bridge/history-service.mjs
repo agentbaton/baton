@@ -139,7 +139,8 @@ export class HistoryService {
     for (const link of depth < 3 ? agentLinks.childrenOf(row.project, sessionId) : []) {
       if (!(catalog.byProject.get(link.childProject) || []).some((r) => r.sessionId === link.child)) continue;
       const [first, ...rest] = (await this.threads({ sessionId: link.child, depth: depth + 1 })).threads;
-      if (first) items.push({ ...first, threadKind: 'subagent', parentSessionId: sessionId, linked: true }, ...rest);
+      const own = link.childProject !== row.project ? { projectHash: link.childProject } : {};
+      if (first) items.push({ ...first, ...own, threadKind: 'subagent', parentSessionId: sessionId, linked: true }, ...rest.map((t) => ({ ...own, ...t })));
     }
     return { rootSessionId: sessionId, threads: orderThreads(items, sessionId).map(threadFields) };
   }
@@ -183,6 +184,7 @@ function threadFields(item) {
       agentDepth: item.agentDepth || 1 });
   }
   if (item.linked) thread.linked = true; // a `baton agent run` child, not the runtime's own subagent
+  if (item.projectHash) thread.projectHash = item.projectHash; // another project (`run --worktree`)
   return thread;
 }
 

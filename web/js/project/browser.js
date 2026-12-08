@@ -1,4 +1,4 @@
-import { state } from '../state.js';
+import { EMBED, state } from '../state.js';
 import {
   readProjectDataCache,
   writeProjectDataCache,
@@ -145,7 +145,7 @@ function saveProjectFilesView(scrollTop = projectFilesContent().scrollTop) {
     open: state.projectFilesOpen,
   };
   var serialized = JSON.stringify(savedProjectFilesView);
-  if (serialized === serializedProjectFilesView) return;
+  if (serialized === serializedProjectFilesView || EMBED) return; // embed: sessionStorage is the parent page's
   serializedProjectFilesView = serialized;
   try {
     sessionStorage.setItem(PROJECT_FILES_VIEW_KEY, serialized);
@@ -789,7 +789,7 @@ Object.assign(window, {
 
 queueMicrotask(function () {
   if (state.appState.project) window.updateBreadcrumb?.();
-  if (state.appState.device) restoreProjectFilesView();
+  if (state.appState.device && !EMBED) restoreProjectFilesView();
 });
 
 // A kept browser follows the page: its saved view.
