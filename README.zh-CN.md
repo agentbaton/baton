@@ -72,20 +72,11 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 ## 与同类工具对比
 
-| | Baton | Orca | t3code | Herdr | Paseo | Happy |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 会话实时同步 | ✔ | — | — | — | — | — |
-| 自动发现所有会话 | ✔ | ◐ | ◐ | — | ◐ | — |
-| 手机 ⇄ 电脑接力 | ✔ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| 手机审批 | ✔ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| 推送通知 | ✔ | ✔ | ◐ | — | ✔ | ◐ |
-| 文件预览 | ✔ | ◐ | ◐ | — | ◐ | ◐ |
-| 本地端口预览 | ✔ | ◐ | ✔ | — | ◐ | ✔ |
-| 端到端加密 | ✔ | ✔ | ◐ | ✔ | ◐ | ✔ |
-| 免注册 | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ |
-| 安装包大小（macOS） | 5.7 MB | 266 MB | 236 MB | 26.4 MB | 204 MB | 144 MB |
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/compare/compare-zh-mobile.svg" width="460"><img src="docs/assets/compare/compare-zh.svg" width="100%" alt="Baton 与 Orca、t3code、Herdr、Paseo、Happy 对比：会话实时同步、自动发现所有会话、手机 ⇄ 电脑接力、手机审批、推送通知、文件预览、本地端口预览、端到端加密、免注册，Baton 全部支持；macOS 安装包 Baton 5.7 MB，其他为 26.4–266 MB"></picture>
+</p>
 
-✔ 支持 · ◐ 部分支持 · — 不支持。完整对比见 [agentbaton.app](https://agentbaton.app/#compare)（2026-12 核对）。
+完整对比及每项依据见 [agentbaton.app](https://agentbaton.app/#compare)（2026-12 核对）。
 
 ---
 
