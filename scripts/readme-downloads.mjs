@@ -29,10 +29,10 @@ const W = 150, H = 160, ICON = 96, TOP = 34;
 // Platform icons are cropped to what they draw (source pixels: x, y, w, h) and sized by eye against the
 // QR codes' ~80 px of modules, solid shapes smaller; `r` rounds the HarmonyOS tile out of its white square.
 const FIT = {
-  harmonyos: { box: [15, 15, 270, 270], size: 78, r: 14 },
+  harmonyos: { box: [15, 15, 270, 270], size: 70, r: 13 },
   macOS: { box: [15, 8, 266, 291], size: 84 },
   windows: { box: [28, 37, 244, 245], size: 72 },
-  linux: { box: [34, 12, 232, 276], size: 84 },
+  linux: { box: [34, 12, 232, 276], size: 76 },
 };
 const esc = s => s.replace(/&/g, '&amp;');
 const cx = W / 2, cy = TOP + ICON / 2;
