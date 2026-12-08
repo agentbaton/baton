@@ -267,22 +267,23 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
     if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
     const runtime = out?.runtime || option('runtime') || (option('session').includes(':') ? option('session').slice(0, option('session').indexOf(':')) : 'claude');
+    const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     // A new run names its Session only when the command ends: until then it is the child the thread list shows (app.js).
     const pending = verb === 'run' && result == null && !option('session');
-    const session = out?.session || option('session') || (pending && window.agentCallSession?.(toolId, runtime)) || '';
-    if (result == null && session) window.watchAgentCall?.(toolId, session); // its progress shows while the command runs
+    // Still running: no result yet, or one that returned at its timeout (history pages leave the output out: not running).
+    const running = result == null || (!!out && out.status !== 'completed' && !out.error);
+    const session = out?.session || option('session') || (pending && window.agentCallSession?.(toolId, runtime, task)) || '';
+    if (running && session) window.watchAgentCall?.(toolId, session); // its progress shows while the command runs
     const label = runtimeInfo(runtime).short;
-    const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || '';
     const heading = verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`;
     // In the header, on the right: visible while the card is collapsed.
     // A history page leaves the output out: then the Session is read from the details when tapped.
-    // History leaves a result's output out: then the Session is read from the details when tapped.
     const target = session ? ` data-session="${esc(session)}"` : pending ? ` data-pending-runtime="${esc(runtime)}"` : '';
     const open = target || (verb === 'run' && result?.content == null && result != null)
       ? `<button type="button" class="agent-call-open"${target} title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
     // Under the header while the child runs: what it is doing now (app.js agentActivityHtml).
-    const live = target && verb !== 'stop' && (pending || out?.status !== 'completed')
+    const live = target && verb !== 'stop' && running
       ? `<div class="agent-call-activity"${target}>${session ? window.agentActivityHtml?.(session) || '' : ''}</div>` : '';
     return {
       agentCall: true,

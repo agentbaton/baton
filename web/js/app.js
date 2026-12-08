@@ -765,8 +765,8 @@ function watchAgentCall(toolId, sessionId) {
   queueMicrotask(watchLinkedChildren); // after the card is in the page
 }
 function watchLinkedChildren() {
-  agentCallsRunning.forEach(function (_, toolId) {
-    if (!document.querySelector('.tool-node[data-tool-id="' + CSS.escape(toolId) + '"]')) agentCallsRunning.delete(toolId);
+  agentCallsRunning.forEach(function (_, toolId) { // gone, or its command returned (no progress line any more)
+    if (!document.querySelector('.tool-node[data-tool-id="' + CSS.escape(toolId) + '"] .agent-call-activity')) agentCallsRunning.delete(toolId);
   });
   var running = new Set(agentCallsRunning.values());
   var children = (state.sessionThreads || []).filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
@@ -798,18 +798,23 @@ function linkedChildText(sessionId) {
   var status = linkedChildState.get(sessionId);
   return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…';
 }
-// A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets the oldest
-// running linked child of that runtime under this Session that no other card has.
+// A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets a running linked
+// child of that runtime under this Session that no other card has, the one titled by its task, else the least
+// recently active (the thread list is newest first).
 var agentCallClaims = new Map(); // tool id → child sessionId
-function agentCallSession(toolId, runtime) {
+var agentCallTasks = new Map(); // tool id → its task, for the claim made once the child is listed
+function agentCallSession(toolId, runtime, task) {
   if (!toolId) return '';
   if (agentCallClaims.has(toolId)) return agentCallClaims.get(toolId);
+  if (task) agentCallTasks.set(toolId, task);
   var claimed = new Set(agentCallClaims.values());
   document.querySelectorAll('.agent-call-open[data-session]').forEach(function (el) { claimed.add(el.dataset.session); });
-  var child = (state.sessionThreads || []).find(function (t) {
+  var free = (state.sessionThreads || []).filter(function (t) {
     return t.linked && t.parentSessionId === state.wsSessionId && (t.runtime || 'claude') === runtime
       && t.status !== 'completed' && !claimed.has(t.sessionId);
   });
+  var head = (agentCallTasks.get(toolId) || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  var child = (head && free.find(function (t) { return (t.preview || '').replace(/\s+/g, ' ').startsWith(head); })) || free[free.length - 1];
   if (!child) return '';
   agentCallClaims.set(toolId, child.sessionId);
   return child.sessionId;
@@ -820,7 +825,7 @@ function agentActivityHtml(sessionId, inList) {
   if (!text) return '';
   var needs = text === 'needs input';
   var cut = needs ? -1 : text.indexOf(' · ');
-  var body = needs ? '<span class="agent-activity-text needs">Needs input · tap Open to answer</span>'
+  var body = needs ? '<span class="agent-activity-text needs">' + (inList ? 'Needs input' : 'Needs input · tap Open to answer') + '</span>'
     : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
     : '<span class="agent-activity-text">' + esc(text) + '</span>';
   // The card's line starts where its title's text does (an invisible copy of the runtime icon, at any icon size);
@@ -863,7 +868,7 @@ function setLinkedChildActivity(sessionId, activity) {
   });
   syncAgentActivityClock();
   var modal = document.getElementById('agentThreadsModal');
-  if (modal && modal.style.display !== 'none') renderAgentThreadsModal(); // its row's second line and badge
+  if (modal?.classList.contains('open')) renderAgentThreadsModal(); // its row's second line and badge
 }
 
 async function refreshSessionThreads() {
