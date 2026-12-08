@@ -30,7 +30,9 @@ async function deleteCodexHistory(sessionId, projectHash, context, ownsLiveSessi
     .filter(({ cwd, repositoryUrl }) => {
       if (typeof cwd !== 'string' || !cwd) return false;
       if (!projects.has(cwd)) {
-        projects.set(cwd, projectHashCandidatesFromCwd(projectCwdFromCwd(sessionIndex.codexProjectCwd(cwd, repositoryUrl))));
+        // Plus the project the list shows: it was resolved while a since-deleted git worktree still existed.
+        projects.set(cwd, [...projectHashCandidatesFromCwd(projectCwdFromCwd(sessionIndex.codexProjectCwd(cwd, repositoryUrl))),
+          sessionIndex.cwdProjects.get(cwd)]);
       }
       return projects.get(cwd).includes(projectHash);
     }).map((file) => file.id));

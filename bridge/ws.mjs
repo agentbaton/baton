@@ -2211,11 +2211,31 @@ function createProject(rawPath, asAgent) {
   }
 }
 
+// The Sessions plus every Session they (or the projects' Sessions) started with `baton agent run`, in any project.
+function withLinkedChildren(sessionIds, projectHashes, catalog, links) {
+  const ids = new Set(sessionIds);
+  const projects = new Set(projectHashes);
+  const projectOf = new Map(catalog.roots.map((row) => [row.sessionId, row.project]));
+  const queue = [...ids].map((id) => [projectOf.get(id), id])
+    .concat(projectHashes.flatMap((ph) => (catalog.byProject.get(ph) || []).map((row) => [ph, row.sessionId])));
+  for (let i = 0; i < queue.length; i++) {
+    const [project, id] = queue[i];
+    for (const { child, childProject } of project ? links.childrenOf(project, id) : []) {
+      if (ids.has(child) || projects.has(childProject)) continue;
+      ids.add(child);
+      queue.push([childProject, child]);
+    }
+  }
+  return ids;
+}
+
 // Delete original runtime history when requested by the app.
 export async function handleDeleteFiles(msg, {
   context = { watermarks: synced, pool: _pool },
   adapters = runtimeAdapters,
   send = wsSend,
+  catalog,
+  links = agentLinks,
 } = {}) {
   let skippedReadOnly = 0;
   let deletedSessions = 0;
@@ -2240,7 +2260,7 @@ export async function handleDeleteFiles(msg, {
     }
   }
   try {
-    for (const sid of msg.sessionIds || []) {
+    for (const sid of withLinkedChildren(msg.sessionIds || [], msg.projectHashes || [], catalog || sessionIndex.catalog(), links)) {
       const identity = parseStorageSessionId(sid);
       const adapter = adapters.find((item) => item.runtime === identity.runtime);
       // Some harnesses delete a Session another client is using; the Bridge refuses first.

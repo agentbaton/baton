@@ -11,6 +11,7 @@ import { codexRuntime } from '../../bridge/codex-runtime.mjs';
 import { discoverCodexHistory, discoverCodexSessions } from '../../bridge/codex-session.mjs';
 import { handleDeleteFiles } from '../../bridge/ws.mjs';
 import { projectHashFromCwd } from '../../bridge/session-identity.mjs';
+import { sessionIndex } from '../../bridge/session-index.mjs';
 
 const rootId = '11111111-1111-4111-8111-111111111111';
 const childId = '22222222-2222-4222-8222-222222222222';
@@ -351,4 +352,24 @@ test('projects and their runtimes are deleted concurrently; a failing runtime fa
   } });
   const result = await deleteHistoryFiles({ projectHashes: ['p1', 'p2'] }, {}, [adapter('a'), adapter('b')]);
   assert.deepEqual([peak, result.deletedProjects, result.errors], [4, 1, ['b: History files could not be deleted']]);
+});
+
+test('Codex deletes by the listed project after its git worktree was removed', async (t) => {
+  const home = fixture(t);
+  const file = writeCodex(home, '/removed-worktree/x', rootId);
+  sessionIndex.cwdProjects.set('/removed-worktree/x', '-repo-x');
+  t.after(() => sessionIndex.cwdProjects.delete('/removed-worktree/x'));
+  assert.equal((await deleteHistoryFiles({ projectHashes: ['-repo-x'] }, { codexHomes: [home] })).ok, true);
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('Sessions started with baton agent run are deleted with their caller, across projects', async () => {
+  const deleted = [];
+  const adapter = { runtime: 'claude', features: { deleteHistory: true }, deleteSessionHistory: (id) => deleted.push(id),
+    deleteProjectHistory: () => true };
+  const kids = { [rootId]: [{ child: childId, childProject: 'B' }], [childId]: [{ child: nestedId, childProject: 'C' }], [otherId]: [{ child: '55555555-5555-4555-8555-555555555555', childProject: 'P' }] };
+  const catalog = { roots: [{ sessionId: rootId, project: 'A' }], byProject: new Map([['P', [{ sessionId: otherId }]]]) };
+  await handleDeleteFiles({ sessionIds: [rootId], projectHashes: ['P'] }, { context: {}, adapters: [adapter], send: () => {}, catalog,
+    links: { childrenOf: (_project, id) => kids[id] || [] } });
+  assert.deepEqual(deleted, [rootId, childId, nestedId]);
 });
