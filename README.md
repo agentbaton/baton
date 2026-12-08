@@ -137,18 +137,9 @@ Full comparison and the evidence for each cell at [agentbaton.app](https://agent
 
 ## Architecture
 
-```
-┌────────────────┐               ┌──────────────────────┐               ┌──────────────────┐
-│     Bridge     │ ◀────WS─────▶ │        Relay         │ ◀────WS─────▶ │     App/Web      │
-│ (local hosts)  │               │ API Gateway + Lambda │               │  (phone/desktop) │
-└────────────────┘               └──────────┬───────────┘               └──────────────────┘
-                                            │
-                                            ▼
-                                 ┌──────────────────────┐
-                                 │ accounts + devices,  │
-                                 │ file transfer area   │
-                                 └──────────────────────┘
-```
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop); Relay → accounts + devices, file transfer area"></picture>
+</p>
 
 - **Bridge** runs on your computer: it reads each agent's sessions and carries out messages, approvals, files, Git and terminals for you.
 - **Relay** only forwards encrypted messages between your devices; apart from account and device records it stores nothing, and files only pass through it.

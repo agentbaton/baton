@@ -137,18 +137,9 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 ## 架构
 
-```
-┌────────────────┐               ┌──────────────────────┐               ┌──────────────────┐
-│     Bridge     │ ◀────WS─────▶ │        Relay         │ ◀────WS─────▶ │     App/Web      │
-│ (local hosts)  │               │ API Gateway + Lambda │               │  (phone/desktop) │
-└────────────────┘               └──────────┬───────────┘               └──────────────────┘
-                                            │
-                                            ▼
-                                 ┌──────────────────────┐
-                                 │ accounts + devices,  │
-                                 │ file transfer area   │
-                                 └──────────────────────┘
-```
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop); Relay → accounts + devices, file transfer area"></picture>
+</p>
 
 - **Bridge** 运行在你的电脑上，读取各 Agent 的会话，替你执行发消息、审批、文件、Git 和终端操作。
 - **Relay（中继）** 只在你的设备之间转发加密消息，除了账户和设备记录不保存任何内容，文件也只是临时中转。

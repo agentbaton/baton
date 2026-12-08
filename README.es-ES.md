@@ -137,18 +137,9 @@ Comparativa completa y la justificación de cada casilla en [agentbaton.app](htt
 
 ## Arquitectura
 
-```
-┌────────────────┐               ┌──────────────────────┐               ┌──────────────────┐
-│     Bridge     │ ◀────WS─────▶ │        Relay         │ ◀────WS─────▶ │     App/Web      │
-│ (local hosts)  │               │ API Gateway + Lambda │               │  (phone/desktop) │
-└────────────────┘               └──────────┬───────────┘               └──────────────────┘
-                                            │
-                                            ▼
-                                 ┌──────────────────────┐
-                                 │ accounts + devices,  │
-                                 │ file transfer area   │
-                                 └──────────────────────┘
-```
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop); Relay → accounts + devices, file transfer area"></picture>
+</p>
 
 - El **Bridge** se ejecuta en tu ordenador: lee las Sessions de cada agente y se encarga por ti de los mensajes, las aprobaciones, los archivos, Git y los terminales.
 - El **Relay** solo reenvía mensajes cifrados entre tus dispositivos; aparte de los registros de cuentas y dispositivos no guarda nada, y los archivos solo pasan por él.
