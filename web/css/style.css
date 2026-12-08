@@ -563,7 +563,8 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 /* A header with its › (the card has details): the same invisible › first, so the text still starts under the title's. */
 .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { content: '\203A'; visibility: hidden; margin-right: 2px; font-size: 13px; }
 html.native-mobile .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { font-size: 15px; }
-.agent-thread-meta.live small { gap: 4px; align-items: baseline; } /* the tool name, its command and the time share one baseline */
+.agent-thread-meta.live, .agent-thread-meta.live small { align-items: baseline; } /* the tool name, its command and the time share one baseline */
+.agent-thread-meta.live small { gap: 4px; }
 .agent-activity-indent { flex: 0 0 auto; display: inline-flex; visibility: hidden; }
 .agent-activity-text.needs { color: var(--warning); }
 .agent-call-activity b, .agent-thread-meta.live b { flex: 0 0 auto; color: var(--text-primary); font-weight: 600; }
