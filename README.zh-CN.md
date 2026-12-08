@@ -35,13 +35,13 @@ irm https://agentbaton.app/install.ps1 | iex
 #### 2. 下载 App 并连接
 
 <p align="center">
-  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/ios.svg?v=c83077d5" width="13.5%" alt="iOS：App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios-beta.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/ios-beta.svg?v=c83077d5" width="13.5%" alt="iOS 测试版：TestFlight"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/android.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/android.svg?v=c83077d5" width="13.5%" alt="Android：Baton.apk"></picture></a>
-  <a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/harmonyos.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/harmonyos.svg?v=c83077d5" width="13.5%" alt="HarmonyOS：构建与安装"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/macos.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/macos.svg?v=c83077d5" width="13.5%" alt="macOS：Baton.dmg"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/windows.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/windows.svg?v=c83077d5" width="13.5%" alt="Windows：Baton.exe"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/linux.svg?v=c83077d5" width="23%"><img src="docs/assets/downloads/zh/linux.svg?v=c83077d5" width="13.5%" alt="Linux：Baton.deb"></picture></a>
+  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/ios.svg?v=c92fad59" width="13.5%" alt="iOS：App Store"></picture></a>
+  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/ios-beta.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/ios-beta.svg?v=c92fad59" width="13.5%" alt="iOS 测试版：TestFlight"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/android.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/android.svg?v=c92fad59" width="13.5%" alt="Android：Baton.apk"></picture></a>
+  <a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/harmonyos.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/harmonyos.svg?v=c92fad59" width="13.5%" alt="HarmonyOS：构建与安装"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/macos.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/macos.svg?v=c92fad59" width="13.5%" alt="macOS：Baton.dmg"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/windows.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/windows.svg?v=c92fad59" width="13.5%" alt="Windows：Baton.exe"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/zh/linux.svg?v=c92fad59" width="23%"><img src="docs/assets/downloads/zh/linux.svg?v=c92fad59" width="13.5%" alt="Linux：Baton.deb"></picture></a>
 </p>
 
 扫描 Bridge 显示的二维码，或粘贴 **Start URL** 连接。
