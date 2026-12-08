@@ -138,7 +138,7 @@ Comparativa completa y la justificación de cada casilla en [agentbaton.app](htt
 ## Arquitectura
 
 <p align="center">
-  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop); Relay → accounts + devices, file transfer area"></picture>
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop)"></picture>
 </p>
 
 - El **Bridge** se ejecuta en tu ordenador: lee las Sessions de cada agente y se encarga por ti de los mensajes, las aprobaciones, los archivos, Git y los terminales.

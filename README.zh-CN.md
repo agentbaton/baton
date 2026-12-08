@@ -138,7 +138,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 ## 架构
 
 <p align="center">
-  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop); Relay → accounts + devices, file transfer area"></picture>
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/architecture-mobile.svg" width="460"><img src="docs/assets/architecture.svg" width="100%" alt="Bridge (local hosts) ⇄ WS ⇄ Relay (API Gateway + Lambda) ⇄ WS ⇄ App/Web (phone/desktop)"></picture>
 </p>
 
 - **Bridge** 运行在你的电脑上，读取各 Agent 的会话，替你执行发消息、审批、文件、Git 和终端操作。
