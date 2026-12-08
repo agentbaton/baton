@@ -242,6 +242,8 @@ Done:
   turn after the last `idle` row (and running `!cmd` rows) are unstable. One row per block, like Claude's JSONL
   (`<msgId>#b:<toolId|t0|r0>`, results `<msgId>#r:<toolId>`), live and in history; a tool row goes out at `tool.called`. Baton prompts carry
   `metadata.baton.turnId` → nativeId `live:user:<turnId>`; files Baton attached are not shown twice.
+  OpenCode 2.4 keeps an assistant message's blocks in `session_part` (by `ordinal`) and leaves `data.content` empty: rows
+  read them from there (`withParts`); the history epoch carries a `parts.` prefix so Apps reload pages cached before.
 - The watcher (`fs.watch` on db/-wal, busy + pending) reports root status changes (external turns get
   `localIdleSec`) and pushes rows other clients wrote; rows of a Baton turn come from the service events.
   Busy that neither Baton, the service (`/api/session/active`) nor a non-service opencode process on that
