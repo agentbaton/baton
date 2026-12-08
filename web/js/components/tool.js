@@ -297,9 +297,19 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     };
   }
 
+  // The command a `bash -lc '…'` / `/bin/bash -lc "…"` wrapper runs (Codex's app-server reports commands so).
+  function shellInner(cmd) {
+    const arg = /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+([\s\S]+)$/.exec(cmd.trim())?.[1];
+    if (!arg) return cmd;
+    if (/^'(?:[^']|'\\'')*'$/.test(arg)) return arg.slice(1, -1).replace(/'\\''/g, "'");
+    if (/^"(?:[^"\\]|\\.)*"$/.test(arg)) return arg.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
+    return /['"]/.test(arg) ? cmd : arg;
+  }
+
   function renderBash(input, result, toolId) {
     const cmd = input.command || input.cmd || JSON.stringify(input);
-    if (AGENT_CALL.test(cmd)) return renderAgentCall(cmd, result, toolId);
+    const inner = shellInner(cmd);
+    if (AGENT_CALL.test(inner)) return renderAgentCall(inner, result, toolId);
     const actions = result?.codexCommandActions || input.codexCommandActions;
     const summary = codexCommandSummary(actions) || input.description || '';
     const elevated = input.sandbox_permissions === 'require_escalated';
@@ -1230,8 +1240,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const name = toolUse.name || 'Tool';
     if (!toolUse.input) return /^mcp__.+?__(.+)$/.exec(name)?.[1] || name;
     const cmd = name === 'Bash' && String(toolUse.input.command || toolUse.input.cmd || '').trim();
-    const inner = cmd && /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+(?:'([^']*)'|"([^"]*)"|([^'"]+))$/.exec(cmd);
-    const shell = inner ? inner[1] ?? inner[2] ?? inner[3] : cmd;
+    const shell = cmd && shellInner(cmd);
     if (shell) return AGENT_CALL.test(shell) ? renderAgentCall(shell, null).activity : 'Bash · ' + shell;
     const info = toolInfo(name, toolUse.input, null, runtime, true);
     return [info.name, info.desc].filter(Boolean).join(' · ');
