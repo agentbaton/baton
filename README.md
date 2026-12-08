@@ -34,10 +34,15 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. Get the App and connect
 
-| iOS | iOS Beta | Android | HarmonyOS | macOS | Windows | Linux |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios_appstore.avif" width="72"><img src="docs/assets/baton_ios_appstore.avif" width="88" alt="iOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_ios.avif" width="72"><img src="docs/assets/baton_ios.avif" width="88" alt="iOS Beta"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/baton_android.avif" width="72"><img src="docs/assets/baton_android.avif" width="88" alt="Android"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/harmonyos.avif" width="72"><img src="docs/assets/harmonyos.avif" width="88" alt="HarmonyOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/macOS.avif" width="72"><img src="docs/assets/macOS.avif" width="88" alt="macOS"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/windows.avif" width="72"><img src="docs/assets/windows.avif" width="88" alt="Windows"></picture> | <picture><source media="(max-width: 600px)" srcset="docs/assets/linux.avif" width="72"><img src="docs/assets/linux.avif" width="88" alt="Linux"></picture> |
-| [App&nbsp;Store](https://apps.apple.com/app/id6801868004) | [TestFlight](https://testflight.apple.com/join/2HqQHD22) | [Baton.apk](https://dl.agentbaton.app/Baton.apk) | [Build&nbsp;&amp;&nbsp;install](harmony/README.md) | [Baton.dmg](https://dl.agentbaton.app/Baton.dmg) | [Baton.exe](https://dl.agentbaton.app/Baton.exe) | [Baton.deb](https://dl.agentbaton.app/Baton.deb) |
+<p align="center">
+  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/ios.svg" width="23%"><img src="docs/assets/downloads/en/ios.svg" width="13.5%" alt="iOS: App Store"></picture></a>
+  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/ios-beta.svg" width="23%"><img src="docs/assets/downloads/en/ios-beta.svg" width="13.5%" alt="iOS Beta: TestFlight"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/android.svg" width="23%"><img src="docs/assets/downloads/en/android.svg" width="13.5%" alt="Android: Baton.apk"></picture></a>
+  <a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/harmonyos.svg" width="23%"><img src="docs/assets/downloads/en/harmonyos.svg" width="13.5%" alt="HarmonyOS: Build & install"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/macos.svg" width="23%"><img src="docs/assets/downloads/en/macos.svg" width="13.5%" alt="macOS: Baton.dmg"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/windows.svg" width="23%"><img src="docs/assets/downloads/en/windows.svg" width="13.5%" alt="Windows: Baton.exe"></picture></a>
+  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/en/linux.svg" width="23%"><img src="docs/assets/downloads/en/linux.svg" width="13.5%" alt="Linux: Baton.deb"></picture></a>
+</p>
 
 Scan the QR code shown by Bridge, or paste its **Start URL**.
 
@@ -70,15 +75,26 @@ Then get the App above and scan the QR code or input the Start URL.
 
 ---
 
+## How Baton compares
+
+<p align="center">
+  <picture><source media="(max-width: 600px)" srcset="docs/assets/compare/compare-en-mobile.svg" width="460"><img src="docs/assets/compare/compare-en.svg" width="100%" alt="Baton compared with Orca, t3code, Herdr, Paseo and Happy: Baton supports live session sync, auto-discovery of all sessions, phone ⇄ computer handoff, approvals on the phone, push notifications, file preview, localhost preview, end-to-end encryption and no sign-up; macOS installer 5.7 MB for Baton, 26.4–266 MB for the others"></picture>
+</p>
+
+Full comparison and the evidence for each cell at [agentbaton.app](https://agentbaton.app/#compare) (checked 2026-12).
+
+---
+
 ## Features
 
 ### Core
 
-- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build, all in one list
-- **Two-way handoff** — sessions on your computer stream live to your phone, with running / needs input / done status; start projects and sessions on your phone and carry on at your computer
-- **Approvals and questions** — approve or deny tool calls, answer questions and review plans from your phone
-- **Notifications** — get an alert when a session finishes or needs you; tap to open it
-- **End-to-end encrypted chat** — your computer stores your chat history; the relay forwards messages without storing them
+- **Popular agents** — Claude Code, Codex, DeepSeek Harness, Antigravity, OpenCode, Hermes, Kiro, Pi and Grok Build, all in one list.
+- **Two-way handoff** — sessions on your computer stream live to your phone, so you see at a glance which are running, which need you and which are done; sessions you start on your phone carry on at your computer.
+- **Approvals on your phone** — approve or deny what an agent wants to do, answer its questions and confirm its plans without going back to your desk.
+- **Alerts when done** — get a notification when a task finishes or needs you; tap to open that session.
+- **Agents run agents** — let one agent hand a task to another, e.g. Claude Code writes the code and Codex reviews it, and the result comes back on its own.
+- **Security first** — end-to-end encrypted; your conversations stay on your computer, and the relay forwards them without storing them or seeing their content.
 
 ### Developer tools
 
@@ -86,10 +102,10 @@ Then get the App above and scan the QR code or input the Start URL.
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/project-files.avif" width="48%"><img src="docs/assets/showcase/project-files.avif" alt="Project files" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/git.avif" width="48%"><img src="docs/assets/showcase/git.avif" alt="Git changes" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/terminal.avif" width="48%"><img src="docs/assets/showcase/terminal.avif" alt="Mobile terminal" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/remote-preview.avif" width="48%"><img src="docs/assets/showcase/remote-preview.avif" alt="Remote preview" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/tools-mobile-second.svg"><img src="docs/assets/showcase/tools-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **Project files** — browse source with line highlighting, download or share files natively, and upload files, create folders or drag files and folders in from the desktop
-- **Git** — review changes, stage / unstage / discard files, commit, push or publish a branch, and browse a branch graph with historical diffs
-- **Terminals** — up to five shells per project, shared live across devices and restored when you return, with a mobile keybar, a long-press arrow joystick that auto-repeats faster the farther you drag, and smooth momentum scrolling
-- **Localhost previews** — open the Bridge machine's `http://localhost:3000` (or any local port) inside the native App by tapping a session link or entering the port, with no SSH, port forwarding, or public exposure
+- **Project files** — browse source on your phone, download or share files, and send files to your computer.
+- **Git** — see what changed, stage, commit and push, and browse branch history.
+- **Terminals** — run commands right from your phone. Up to five per project, the same terminal on phone and computer, with a mobile keybar.
+- **Localhost previews** — open pages running on your computer, such as `localhost:3000`, on your phone, with no SSH, port forwarding or public exposure.
 
 ### Rich rendering
 
@@ -97,36 +113,25 @@ Then get the App above and scan the QR code or input the Start URL.
   <picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/permissions.avif" width="48%"><img src="docs/assets/showcase/permissions.avif" alt="Permission approvals" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/mermaid.avif" width="48%"><img src="docs/assets/showcase/mermaid.avif" alt="Mermaid diagrams" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile.svg" width="100%"><img src="docs/assets/showcase/empty.svg" alt="" width="1%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/inline-html.avif" width="48%"><img src="docs/assets/showcase/inline-html.avif" alt="Inline HTML preview" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/empty.svg" width="2%" height="0"><img src="docs/assets/showcase/empty.svg" alt="" width="1%" height="0"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/file-preview.avif" width="48%"><img src="docs/assets/showcase/file-preview.avif" alt="File preview" width="24%"></picture><picture><source media="(max-width: 600px)" srcset="docs/assets/showcase/rendering-mobile-second.svg"><img src="docs/assets/showcase/rendering-desktop.svg" alt="" width="100%"></picture>
 </p>
 
-- **Execution timeline** — collapsible tool calls and results, with full output loaded on demand
-- **Diffs, Mermaid, and LaTeX** — rendered inline while streaming; copy source and download as images
-- **Inline HTML in conversations** — interactive previews, expandable to full screen without losing their state
-- **File previews** — Markdown, HTML, PDF, Office, image, and video files from projects or messages; HTML pages load their relative CSS, scripts, and images, so they render fully without a local server; images in messages display inline and open full screen with pinch-to-zoom
+- **Every step in view** — see which tools the agent called and what came back; long output opens on tap.
+- **Diffs, diagrams and math** — code diffs, Mermaid diagrams and LaTeX render as they stream; copy them or save them as images.
+- **Web pages that work in chat** — HTML the agent writes is interactive right in the conversation and opens full screen.
+- **File previews** — Markdown, HTML, PDF, Office, images and video open right on your phone.
 
 ### Fast, stable, lightweight
 
-- **Native-like App** — the native splash hands off seamlessly to matching skeleton screens at every stage with no white flash, and edge-swipe back reveals the previous page underneath
-- **Light and dark themes** — choose System, Light, or Dark in Settings; the interface, code, diagrams, and native app appearance update together
-- **Adjustable page size** — change font size on mobile or use desktop zoom shortcuts; your choice persists across pages and app restarts
-- **Large screens and folds** — on desktops, iPads and iPhone Duo, Terminal, Files, Git and previews dock beside the chat; an open fold splits the two along the hinge
-- **Instant loading** — lists, history, and project data open from local page caches, then refresh in the background
-- **Real-time streaming** — responses, thinking, and tool calls appear as they are generated
-- **Stable delivery** — ordered streaming, automatic reconnect, and queued sends keep sessions intact on flaky mobile networks and after backgrounding the App
-- **Lightweight Apps** — small Tauri-based native packages, plus an ArkWeb shell for HarmonyOS NEXT
-- **Zero-maintenance Bridge** — runs always-on across macOS, Linux, and Windows, connects multiple computers to one account, and updates itself
+- **Opens instantly** — lists and history show at once; replies and thinking appear as they are generated.
+- **Nothing lost on a bad network** — with patchy signal on the subway, or after switching away and back, messages stay complete and unsent ones go out on their own.
+- **Small Apps** — the macOS installer is about 6 MB; Apps for phones, computers and HarmonyOS.
+- **Set up once** — Bridge starts with macOS, Linux and Windows, updates itself, and connects several computers to one account.
+- **Big screens and multitasking** — on computers, iPads and foldables, Terminal, Files and Git sit beside the chat; tabs on macOS; light and dark themes and adjustable font size.
 
 ### More
 
-- **Steer running sessions** — send follow-ups mid-turn or interrupt a running turn
-- **Slash commands and Skills** — `/` autocomplete for each agent's built-in and custom commands, Skills, and saved prompts
-- **Subagents** — subagents grouped under their main session, with live status
-- **Claude background agents** — start them remotely and keep following them after you detach
-- **File, image, and voice input** — attach files, drag and drop files or images on desktop, send compressed images, and dictate messages on iOS
-- **Session drafts** — keep text and uploaded attachments when switching sessions or reopening the App on the same device
-- **Session management** — rename sessions through their native runtime, and long-press to multi-select and delete sessions or projects, optionally removing their local files
-- **Pairing and devices** — add computers and phones by QR code, remove a device (which replaces the recovery phrase), and recover your account with a recovery phrase
-- **API key rotation** — rotate the API key with `--rotate-key` while preserving existing data
-- **macOS tabs** — work on multiple sessions in independent tabs
-- **Claude usage insights** — status, settings, rate limits, token history, and model usage charts
+- **Slash commands and Skills** — type `/` to complete each agent's commands, Skills and saved prompts.
+- **Subagents and background agents** — subagents sit under their main session with live progress; start and follow Claude background agents from your phone.
+- **Files, images and voice** — attach files and images, dictate on iOS; unsent messages and attachments are kept as drafts.
+- **Claude usage** — rate limits, token usage and usage per model.
 
 ---
 
@@ -145,9 +150,9 @@ Then get the App above and scan the QR code or input the Start URL.
                                  └──────────────────────┘
 ```
 
-- **Bridge** discovers agent sessions, normalizes their events, preserves main/subagent relationships, and handles local agent control, project files, Git commands, and terminal processes.
-- **Relay** authenticates the devices of one account and forwards their end-to-end encrypted messages; it keeps only account, device and token records (sessions stay on your computer) and a temporary transfer area for files.
-- **App/Web** loads cached history, subscribes to session and root-agent updates, aggregates nested threads under the main session, and routes user actions back to the correct local runtime.
+- **Bridge** runs on your computer: it reads each agent's sessions and carries out messages, approvals, files, Git and terminals for you.
+- **Relay** only forwards encrypted messages between your devices; apart from account and device records it stores nothing, and files only pass through it.
+- **App/Web** shows your sessions, sends your actions, and keeps a local cache so it opens faster next time.
 
 ---
 

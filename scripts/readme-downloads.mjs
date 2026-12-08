@@ -9,7 +9,7 @@ const lang = process.argv[2] || 'zh';
 const T = {
   zh: { beta: 'iOS 测试版', harmony: '构建与安装' },
   en: { beta: 'iOS Beta', harmony: 'Build & install' },
-  es: { beta: 'iOS Beta', harmony: 'Compilar e instalar' },
+  es: { beta: 'iOS Beta', harmony: 'Instalación' },
 }[lang];
 const CARDS = [
   ['ios', 'iOS', 'App Store', 'baton_ios_appstore'],
@@ -21,10 +21,15 @@ const CARDS = [
   ['linux', 'Linux', 'Baton.deb', 'linux'],
 ];
 const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
-// On a phone each card is ~80 px wide; the SVG's own media query enlarges its text then.
-const STYLE = `.t{fill:#1f2328;font-size:16px}.a{fill:#0969da;font-size:15px}`
-  + `@media (prefers-color-scheme: dark){.t{fill:#f0f6fc}.a{fill:#4493f8}}`
-  + `@media (max-width: 120px){.t{font-size:21px}.a{font-size:20px}}`;
+// Cards show 80–120 px wide (13.5 % of the page, 23 % on a phone), so the text is sized for that. Text too wide
+// for the card is scaled down (estimated widths: CJK ≈ 1 em, Latin ≈ 0.6 em).
+const SIZES = { t: 21, a: 20 };
+const textW = (t, size) => [...t].reduce((w, ch) => w + size * (ch > '\u2e80' ? 1 : ch === ' ' ? 0.3 : 0.6), 0);
+const style = (title, link) => {
+  const px = (t, cls) => +Math.min(SIZES[cls], SIZES[cls] * (W - 12) / textW(t, SIZES[cls])).toFixed(1);
+  return `.t{fill:#1f2328;font-size:${px(title, 't')}px}.a{fill:#0969da;font-size:${px(link, 'a')}px}`
+    + `@media (prefers-color-scheme: dark){.t{fill:#f0f6fc}.a{fill:#4493f8}}`;
+};
 const W = 150, H = 160, ICON = 96, TOP = 34;
 // Platform icons are cropped to what they draw (source pixels: x, y, w, h) and sized by eye against the
 // QR codes' ~80 px of modules, solid shapes smaller; `r` rounds the HarmonyOS tile out of its white square.
@@ -53,7 +58,7 @@ for (const [file, title, link, image] of CARDS) {
   const data = readFileSync(new URL(`../docs/assets/${image}.avif`, import.meta.url)).toString('base64');
   writeFileSync(new URL(`../docs/assets/downloads/${lang}/${file}.svg`, import.meta.url),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}">`
-    + `<style>${STYLE}</style>`
+    + `<style>${style(title, link)}</style>`
     + `<text class="t" x="${W / 2}" y="20" font-weight="600" text-anchor="middle">${esc(title)}</text>`
     + media(image, data)
     + `<text class="a" x="${W / 2}" y="${TOP + ICON + 22}" text-anchor="middle">${esc(link)}</text></svg>\n`);
