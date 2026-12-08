@@ -73,6 +73,8 @@ Then get the App above and scan the QR code or input the Start URL.
 
 </details>
 
+---
+
 ## How Baton compares
 
 <p align="center">
