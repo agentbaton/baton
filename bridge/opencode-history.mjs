@@ -25,7 +25,8 @@ export class OpenCodeReader {
   }
 
   update() { return this.index.update(); }
-  get epoch() { return this.index.epoch; }
+  // `parts.`: pages cached before rows read session_part (OpenCode 2.4) lacked its blocks; a new epoch makes Apps reload them.
+  get epoch() { return this.index.epoch && `parts.${this.index.epoch}`; }
 
   // Rows of the turn after the last idle row, and running `!cmd` rows, are still updated in place.
   stableLine() {
