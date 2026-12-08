@@ -789,7 +789,7 @@ function agentCallSession(toolId, runtime) {
   return child.sessionId;
 }
 // One line under the title's text: 'Bash' + the command (or 'Writing…'), then the time since it started.
-function agentActivityHtml(sessionId, withClock) {
+function agentActivityHtml(sessionId, inList) {
   var text = linkedChildText(sessionId);
   if (!text) return '';
   var needs = text === 'needs input';
@@ -797,9 +797,11 @@ function agentActivityHtml(sessionId, withClock) {
   var body = needs ? '<span class="agent-activity-text needs">Needs input · tap Open to answer</span>'
     : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
     : '<span class="agent-activity-text">' + esc(text) + '</span>';
-  // An invisible copy of the title's runtime icon: the text starts where the title's text does, at any icon size.
+  // The card's line starts where its title's text does (an invisible copy of the runtime icon, at any icon size);
+  // the Agents list's line replaces the row's meta line, at the row's left edge.
+  if (inList) return body;
   return '<span class="agent-activity-indent" aria-hidden="true">' + runtimeIcon(sessionId) + '</span>' + body
-    + (withClock === false ? '' : '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>');
+    + '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>';
 }
 var agentActivityStart = new Map(); // child sessionId → when this page first saw it running
 var agentActivityTimer = 0;
@@ -975,7 +977,7 @@ function renderAgentThreadsModal() {
     }
     var selected = thread.sessionId === state.activeThreadId;
     // A running linked child shows what it is doing instead (its title stays).
-    var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, false) : '';
+    var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, true) : '';
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
     var mainRuntime = byId.get(state.rootSessionId)?.runtime;
     // Every child shows whose it is: another runtime's Session or the root runtime's own subagent.

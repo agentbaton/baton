@@ -554,11 +554,11 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .tool-header .agent-call-open { margin: 0 0 0 auto; padding: 0 8px; line-height: 19px; flex-shrink: 0; } /* keeps the row 21px: text on the dot */
 .agent-call-name { white-space: nowrap; }
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
-/* What a running child does (app.js agentActivityHtml): under the title's text. */
+/* What a running child does (app.js agentActivityHtml): on the card under the title's text, in the Agents list as its meta line. */
 .agent-call-activity, .agent-thread-meta.live small { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .agent-call-activity { font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
 .agent-call-activity:empty { display: none; }
-.agent-thread-meta.live small { gap: 5px; }
+.agent-thread-meta.live small { gap: 4px; }
 .agent-activity-indent { flex: 0 0 auto; display: inline-flex; visibility: hidden; }
 .agent-activity-text.needs { color: var(--warning); }
 .agent-call-activity b, .agent-thread-meta.live b { flex: 0 0 auto; color: var(--text-primary); font-weight: 600; }
