@@ -70,7 +70,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 ---
 
-## 和同类工具比一比
+## 与同类工具对比
 
 | | Baton | Orca | t3code | Herdr | Paseo | Happy |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
