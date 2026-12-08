@@ -19,9 +19,11 @@ const nestedId = '33333333-3333-4333-8333-333333333333';
 const otherId = '44444444-4444-4444-8444-444444444444';
 const runningInfo = { projects: new Set(), sessions: new Set() };
 
-async function deleteHistoryFiles(request, context = {}, adapters) {
+async function deleteHistoryFiles(request, context = {}, adapters, options = {}) {
   let sent;
   await handleDeleteFiles(request, {
+    catalog: async () => ({ roots: [], byProject: new Map() }),
+    ...options,
     context: {
       createCodexClient: () => ({ request: async () => {}, stop: async () => {} }),
       ...context,
@@ -319,7 +321,7 @@ test('unexpected dispatch failures still stop native clients and send a final re
   };
   await handleDeleteFiles({
     sessionIds: [`codex:${rootId}`, { toString() { throw new Error('invalid ID'); } }],
-  }, { context, adapters: [adapter], send: (result) => sent.push(result) });
+  }, { context, adapters: [adapter], send: (result) => sent.push(result), catalog: async () => ({ roots: [], byProject: new Map() }) });
   assert.equal(stopped, true);
   assert.equal(sent.at(-1).ok, false);
   assert.match(sent.at(-1).error, /invalid ID/);
@@ -357,19 +359,19 @@ test('projects and their runtimes are deleted concurrently; a failing runtime fa
 test('Codex deletes by the listed project after its git worktree was removed', async (t) => {
   const home = fixture(t);
   const file = writeCodex(home, '/removed-worktree/x', rootId);
-  sessionIndex.cwdProjects.set('/removed-worktree/x', '-repo-x');
-  t.after(() => sessionIndex.cwdProjects.delete('/removed-worktree/x'));
+  sessionIndex.records.set('listed', { runtime: 'codex', id: rootId, view: { project: '-repo-x' } });
+  t.after(() => sessionIndex.records.delete('listed'));
   assert.equal((await deleteHistoryFiles({ projectHashes: ['-repo-x'] }, { codexHomes: [home] })).ok, true);
   assert.equal(fs.existsSync(file), false);
 });
 
-test('Sessions started with baton agent run are deleted with their caller, across projects', async () => {
+test('Sessions started with baton agent run are deleted before their caller; one that stays keeps it', async () => {
   const deleted = [];
-  const adapter = { runtime: 'claude', features: { deleteHistory: true }, deleteSessionHistory: (id) => deleted.push(id),
+  const adapter = { runtime: 'claude', features: { deleteHistory: true }, deleteSessionHistory: (id) => id !== otherId && deleted.push(id),
     deleteProjectHistory: () => true };
-  const kids = { [rootId]: [{ child: childId, childProject: 'B' }], [childId]: [{ child: nestedId, childProject: 'C' }], [otherId]: [{ child: '55555555-5555-4555-8555-555555555555', childProject: 'P' }] };
-  const catalog = { roots: [{ sessionId: rootId, project: 'A' }], byProject: new Map([['P', [{ sessionId: otherId }]]]) };
-  await handleDeleteFiles({ sessionIds: [rootId], projectHashes: ['P'] }, { context: {}, adapters: [adapter], send: () => {}, catalog,
+  const kids = { [rootId]: [{ child: childId, childProject: 'B' }], [childId]: [{ child: nestedId, childProject: 'C' }], P: [{ child: otherId, childProject: 'D' }] };
+  const catalog = async () => ({ roots: [{ sessionId: rootId, project: 'A' }], byProject: new Map([['P', [{ sessionId: 'P' }]]]) });
+  const result = await deleteHistoryFiles({ sessionIds: [rootId], projectHashes: ['P'] }, {}, [adapter], { catalog,
     links: { childrenOf: (_project, id) => kids[id] || [] } });
-  assert.deepEqual(deleted, [rootId, childId, nestedId]);
+  assert.deepEqual([deleted, result.deletedProjects], [[nestedId, childId, rootId], 0]);
 });

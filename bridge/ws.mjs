@@ -2211,22 +2211,25 @@ function createProject(rawPath, asAgent) {
   }
 }
 
-// The Sessions plus every Session they (or the projects' Sessions) started with `baton agent run`, in any project.
-function withLinkedChildren(sessionIds, projectHashes, catalog, links) {
-  const ids = new Set(sessionIds);
+// Caller → Sessions it started with `baton agent run` (agent links, any project and depth), for the requested
+// Sessions and the deleted projects' Sessions; children inside a deleted project are left to that deletion.
+function linkedChildren(sessionIds, projectHashes, catalog, links) {
   const projects = new Set(projectHashes);
+  const seen = new Set(sessionIds);
+  const kids = new Map();
   const projectOf = new Map(catalog.roots.map((row) => [row.sessionId, row.project]));
-  const queue = [...ids].map((id) => [projectOf.get(id), id])
+  const queue = sessionIds.map((id) => [projectOf.get(id), id])
     .concat(projectHashes.flatMap((ph) => (catalog.byProject.get(ph) || []).map((row) => [ph, row.sessionId])));
   for (let i = 0; i < queue.length; i++) {
     const [project, id] = queue[i];
     for (const { child, childProject } of project ? links.childrenOf(project, id) : []) {
-      if (ids.has(child) || projects.has(childProject)) continue;
-      ids.add(child);
+      if (seen.has(child) || projects.has(childProject)) continue;
+      seen.add(child);
+      kids.set(id, [...(kids.get(id) || []), child]);
       queue.push([childProject, child]);
     }
   }
-  return ids;
+  return { kids, rows: (ph) => (catalog.byProject.get(ph) || []).map((row) => row.sessionId) };
 }
 
 // Delete original runtime history when requested by the app.
@@ -2234,7 +2237,7 @@ export async function handleDeleteFiles(msg, {
   context = { watermarks: synced, pool: _pool },
   adapters = runtimeAdapters,
   send = wsSend,
-  catalog,
+  catalog = () => sessionIndex.readyPromise.then(() => sessionIndex.catalog()),
   links = agentLinks,
 } = {}) {
   let skippedReadOnly = 0;
@@ -2260,7 +2263,12 @@ export async function handleDeleteFiles(msg, {
     }
   }
   try {
-    for (const sid of withLinkedChildren(msg.sessionIds || [], msg.projectHashes || [], catalog || sessionIndex.catalog(), links)) {
+    const { kids, rows } = linkedChildren(msg.sessionIds || [], msg.projectHashes || [], await catalog(), links);
+    // Children go first; a child that stays keeps its caller, so deleting again finds both.
+    async function deleteSession(sid) {
+      let ok = true;
+      for (const child of kids.get(sid) || []) if (!await deleteSession(child)) ok = false;
+      if (!ok) return false;
       const identity = parseStorageSessionId(sid);
       const adapter = adapters.find((item) => item.runtime === identity.runtime);
       // Some harnesses delete a Session another client is using; the Bridge refuses first.
@@ -2268,15 +2276,20 @@ export async function handleDeleteFiles(msg, {
       if (interaction?.heldElsewhere && (interaction.isBusy(identity.nativeSessionId)
         || await interaction.heldElsewhere(identity.nativeSessionId))) {
         errors.push(`${adapter.runtime}: the Session is in use`);
-        continue;
+        return false;
       }
-      if (await remove(adapter, 'deleteSessionHistory', identity.nativeSessionId)) {
-        deletedSessions++;
-        _grants.forget(identity.sessionId);
-        _pool.sessionArgs.delete(identity.nativeSessionId);
-      }
+      if (!await remove(adapter, 'deleteSessionHistory', identity.nativeSessionId)) return false;
+      deletedSessions++;
+      _grants.forget(identity.sessionId);
+      _pool.sessionArgs.delete(identity.nativeSessionId);
+      return true;
     }
-    await Promise.all((msg.projectHashes || []).map(async (ph) => {
+    for (const sid of msg.sessionIds || []) await deleteSession(sid);
+    const kept = new Set();
+    for (const ph of msg.projectHashes || []) {
+      for (const sid of rows(ph)) for (const child of kids.get(sid) || []) if (!await deleteSession(child)) kept.add(ph);
+    }
+    await Promise.all((msg.projectHashes || []).filter((ph) => !kept.has(ph)).map(async (ph) => {
       const results = await Promise.all(adapters.map((adapter) => remove(adapter, 'deleteProjectHistory', ph)));
       if (results.every(Boolean)) deletedProjects++;
     }));
