@@ -1,6 +1,6 @@
 [package]
 name = "baton"
-version = "2.0.2"
+version = "2.0.3"
 description = "Baton - Monitor and control local agent sessions from anywhere"
 authors = ["xiaoweii"]
 edition = "2021"
