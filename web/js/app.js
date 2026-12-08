@@ -755,11 +755,29 @@ window.addEventListener('resize', function () {
 // their cards show their state. Also run when the open Session changes within the same thread list.
 var linkedChildState = new Map(); // sessionId → '' | 'running' | 'needs input'
 var linkedChildActivity = new Map(); // sessionId → what its live turn is doing ('Bash · npm test')
+// A card whose command still runs names a running child even when the thread list says Done: `run --session` adds
+// no thread, so no thread push tells this page the child runs again.
+var agentCallsRunning = new Map(); // tool id → child sessionId, until that child's turn ends
+var agentCallsEnded = new Set(); // tool ids whose child already ended (the card may render again before its result)
+function watchAgentCall(toolId, sessionId) {
+  if (!toolId || !sessionId || agentCallsEnded.has(toolId) || agentCallsRunning.has(toolId)) return;
+  agentCallsRunning.set(toolId, sessionId);
+  queueMicrotask(watchLinkedChildren); // after the card is in the page
+}
 function watchLinkedChildren() {
+  agentCallsRunning.forEach(function (_, toolId) {
+    if (!document.querySelector('.tool-node[data-tool-id="' + CSS.escape(toolId) + '"]')) agentCallsRunning.delete(toolId);
+  });
+  var running = new Set(agentCallsRunning.values());
   var children = (state.sessionThreads || []).filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
-  window.watchChildren?.(children.filter(function (t) { return t.status !== 'completed'; })
-    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; }));
-  children.forEach(function (t) { setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' ')); });
+  var watched = children.filter(function (t) { return t.status !== 'completed' || running.has(t.sessionId); })
+    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; });
+  running.forEach(function (id) { if (!watched.some(function (w) { return w[0] === id; })) watched.push([id, runtimeLabel(runtimeOf(id))]); });
+  window.watchChildren?.(watched);
+  children.forEach(function (t) {
+    if (!running.has(t.sessionId)) setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' '));
+  });
+  running.forEach(function (id) { if (!linkedChildState.get(id)) setLinkedChildState(id, 'running'); });
   document.querySelectorAll('[data-pending-runtime]:not([data-session])').forEach(function (el) {
     var session = agentCallSession(el.closest('.tool-node')?.dataset.toolId, el.dataset.pendingRuntime);
     if (!session) return;
@@ -819,7 +837,10 @@ function syncAgentActivityClock() {
 }
 function setLinkedChildState(sessionId, text) {
   linkedChildState.set(sessionId, text);
-  if (!text) agentActivityStart.delete(sessionId);
+  if (!text) {
+    agentActivityStart.delete(sessionId);
+    agentCallsRunning.forEach(function (id, toolId) { if (id === sessionId) { agentCallsRunning.delete(toolId); agentCallsEnded.add(toolId); } });
+  }
   setLinkedChildActivity(sessionId, text ? linkedChildActivity.get(sessionId) : '');
   // The Agents dot follows at once; the next thread list read confirms it.
   var thread = state.sessionThreads.find(function (t) { return t.sessionId === sessionId; });
@@ -2723,7 +2744,7 @@ Object.assign(window, {
   refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
   embedBack, embedToggleMax, openNativeLink,
   watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
-  agentCallSession, agentActivityHtml,
+  agentCallSession, agentActivityHtml, watchAgentCall,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

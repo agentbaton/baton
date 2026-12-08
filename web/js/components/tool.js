@@ -270,6 +270,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     // A new run names its Session only when the command ends: until then it is the child the thread list shows (app.js).
     const pending = verb === 'run' && result == null && !option('session');
     const session = out?.session || option('session') || (pending && window.agentCallSession?.(toolId, runtime)) || '';
+    if (result == null && session) window.watchAgentCall?.(toolId, session); // its progress shows while the command runs
     const label = runtimeInfo(runtime).short;
     const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
     const status = out?.error || '';
