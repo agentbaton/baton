@@ -39,6 +39,9 @@ their CLIs (such as \`codex\` or \`claude -p\`) yourself. Always use this comman
 "${cli}" agent list
 \`\`\`
 
+Run each of these as its own command, written out as above (no shell variables, nothing chained before or after it),
+so the user sees each hand-off in Baton.
+
 - Runtime ids: claude, codex, opencode, hermes, pi, dsh, kiro, agy, grok.
 - \`list\` shows the Sessions you started (session, runtime, status, title): use it when you lost a session id.
 - Add \`--worktree <name>\` only when the user asks for a separate worktree.
