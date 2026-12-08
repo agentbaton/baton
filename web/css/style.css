@@ -746,7 +746,9 @@ html[data-theme="light"] .d2h-info { background-color: var(--surface-info); }
     position: relative; width: 30px; height: 26px; padding: 0; border: 0; background: none;
   }
   /* A 36px round target, as the top bar's buttons, without making the row taller. */
-  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger { width: 36px; height: 36px; margin: -5px -3px; border-radius: 50%; }
+  body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger { width: 36px; height: 36px; margin: -5px 0; border-radius: 50%; }
+  /* The title row clips (truncation): room above and below for that circle, the row's height unchanged. */
+  body:not(.embed) .breadcrumb-nav:not(.expanded):has(.agent-thread-trigger) { padding-block: 8px; margin-block: -8px; }
   body:not(.embed) .breadcrumb-nav:not(.expanded) .agent-thread-trigger:active { background: var(--surface-raised); }
   body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label :is(.runtime-mark, .runtime-icon),
   body:not(.embed) .breadcrumb-nav:not(.expanded) .session-runtime-label .runtime-mark-mono::before {
