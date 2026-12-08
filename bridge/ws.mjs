@@ -2223,7 +2223,8 @@ function linkedChildren(sessionIds, projectHashes, catalog, links) {
   for (let i = 0; i < queue.length; i++) {
     const [project, id] = queue[i];
     for (const { child, childProject } of project ? links.childrenOf(project, id) : []) {
-      if (seen.has(child) || projects.has(childProject)) continue;
+      // Links are never rewritten: a child deleted before (or of a harness no longer installed) is not listed.
+      if (seen.has(child) || projects.has(childProject) || !(catalog.byProject.get(childProject) || []).some((row) => row.sessionId === child)) continue;
       seen.add(child);
       kids.set(id, [...(kids.get(id) || []), child]);
       queue.push([childProject, child]);

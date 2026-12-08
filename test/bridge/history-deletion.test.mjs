@@ -369,8 +369,9 @@ test('Sessions started with baton agent run are deleted before their caller; one
   const deleted = [];
   const adapter = { runtime: 'claude', features: { deleteHistory: true }, deleteSessionHistory: (id) => id !== otherId && deleted.push(id),
     deleteProjectHistory: () => true };
-  const kids = { [rootId]: [{ child: childId, childProject: 'B' }], [childId]: [{ child: nestedId, childProject: 'C' }], P: [{ child: otherId, childProject: 'D' }] };
-  const catalog = async () => ({ roots: [{ sessionId: rootId, project: 'A' }], byProject: new Map([['P', [{ sessionId: 'P' }]]]) });
+  const kids = { [rootId]: [{ child: 'gone', childProject: 'B' }, { child: childId, childProject: 'B' }], [childId]: [{ child: nestedId, childProject: 'C' }], P: [{ child: otherId, childProject: 'D' }] };
+  const byProject = new Map(Object.entries({ P: 'P', B: childId, C: nestedId, D: otherId }).map(([p, id]) => [p, [{ sessionId: id }]]));
+  const catalog = async () => ({ roots: [{ sessionId: rootId, project: 'A' }], byProject });
   const result = await deleteHistoryFiles({ sessionIds: [rootId], projectHashes: ['P'] }, {}, [adapter], { catalog,
     links: { childrenOf: (_project, id) => kids[id] || [] } });
   assert.deepEqual([deleted, result.deletedProjects], [[nestedId, childId, rootId], 0]);
