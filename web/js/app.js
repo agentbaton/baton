@@ -797,7 +797,8 @@ function agentActivityHtml(sessionId, withClock) {
   var body = needs ? '<span class="agent-activity-text">Needs input · tap Open to answer</span>'
     : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
     : '<span class="agent-activity-text">' + esc(text) + '</span>';
-  return '<span class="agent-activity-dot' + (needs ? ' needs' : '') + '" aria-hidden="true"><i></i></span>' + body
+  // An invisible copy of the title's runtime icon holds the dot, so it sits under the icon at any size.
+  return '<span class="agent-activity-dot' + (needs ? ' needs' : '') + '" aria-hidden="true">' + runtimeIcon(sessionId) + '<i></i></span>' + body
     + (withClock === false ? '' : '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>');
 }
 var agentActivityStart = new Map(); // child sessionId → when this page first saw it running

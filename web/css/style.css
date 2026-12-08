@@ -559,8 +559,9 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-call-activity { font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
 .agent-call-activity:empty { display: none; }
 .agent-thread-meta.live small { gap: 5px; }
-.agent-activity-dot { flex: 0 0 16px; display: flex; justify-content: center; }
-.agent-activity-dot i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+.agent-activity-dot { position: relative; flex: 0 0 auto; display: inline-flex; }
+.agent-activity-dot .runtime-mark { visibility: hidden; }
+.agent-activity-dot i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%; background: var(--success); transform: translate(-50%, -50%); }
 .agent-thread-meta .agent-activity-dot i { width: 6px; height: 6px; }
 .agent-activity-dot.needs i { background: var(--warning); }
 .agent-activity-dot.needs ~ .agent-activity-text { color: var(--warning); }
