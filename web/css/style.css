@@ -556,7 +556,9 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 .agent-thread-title strong .runtime-mark { margin-right: 5px; vertical-align: -3.5px; }
 /* What a running child does (app.js agentActivityHtml): on the card under the title's text, in the Agents list as its meta line. */
 .agent-call-activity, .agent-thread-meta.live small { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.agent-call-activity { font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
+.agent-call-activity { margin-top: 3px; font-size: 12.5px; line-height: 18px; color: var(--text-secondary); }
+/* The card's line is a light bar from the title's text to the card's right edge (as a running step in a CI log). */
+.agent-activity-box { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--surface-raised); }
 .agent-call-activity:empty { display: none; }
 /* A header with its › (the card has details): the same invisible › first, so the text still starts under the title's. */
 .tool-header:has(> .tool-detail-chevron) + .agent-call-activity::before { content: '\203A'; visibility: hidden; margin-right: 2px; font-size: 13px; }

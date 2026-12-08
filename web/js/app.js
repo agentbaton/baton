@@ -818,8 +818,8 @@ function agentActivityHtml(sessionId, inList) {
   // The card's line starts where its title's text does (an invisible copy of the runtime icon, at any icon size);
   // the Agents list's line replaces the row's meta line, at the row's left edge.
   if (inList) return body;
-  return '<span class="agent-activity-indent" aria-hidden="true">' + runtimeIcon(sessionId) + '</span>' + body
-    + '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time>';
+  return '<span class="agent-activity-indent" aria-hidden="true">' + runtimeIcon(sessionId) + '</span><span class="agent-activity-box">' + body
+    + '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time></span>';
 }
 var agentActivityStart = new Map(); // child sessionId → when this page first saw it running
 var agentActivityTimer = 0;
