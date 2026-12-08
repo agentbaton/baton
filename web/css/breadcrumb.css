@@ -141,3 +141,12 @@ html.native-mobile .path-breadcrumb-item {
 html.native-mobile .path-breadcrumb-separator {
   font-size: 15px;
 }
+/* index.html?embed=1 (an agent in the side panel): no top bar, only the title row. */
+body.embed > .top-bar, body.embed .breadcrumb-nav > :is(a, .breadcrumb-sep) { display: none; }
+/* As tall as the top bar (native: its band below the status bar). */
+body.embed #breadcrumb { align-items: center; box-sizing: border-box; min-height: 44px; padding-right: 8px; }
+html.native-mobile body.embed #breadcrumb { min-height: calc(var(--sat, env(safe-area-inset-top, 0px)) + 44px); padding-top: var(--sat, env(safe-area-inset-top, 0px)); padding-bottom: 0; }
+body.embed #breadcrumb .embed-back { width: 28px; height: 28px; flex-basis: 28px; font-size: 16px; }
+body.embed #breadcrumb .embed-max svg { width: 16px; height: 16px; }
+/* A narrow panel in a wide window: the composer keeps the wide-window spacing. */
+body.embed #input-bar { padding-bottom: 14px; }

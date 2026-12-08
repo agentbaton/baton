@@ -1,5 +1,5 @@
 // Fit mobile layout to the visual viewport throughout keyboard transitions.
-import { state } from './state.js';
+import { EMBED, state, threadProject } from './state.js';
 import { layoutPixels } from './page-zoom.js';
 import { copyButtonHtml, refreshMessageCopy } from './copy.js';
 import { attachmentPreviewText, attachmentRef, fileAttachmentHtml } from './components/attachment.js';
@@ -138,10 +138,11 @@ if (window.visualViewport && _isMobile) {
   var _webKitPans = false;
   // Split layouts (a docked tool, tabletop): the page must not pan as a whole, or the docked tool
   // leaves the screen; main.mm keeps the root still and hands over the keyboard's overlap instead.
+  // The agent panel (also maximized) and its frame count too: the parent hands the keyboard to the frame.
   var _split = false;
   var isSplit = function () {
     var body = document.body;
-    return (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
+    return EMBED || !!document.getElementById('linkedSessionPage') || (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
       || document.documentElement.dataset.fold === 'tabletop';
   };
   var syncSplit = function (force) {
@@ -150,15 +151,23 @@ if (window.visualViewport && _isMobile) {
     window.webkit?.messageHandlers?.batonSplit?.postMessage(_split);
   };
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(syncSplit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncSplit).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
     new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
   }
   syncSplit(true);
   // A page restored from the back-forward cache counts as a load for main.mm, which resets its state.
   window.addEventListener('pageshow', function (e) { if (e.persisted) syncSplit(true); });
   // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
+  // A keyboard for the panel's composer (focus in its frame) goes to the frame.
+  var _kbFrame = null, _frameKeyboard = 0;
   window.__batonKeyboard = function (overlap, duration) {
     if (!_split) return;
+    var focused = document.activeElement;
+    var frame = overlap > 0 ? (focused?.matches?.('#linkedSessionPage > iframe') ? focused : null) : _kbFrame;
+    if (_kbFrame && _kbFrame !== frame) _kbFrame.contentWindow?.postMessage({ type: 'baton-embed-keyboard', overlap: 0, duration }, location.origin);
+    if (frame) frame.contentWindow?.postMessage({ type: 'baton-embed-keyboard', overlap, duration }, location.origin);
+    _kbFrame = overlap > 0 ? frame : null;
+    if (frame) overlap = 0;
     var bar = document.getElementById('input-bar');
     // The composer's safe-area padding shrinks in the same animation, or it dips before rising.
     var ease = duration + 'ms ease-out';
@@ -176,12 +185,17 @@ if (window.visualViewport && _isMobile) {
   };
   var syncMobileViewport = function () {
     var vv = window.visualViewport;
+    // On iPad the frame's visualViewport keeps the size from before a rotation.
+    // The frame never shrinks for a keyboard (the parent forwards it), so its own height is the base.
+    if (EMBED) { vv = { width: window.innerWidth, height: window.innerHeight, offsetTop: 0 }; _vpBaseHeight = vv.height; }
     // A native page zoom or rotation changes viewport units, unlike a keyboard.
     if (vv.width !== _vpBaseWidth) {
       _vpBaseWidth = vv.width;
       _vpBaseHeight = Math.max(vv.height, window.innerHeight);
       _lastMobileViewportHeight = vv.height;
     }
+    // A keyboard handed to the frame leaves this page full height; the frame subtracts it itself.
+    vv = { width: vv.width, offsetTop: vv.offsetTop, height: _kbFrame?.isConnected ? _vpBaseHeight : vv.height - _frameKeyboard };
     var previousHeight = _lastMobileViewportHeight;
     var viewportShrinking = vv.height < previousHeight;
     var viewportGrowing = vv.height > previousHeight;
@@ -259,6 +273,16 @@ if (window.visualViewport && _isMobile) {
   };
   window.visualViewport.addEventListener('resize', syncMobileViewport);
   window.addEventListener('baton-page-zoom-change', syncMobileViewport);
+  if (EMBED) {
+    // The frame's visual viewport did not report a rotation on iPad; its window resize does.
+    window.addEventListener('resize', syncMobileViewport);
+    window.addEventListener('message', function (event) {
+      if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'baton-embed-keyboard') return;
+      _frameKeyboard = event.data.overlap;
+      window.__batonKeyboard(event.data.overlap, event.data.duration);
+      syncMobileViewport();
+    });
+  }
   if (_isIOS) window.visualViewport.addEventListener('scroll', syncMobileViewport);
   var messageInput = document.getElementById('msg-input');
   if (messageInput) {
@@ -580,6 +604,9 @@ var STALE_DROPPED = new Set(['messages', 'stream_turn_start', 'stream_block_star
 
 // Running `baton agent run` children of the open Session: only their approvals are shown here, labelled.
 var _watchedChildren = new Map(); // sessionId → runtime label
+// A child's pending prompt is pushed again on subscribe (after the panel that showed it closed).
+window.reannounceChildren = function () { _watchedChildren.forEach(function (_, id) { bridge.subscribe(_wsDevice, id); }); };
+
 function watchChildren(children) {
   var next = new Map(children);
   _watchedChildren.forEach(function (_, id) { if (!next.has(id)) bridge.unsubscribe(_wsDevice, id); });
@@ -629,8 +656,8 @@ function handleWsMessage(msg) {
       var waiting = msg.action === 'permission_request' ? 'needs input' : msg.action === 'permission_resolved' ? 'running' : '';
       if (waiting) window.setLinkedChildState?.(msg.sessionId, waiting);
       else childActivity(msg);
-      // The open Session's own prompt keeps the bar; the child's comes again on its next renewal.
-      if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.()) {
+      // The open Session's own prompt keeps the bar; a child shown in the panel asks there; others come again on renewal.
+      if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.() && !(window.panelSessions?.() || []).includes(msg.sessionId)) {
         showPermissionPrompt({ ...msg, childLabel: _watchedChildren.get(msg.sessionId) });
       } else if (msg.action === 'permission_resolved') window.resolvePermissionPrompt?.(msg.requestId);
       return;
@@ -2558,7 +2585,8 @@ var prewarmed = { key: '', at: 0 };
     resizeInputPreservingMessages();
     // Typing or a restored draft prewarms the turn's process: at once, then at most every 10 s (wsSessionId may lag a draft).
     var projectHash = state.appState.project && state.appState.project.hash;
-    var params = state.appState.session === '__new__' ? { projectHash: projectHash, runtime: state.appState.runtime } : { sessionId: state.activeThreadId || state.wsSessionId, projectHash: projectHash };
+    var threadId = state.activeThreadId || state.wsSessionId;
+    var params = state.appState.session === '__new__' ? { projectHash: projectHash, runtime: state.appState.runtime } : { sessionId: threadId, projectHash: threadProject(threadId) };
     var key = (params.sessionId || '') + ':' + params.projectHash + ':' + params.runtime;
     if (params.projectHash && el.value.trim() && (key !== prewarmed.key || Date.now() - prewarmed.at >= 10000)) {
       prewarmed = { key: key, at: Date.now() };
@@ -2635,7 +2663,7 @@ function doSend(fullText, displayText, images) {
     sendPayload = { action: 'send_message', projectHash: state.wsProjectHash, requestId: state.wsRequestId, turnId: msgId, previousTurnId: previousTurnId, text: fullText, device: device, runtime: state.appState.runtime, asAgent: asAgent };
   } else {
     // projectHash lets the bridge resolve cwd even if the jsonl is gone (deleted session).
-    var ph = state.appState.project && state.appState.project.hash;
+    var ph = threadProject(state.wsSessionId);
     sendPayload = { action: 'send_message', sessionId: state.wsSessionId, projectHash: ph, turnId: msgId, previousTurnId: previousTurnId, text: fullText, device: device };
   }
   // Empty session has no .messages yet; create one or the bubble + preview have nowhere to render.
