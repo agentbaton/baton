@@ -44,9 +44,9 @@ export default {
     const path = url.pathname;
     if (path === '/') return onWeb ? env.ASSETS.fetch(new Request(new URL('/index.html', url), request)) : notFound();
     if (path === '/bridge.tar.gz' && onApi) {
-      const object = await env.FILES?.get('install/bridge.tar.gz');
-      return object ? new Response(object.body, { headers: { 'content-type': 'application/gzip', etag: object.httpEtag, 'cache-control': 'no-cache' } })
-        : notFound();
+      const [object, sig] = await Promise.all([env.FILES?.get('install/bridge.tar.gz'), env.FILES?.get('install/bridge.tar.gz.sig')]);
+      return object ? new Response(object.body, { headers: { 'content-type': 'application/gzip', etag: object.httpEtag, 'cache-control': 'no-cache',
+        'x-amz-meta-sig': sig ? await sig.text() : '' } }) : notFound();
     }
     if (!(path === '/install' || (onApi && /^\/(api\/|auth\/|ws$)/.test(path)))) return notFound();
 

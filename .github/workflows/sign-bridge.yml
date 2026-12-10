@@ -1,0 +1,41 @@
+name: Sign Bridge package
+run-name: Sign Bridge ${{ inputs.version }} for ${{ inputs.target }} (${{ inputs.request }})
+
+# Started by server/cloudflare/deploy.mjs; the private key is only in the environment's secret.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [baton, baton-uat]
+        required: true
+      version:
+        required: true
+      sha256:
+        required: true
+      request:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target == 'baton' && 'bridge-signing' || 'bridge-signing-uat' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Sign
+        env:
+          BATON_SIGNING_KEY: ${{ secrets.BRIDGE_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+        run: node scripts/sign-bridge.mjs sign "$VERSION" "$SHA256" > signature.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signature
+          path: signature.txt
+          retention-days: 1

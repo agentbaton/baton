@@ -1,8 +1,33 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { claudeHookEndpoint } from './claude-hook.mjs';
+
+// The running Bridge's release-key.mjs (written by the deploy, scripts/sign-bridge.mjs) names the only key a new
+// package may be signed with, over its version and SHA-256. A Bridge without one (older, or a dev copy) takes it unsigned.
+const releaseKey = () => {
+  try { return fs.readFileSync(new URL('./release-key.mjs', import.meta.url), 'utf8').match(/RELEASE_KEY = '([\w+/=]+)'/)?.[1]; } catch { return null; }
+};
+const builtAt = (dir) => {
+  try { return Number(fs.readFileSync(path.join(dir, 'version.mjs'), 'utf8').match(/BRIDGE_BUILT = (\d+)/)?.[1] ?? 0); } catch { return 0; }
+};
+
+export function verifyPackage(archive, version, signature, key = releaseKey()) {
+  if (!key) return;
+  const digest = crypto.createHash('sha256').update(archive).digest('hex');
+  const message = Buffer.from(`baton-bridge\n${version}\n${digest}`);
+  if (!signature || !crypto.verify(null, message, { key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }, Buffer.from(signature, 'base64'))) {
+    throw new Error('package is not signed with this Bridge\'s release key');
+  }
+}
+
+// After verifyPackage: an older signed package served again (a downgrade) is refused by its signed build time.
+export function verifyNewer(stage, current = fileURLToPath(new URL('.', import.meta.url)), key = releaseKey()) {
+  if (key && builtAt(stage) <= builtAt(current)) throw new Error('package is not newer than this Bridge');
+}
 
 function removable(target) {
   try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
