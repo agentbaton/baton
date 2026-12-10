@@ -5,7 +5,7 @@ const { execFileSync, spawn } = require('child_process');
 const pw = require('../tools/node_modules/playwright');
 
 const [lang = 'en', form = 'phone', framesDir, outFile] = process.argv.slice(2);
-const FPS = 30, TOTAL = 600, APP_END = 540;
+const FPS = 30, APP_END = 540 + 288, TOTAL = APP_END + 72; // 27.6 s of App, then the 2.4 s end card (30 s, the App Preview maximum)
 const FORM = { phone: { W: 443, H: 960, dpr: 2, band: 170, px: [886, 1920] }, ipad: { W: 800, H: 1067, dpr: 1.5, band: 160, px: [1200, 1600] },
   duo: { W: 1920, H: 886, dpr: 1, band: 0, px: [1920, 886] } }[form];
 // iPhone Duo: Apple's inner-landscape bezel (env BEZEL, never committed; screen opening 2853×2007 at 120,120) on the right,
@@ -18,10 +18,10 @@ const DUO = form === 'duo' && (() => {
     // iOS 27.2's ring/Wi-Fi/dots (a simulator crop, 160×150 @3x, ring centre 80,60) are added after the render.
     glyph: { x: sx + 903 * k - 80 * k / 3, y: sy + 72.7 * k - 60 * k / 3, scale: k / 3 } };
 })();
-const SEG = [0, 3, 9, 12.5, 15, 18];
+const SEG = [0, 3, 9, 12.5, 15, 18, 21.6, 27.6];
 const CAP = {
-  en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git']],
-  zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git']],
+  en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git'], ['Agents hand work', 'to other agents'], ['Watch every agent', 'work, live']],
+  zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git'], ['Agent 把任务', '交给 Agent'], ['实时查看', '每个 Agent']],
 }[lang];
 const END = { en: ['Baton - Remote Agents', 'No sign-up · End-to-end encrypted'], zh: ['Baton - Remote Agents', '无需注册 · 端到端加密'] }[lang];
 const ASSETS = path.resolve(__dirname, '../../../web/public/assets');
@@ -97,7 +97,7 @@ window.render = async (t, src) => {
     r.style.opacity = k < 0 || k > 1 ? 0 : (k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75) * 0.9;
     r.style.transform = 'scale(' + (0.7 + 0.5 * clamp(k)) + ')';
   });
-  const end = document.getElementById('end'), te = t - 18;
+  const end = document.getElementById('end'), te = t - 27.6;
   end.style.opacity = ease(te / 0.35);
   ['e1', 'e2', 'e3', 'e4'].forEach((c, i) => {
     const k = ease((te - 0.15 - i * 0.12) / 0.45);
@@ -124,7 +124,7 @@ window.render = async (t, src) => {
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
     '-vf', `crop=${PW}:${PH}:0:0,format=yuv420p`, '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', DUO ? '12' : '18',
     '-r', String(FPS), '-frames:v', String(TOTAL), '-an', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const stillsAt = { 45: 'home', 220: 'live', 300: 'approve', 400: 'notify', 470: 'terminal', 500: 'files', 530: 'git', 585: 'end' };
+  const stillsAt = { 45: 'home', 220: 'live', 300: 'approve', 400: 'notify', 470: 'terminal', 500: 'files', 530: 'git', 600: 'cards', 680: 'agents', 760: 'panel', 820: 'back', 870: 'end' };
   for (let f = 0; f < TOTAL; f++) {
     const src = 'f' + String(Math.min(f, APP_END - 1)).padStart(4, '0') + '.png';
     await page.evaluate(([t, s]) => window.render(t, s), [f / FPS, src]);
@@ -133,9 +133,9 @@ window.render = async (t, src) => {
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
-  const names = ['home', 'live', 'approve', 'notify', 'tools', 'endCard'];
+  const names = ['home', 'live', 'approve', 'notify', 'tools', 'agents', 'watch', 'endCard'];
   fs.writeFileSync(outFile.replace(/\.mp4$/, '-timeline.json'), JSON.stringify({ fps: FPS, duration: TOTAL / FPS,
-    segments: names.map((name, i) => ({ name, start: SEG[i] ?? 18, end: SEG[i + 1] ?? TOTAL / FPS, caption: CAP[i] ? CAP[i].join(' ') : null })),
+    segments: names.map((name, i) => ({ name, start: SEG[i] ?? 27.6, end: SEG[i + 1] ?? TOTAL / FPS, caption: CAP[i] ? CAP[i].join(' ') : null })),
     events: marks, ...(DUO ? { statusGlyph: DUO.glyph } : {}) }, null, 1));
   await new Promise((r) => ff.on('close', r));
   await browser.close();

@@ -18,15 +18,18 @@ const FORMS = {
   ipad: { vw: 1210, vh: 834, dpr: 1.5, ua: IPAD, touch: true, sa: [24, 20, 0, 0] },
   duo: { vw: 951, vh: 669, dpr: 1.5, ua: IOS, touch: true, sa: [0, 34, 0, 84], vbar: 'right', vbarTop: 124, vbarMid: 49 },
   'duo-outer': { vw: 466, vh: 678, dpr: 1.5, ua: IOS, touch: true, sa: [0, 34, 0, 84], vbar: 'right', vbarTop: 174, vbarMid: 49 },
-  mac: { vw: 850, vh: 722, dpr: 2, ua: MAC, touch: false, sa: [0, 0, 0, 0] },
+  mac: { vw: 1212, vh: 858, dpr: 2, ua: MAC, touch: false, sa: [0, 0, 0, 0] },
+  'mac-narrow': { vw: 800, vh: 720, dpr: 2, ua: MAC, touch: false, sa: [0, 0, 0, 0] },
 };
 const F = FORMS[scene];
+const MAC_SCENE = scene.startsWith('mac');
 const T = {
   en: { commit: 'Yes, commit and push it.', pushed: 'Pushed `fix/checkout`. Shall I open a pull request?', reply: 'Yes, open a PR.', intro: 'Opening a pull request for `fix/checkout`.',
     done: 'Opened PR #42: **Wait for the payment confirmation**.', desk: 'Add a changelog entry too.', deskReply: "Adding it under 1.4.1." },
   zh: { commit: '好的，提交并推送。', pushed: '已推送 `fix/checkout`。要我开个 PR 吗？', reply: '好的，开个 PR。', intro: '我来为 `fix/checkout` 开一个 PR。',
     done: '已开好 PR #42：**Wait for the payment confirmation**。', desk: '再补一条更新日志。', deskReply: '我把它加到 1.4.1 下面。' },
 }[lang];
+const A = require('./agents.cjs')[lang];
 // Same wall-clock times as the phone's live turn (its sends land at 09:41:31 and 09:41:38, Los Angeles): ts for rows pushed
 // live, fx for rows in the history fixture (the mock shifts those, see __shotsNow).
 const ts = (s) => `2026-11-29T09:41:${String(s).padStart(2, '0')}.000-08:00`;
@@ -88,6 +91,7 @@ const later = (pushId) => [
     turn2 = hist.messages.slice(cut + 1);
     if (scene === 'phone') hist.messages = hist.messages.slice(0, cut);
     else hist.messages.push(...later(pushUse.content[0].id));
+    if (MAC_SCENE) require('./agents-scene.cjs').fixtures(data, A, fx);
     hist.status = 'completed';
     d.statusOf[SID] = 'completed';
     route.fulfill({ json: data });
@@ -100,10 +104,9 @@ const later = (pushId) => [
     await page.getByText('Graph', { exact: true }).first().click(); await page.waitForTimeout(2000);
   } else await page.goto(S);
   await page.waitForTimeout(3000);
-  if (scene === 'mac') { await page.evaluate(() => window.openGitStatusPage()); await page.waitForTimeout(3000); }
-  if (scene === 'mac') { const g = page.getByText('Graph', { exact: true }).first(); if (await g.count()) { await g.click(); await page.waitForTimeout(2000); } }
   // Every device's frame 0 is the same wall-clock moment, so the phone's live rows and the others' history agree.
-  const now0 = new Date(ts(30)).getTime();
+  // The Mac's beat comes after the PR (09:41:41 in the history): its clock starts at 09:41:43.
+  const now0 = new Date(ts(MAC_SCENE ? 43 : 30)).getTime();
   await page.clock.pauseAt(now0);
   await page.waitForTimeout(300);
   // The terminal's Claude Code still holds the Session: the first send gets the Bridge's claude_active_writer answer
@@ -177,53 +180,33 @@ const later = (pushId) => [
   if (scene === 'phone') {
     const L = later(pushUse.content[0].id);
     const [commitUse, commitResult] = turn2;
+    await page.evaluate(() => { window.__taken = true; }); // the terminal let go of the Session: the send goes straight through
     const typeIn = async (text) => { for (const ch of text) { key = ch; await page.keyboard.insertText(ch); await until(f + (/[一-鿿]/.test(ch) ? 2 : 1)); } };
-    await until(12, 25);
+    await until(10, 25);
     mark('compose'); await tap(page.locator('#msg-input'));
     await keyboard(true);
-    await until(22); await typeIn(T.commit);
-    await until(Math.max(f + 2, 48));
+    await until(19); await typeIn(T.commit);
+    await until(Math.max(f + 2, 46));
     mark('send'); await tap(page.locator('#send-btn'));
     await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('input-bar')?.classList.remove('kb-up'); });
     await keyboard(false);
-    await until(111, 25);
-    mark('takeover'); await tap(page.locator('#codexTakeoverConfirm'));
-    await frame(60);
-    turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
-    await until(116);
+    await until(57);
+    turnId = await page.evaluate(() => (window.__requests || []).filter((r) => r.method === 'send_message').pop()?.params.turnId);
     await push('stream_turn_start');
     await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.commit, timestamp: new Date(now0 + vt).toISOString() }] });
-    await until(119); await streamTool(commitUse);
-    await until(131); await push('messages', { messages: [stamp(commitResult)] });
-    await until(135); await streamTool(pushUse);
-    await until(142);
+    await until(60); await streamTool(commitUse);
+    await until(70); await push('messages', { messages: [stamp(commitResult)] });
+    await until(73); await streamTool(pushUse);
+    await until(78);
     await push('permission_request', { kind: 'tool', requestId: 'r-push', toolName: 'Bash', approvalType: null, input: pushUse.content[0].input });
-    await until(180, 20);
+    await until(104, 20);
     mark('yes'); await tap(page.locator('.permission-option, .permission-options button').first());
     await settle(120); // the App's own reply round trip first, then the Bridge's answer (still running)
     await push('permission_resolved', { requestId: 'r-push', activity: 'running' });
-    await until(188); await push('messages', { messages: [stamp(L[0])] });
-    await until(193); await streamText(T.pushed, 2, L[1].uuid);
-    await until(Math.max(f + 2, 222)); await push('stream_end', { continued: false });
-    await until(234);
-    mark('compose2'); await tap(page.locator('#msg-input'));
-    await keyboard(true);
-    await until(244); await typeIn(T.reply);
-    await until(Math.max(f + 2, 262));
-    mark('send2'); await tap(page.locator('#send-btn'));
-    await page.evaluate(() => { document.activeElement?.blur(); document.getElementById('input-bar')?.classList.remove('kb-up'); });
-    await keyboard(false);
-    turnId = await page.evaluate(() => window.__requests.filter((r) => r.method === 'send_message').pop()?.params.turnId);
-    seq = 0;
-    await until(261);
-    await push('stream_turn_start');
-    await push('messages', { messages: [{ uuid: turnId.slice(5), nativeId: `live:user:${turnId}`, type: 'user', content: T.reply, timestamp: new Date(now0 + vt).toISOString() }] });
-    await until(264); await streamText(T.intro, 2, L[3].uuid);
-    await until(f + 4); await streamTool(L[4]);
-    await until(309); await push('messages', { messages: [stamp(L[5])] });
-    await until(318); await streamText(T.done, 2, L[6].uuid);
-    await until(f + 4); await push('stream_end', { continued: false });
-    await until(378);
+    await until(112); await push('messages', { messages: [stamp(L[0])] });
+    await until(116); await streamText(T.pushed, 1, L[1].uuid);
+    await until(Math.max(f + 2, 136)); await push('stream_end', { continued: false });
+    await until(160);
   } else if (scene === 'ipad') {
     await until(15);
     mark('terminal'); await tap(page.locator('[title*="erminal" i]').first());
@@ -249,25 +232,9 @@ const later = (pushId) => [
     await until(84, 25);
   } else if (scene === 'duo-outer') {
     await frame(100);
-  } else if (scene === 'mac') {
-    await until(114, 25); await rows([user('c1a2b3d4-0000-4000-8000-000000000009', T.desk, 50, ts)]);
-    await until(126); await rows([{ ...say('c1a2b3d4-0000-4000-8000-00000000000a', T.deskReply, 52, ts), stopReason: null }]);
-    await until(138);
-    // the agent's edit lands in the working tree, and the Git page shows it
-    fs.writeFileSync(CHANGELOG, CHANGELOG_TEXT.replace('## 1.4.1\n', '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n'));
-    await page.evaluate(() => { window.refreshGitStatus?.(); }); await settle(600); await settle(600);
-    await rows([({ uuid: 'c1a2b3d4-0000-4000-8000-00000000000b', type: 'assistant', content: [{ type: 'tool_use', id: 'toolu_01changelog0000000000',
-      name: 'Edit', input: { file_path: '/Users/alex/code/storefront/CHANGELOG.md', old_string: '## 1.4.1\n', new_string: '## 1.4.1\n\n- Checkout waits for the payment confirmation.\n' } }], stopReason: 'tool_use', timestamp: ts(54) })]);
-    await until(142, 25);
-    // a line the chat's top edge cuts: scroll the rest by the cut part, so that line is hidden whole
-    await page.evaluate(() => { const c = document.getElementById('content'), top = c.getBoundingClientRect().top; let cut = 0;
-      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-      for (let n; (n = w.nextNode());) { const rg = document.createRange(); rg.selectNodeContents(n);
-        for (const q of rg.getClientRects()) if (q.top < top && q.bottom > top + 1) cut = Math.max(cut, q.bottom - top); }
-      if (cut) { const last = c.lastElementChild; if (last) last.style.marginBottom = (parseFloat(getComputedStyle(last).marginBottom) + cut + 2) + 'px'; c.scrollTop = c.scrollHeight; } });
-    await until(180, 25);
+  } else if (MAC_SCENE) {
+    await require('./agents-scene.cjs')({ page, A, T, SID, ts, frame, until, settle, tap, mark, stamp: (m) => stamp(m), now: () => now0 + vt, f: () => f });
   }
-  if (scene === 'mac') fs.writeFileSync(CHANGELOG, CHANGELOG_TEXT);
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ form: F, taps, marks, frames: f, vh: vhs, keys, kb: KB, rowB }));
   await browser.close();
 })();

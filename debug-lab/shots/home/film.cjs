@@ -6,7 +6,7 @@ const { spawn } = require('child_process');
 const pw = require('../tools/node_modules/playwright');
 
 const [lang = 'en', root, outFile] = process.argv.slice(2);
-const FPS = 30, DUR = 44.8, TOTAL = Math.round(DUR * FPS);
+const FPS = 30, DUR = 47.2, TOTAL = Math.round(DUR * FPS);
 const REPO = path.resolve(__dirname, '../../..');
 const B = process.env.BEZELS;
 // The homepage's own colours (home/index.html :root, light in prefers-color-scheme:light); the App keeps its dark palette.
@@ -40,16 +40,20 @@ if (!PORTRAIT) DEV.mac.s *= 0.97;
 if (PORTRAIT) { const k = 1.75; for (const [d, b] of [['mac', 2], ['phone', 3], ['ipad', 2], ['duoIn', 3], ['duoOut', 3]]) DEV[d].s = k / b; }
 const CX = PORTRAIT ? 540 : 1185, CY = PORTRAIT ? 808 : 540;
 // The MacBook's windows (pt): the terminal at the start and in the relay, and the Baton window.
-const WIN = PORTRAIT ? { open: [30, 56, 760, 680], relay: [40, 70, 600, 700], baton: [24, 52] } : { open: [356, 76, 800, 800], relay: [24, 64, 660, 760], baton: [335, 88] };
+const WIN = PORTRAIT ? { open: [376, 166, 760, 680], baton: [356, 125] } : { open: [356, 206, 800, 600], baton: [40, 52] };
+const BW = PORTRAIT ? [800, 720] : [1212, 858]; // the Baton window's App viewport (record.cjs FORMS.mac, mac-narrow)
 const center = (d) => [d.body[0] + d.body[2] / 2, d.body[1] + d.body[3] / 2];
 const ptAt = (d, x, y) => [d.hole[0] + x * d.hole[2] / d.pt[0], d.hole[1] + y * d.hole[3] / d.pt[1]];
 // Keyframes per device: t, focus point (bezel px), scale, canvas point, opacity.
 const K = (t, d, o = 1, dx = 0, f = null, sm = 1) => ({ t, f: f || center(DEV[d]), s: DEV[d].s * sm, x: CX + dx, y: CY, o });
-const BOTH = ptAt(DEV.mac, 760, 470); // the Baton window (relay layout)
-const UNFOLD = [27.6, 28.0]; // the inner display opens from the hinge leftwards
+const BWC = ptAt(DEV.mac, WIN.baton[0] + BW[0] / 2, WIN.baton[1] + (BW[1] + 41) / 2); // the Baton window's centre
+const BWS = Math.min(1030 / (BW[0] * 2), 890 / ((BW[1] + 41) * 2)); // 4:5: the whole Baton window, between the caption and the bottom fade
+const BWY = 312 + 445; // its centre
+const INW = (x, y) => ptAt(DEV.mac, WIN.baton[0] + x, WIN.baton[1] + 41 + y); // a point of the App inside it (pt)
+const UNFOLD = [20.15, 20.55]; // the inner display opens from the hinge leftwards
 const fold = (sIn) => { const D = DEV.duoIn, hinge = D.body[0] + D.body[2] / 2, right = (hinge + D.body[0] + D.body[2]) / 2;
   const sOut = sIn * D.body[3] / DEV.duoOut.body[3], at = { f: center(DEV.duoOut), s: sOut, x: CX + (right - hinge) * sIn, y: CY };
-  return [{ t: 27.6, ...at, o: 1 }, { t: 27.78, ...at, o: 1 }, { t: 27.79, ...at, o: 0 }]; };
+  return [{ t: 20.15, ...at, o: 1 }, { t: 20.33, ...at, o: 1 }, { t: 20.34, ...at, o: 0 }]; };
 const TRACKS = PORTRAIT ? (() => {
   const A = (t, d, o, f, sAbs, dx = 0) => ({ t, f, s: sAbs, x: CX + dx, y: CY, o });
   const whole = (d) => center(DEV[d]), sw = (d) => Math.min(854 / DEV[d].body[2], 843 / DEV[d].body[3]);
@@ -66,34 +70,38 @@ const TRACKS = PORTRAIT ? (() => {
   const LS = 800 / DEV.phone.body[3], LOCK = [PHONE[0], DEV.phone.body[1] + DEV.phone.body[3] - (1185 - CY) / LS];
   // Hand-overs: one device fades out, then the next fades in (no translucent overlap).
   return {
-    mac: [A(0, 'mac', 0, MAC, MS), A(0.35, 'mac', 1, MAC, MS), A(5.2, 'mac', 1, MAC, MS), A(5.45, 'mac', 0, MAC, MS),
-      A(30.5, 'mac', 0, MAC, MS), A(30.8, 'mac', 1, MAC, MS), A(31.2, 'mac', 1, MAC, MS), A(31.9, 'mac', 1, MREL, SREL), A(36.55, 'mac', 1, MREL, SREL), A(36.8, 'mac', 0, MREL, SREL)],
+    mac: [A(0, 'mac', 0, MAC, MS), A(0.35, 'mac', 1, MAC, MS), A(0.9, 'mac', 1, MAC, MS), A(1.9, 'mac', 1, MREL, SREL), A(5.2, 'mac', 1, MREL, SREL), A(5.45, 'mac', 0, MREL, SREL),
+      A(23.05, 'mac', 0, MAC, MS), A(23.35, 'mac', 1, MAC, MS), A(24.6, 'mac', 1, MAC, MS),
+      // the whole Baton window (both panes), as large as the frame allows
+      { t: 25.4, f: BWC, s: BWS, x: CX, y: BWY, o: 1 }, { t: 38.95, f: BWC, s: BWS, x: CX, y: BWY, o: 1 }, { t: 39.2, f: BWC, s: BWS, x: CX, y: BWY, o: 0 }],
     phone: [A(5.45, 'phone', 0, LOCK, LS), A(5.75, 'phone', 1, LOCK, LS), A(7.3, 'phone', 1, LOCK, LS), A(7.9, 'phone', 1, PHONE, 0.46),
-      A(20.0, 'phone', 1, PHONE, 0.46), A(20.25, 'phone', 0, PHONE, 0.46)],
-    ipad: [A(20.25, 'ipad', 0, whole('ipad'), swL('ipad')), A(20.55, 'ipad', 1, whole('ipad'), swL('ipad')), A(26.85, 'ipad', 1, whole('ipad'), swL('ipad')),
-      A(27.05, 'ipad', 0, whole('ipad'), swL('ipad'))],
-    duoOut: [A(27.05, 'duoOut', 0, whole('duoOut'), sw('duoOut')), A(27.25, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(27.4, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
+      A(12.75, 'phone', 1, PHONE, 0.46), A(13.0, 'phone', 0, PHONE, 0.46)],
+    ipad: [A(12.8, 'ipad', 0, whole('ipad'), swL('ipad')), A(13.1, 'ipad', 1, whole('ipad'), swL('ipad')), A(19.4, 'ipad', 1, whole('ipad'), swL('ipad')),
+      A(19.6, 'ipad', 0, whole('ipad'), swL('ipad'))],
+    duoOut: [A(19.6, 'duoOut', 0, whole('duoOut'), sw('duoOut')), A(19.8, 'duoOut', 1, whole('duoOut'), sw('duoOut')), A(19.95, 'duoOut', 1, whole('duoOut'), sw('duoOut')),
       ...fold(swL('duoIn'))],
-    duoIn: [A(27.58, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(27.6, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(30.3, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
-      A(30.5, 'duoIn', 0, whole('duoIn'), swL('duoIn'))],
+    duoIn: [A(20.13, 'duoIn', 0, whole('duoIn'), swL('duoIn')), A(20.15, 'duoIn', 1, whole('duoIn'), swL('duoIn')), A(22.85, 'duoIn', 1, whole('duoIn'), swL('duoIn')),
+      A(23.05, 'duoIn', 0, whole('duoIn'), swL('duoIn'))],
   };
 })() : {
-  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(5.2, 'mac'), K(5.45, 'mac', 0, -150), K(30.5, 'mac', 0, 150), K(30.8, 'mac'), K(36.55, 'mac'),
-    { ...K(36.8, 'mac', 0, 60, BOTH, 0.98) }],
-  phone: [K(5.45, 'phone', 0, 150), K(5.75, 'phone'), K(20.0, 'phone'), K(20.25, 'phone', 0, -150)],
-  ipad: [K(20.25, 'ipad', 0, 150), K(20.55, 'ipad'), K(26.85, 'ipad'), K(27.05, 'ipad', 0, -150)],
-  duoOut: [K(27.05, 'duoOut', 0, 150), K(27.25, 'duoOut'), K(27.4, 'duoOut'), ...fold(DEV.duoIn.s)],
-  duoIn: [K(27.58, 'duoIn', 0), K(27.6, 'duoIn'), K(30.3, 'duoIn'), K(30.5, 'duoIn', 0, -150)],
+  mac: [K(0, 'mac', 0, 0), K(0.35, 'mac'), K(5.2, 'mac'), K(5.45, 'mac', 0, -150), K(23.05, 'mac', 0, 150), K(23.35, 'mac'), K(24.0, 'mac'),
+    { t: 25.0, f: BWC, s: 1150 / (BW[0] * 2), x: CX + 90, y: CY, o: 1 }, { t: 38.95, f: BWC, s: 1150 / (BW[0] * 2), x: CX + 90, y: CY, o: 1 },
+    { t: 39.2, f: BWC, s: 1150 / (BW[0] * 2), x: CX + 90, y: CY, o: 0 }],
+  phone: [K(5.45, 'phone', 0, 150), K(5.75, 'phone'), K(12.75, 'phone'), K(13.0, 'phone', 0, -150)],
+  ipad: [K(12.8, 'ipad', 0, 150), K(13.1, 'ipad'), K(19.4, 'ipad'), K(19.6, 'ipad', 0, -150)],
+  duoOut: [K(19.6, 'duoOut', 0, 150), K(19.8, 'duoOut'), K(19.95, 'duoOut'), ...fold(DEV.duoIn.s)],
+  duoIn: [K(20.13, 'duoIn', 0), K(20.15, 'duoIn'), K(22.85, 'duoIn'), K(23.05, 'duoIn', 0, -150)],
 };
 // App frames: film time of each recording's frame 0.
-const START = { phone: 7.6, ipad: 20.2, duoIn: 27.9, mac: 30.6 };
-const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: 'mac', duoOut: 'duo-outer' };
+const START = { phone: 7.6, ipad: 12.75, duoIn: 20.45, mac: 23.2 };
+const DIRS = { phone: 'phone', ipad: 'ipad', duoIn: 'duo', mac: PORTRAIT ? 'mac-narrow' : 'mac', duoOut: 'duo-outer' };
 const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.parse(fs.readFileSync(path.join(root, d, 'taps.json')))]));
-const SEG = [[0, 5.2], [5.2, 12.3], [12.3, 15.4], [15.4, 20.2], [20.2, 30.4], [30.4, 36.95], [36.95, 40.15]];
+const SEG = [[0, 5.2], [5.2, 12.8], [12.8, 23.0], [23.0, 25.0], [25.0, 28.9], [28.9, 32.9], [32.9, 39.2], [39.2, 42.6]];
 const CAP = {
-  en: [['Start on', 'your computer'], ['Pick it up', 'on your phone'], ['Approve from', 'anywhere'], ['Live,', 'both ways'],
-    ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'], ['Works with the agents', 'you already use']],
-  zh: [['在电脑上', '开始'], ['手机上', '接着用'], ['随时随地', '审批'], ['实时', '双向'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['支持你正在用的', '各种 Agent']],
+  en: [['Start on', 'your computer'], ['Pick it up and', 'approve anywhere'], ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'],
+    ['Agents hand work', 'to other agents'], ['Every agent,', 'at a glance'], ['Watch them work,', 'side by side'], ['Works with the agents', 'you already use']],
+  zh: [['在电脑上', '开始'], ['手机上接着用', '随时审批'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['Agent 把任务', '交给 Agent'], ['所有 Agent', '一目了然'],
+    ['侧边实时查看', '每个 Agent'], ['支持你正在用的', '各种 Agent']],
 }[lang];
 const L = {
   en: { commit: 'Yes, commit and push it.', done1: 'Fixed. checkout() now waits for the gateway to confirm the charge. Shall I commit this to fix/checkout and push it?', away: 'Away from desk', now: 'now', date: 'Wednesday, December 3', needs: 'Needs input', tag: 'No sign-up · End-to-end encrypted',
@@ -223,7 +231,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .shell{flex:1;min-height:0;padding:12px 18px;white-space:pre-wrap;word-break:break-all}
 .pp{color:#58a6ff;font-weight:700}.pb{color:#bc8cff}.pg{color:#3fb950;font-weight:700}
 .dim{position:absolute;inset:0;background:#000;opacity:0;z-index:6}
-.away{position:absolute;left:${PORTRAIT ? 420 : 756}px;top:${PORTRAIT ? 768 : 930}px;transform:translate(-50%,-50%);padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);
+.away{position:absolute;left:756px;top:${PORTRAIT ? 878 : 846}px;transform:translate(-50%,-50%);padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);
   color:#e6edf3;font-size:24px;font-weight:600;opacity:0;z-index:7;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .bwin{background:#0d1117}
 .tabs{height:41px;display:flex;align-items:flex-end;gap:2px;padding:0 10px 0 86px;background:#0b0e13;position:relative;font:13px -apple-system,sans-serif}
@@ -232,7 +240,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .tab{display:flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:9px 9px 0 0;color:#8b949e;max-width:260px;white-space:nowrap;overflow:hidden}
 .tab.on{background:#161b22;color:#e6edf3}.tab svg{width:14px;height:14px;fill:currentColor;flex:none}
 .tabs .plus{color:#8b949e;font-size:18px;padding:0 10px 6px}
-.bwin img{display:block;width:850px;height:722px}
+.bwin img{display:block;width:${BW[0]}px;height:${BW[1]}px}.bwin .rg{position:absolute;left:0;top:41px;width:${BW[0]}px;height:${BW[1]}px}
 .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:4}
 .tiles{display:flex;gap:${PORTRAIT ? 16 : 22}px;margin-top:150px}
 .tiles .t{width:${PORTRAIT ? 84 : 120}px;height:${PORTRAIT ? 84 : 120}px;padding:${PORTRAIT ? 17 : 24}px;border-radius:32px;background:${P.surface};box-shadow:inset 0 0 0 1px ${P.border}}
@@ -248,15 +256,15 @@ body{width:${W}px;height:${H}px;overflow:hidden;position:relative;color:${P.text
 .plat svg{width:28px;height:28px;color:${P.text};fill:currentColor}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute">${SYMBOLS}</svg>
-${CAP.map(([a, b], i) => `<div class="cap${i === 6 || PORTRAIT ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
+${CAP.map(([a, b], i) => `<div class="cap${i === 7 || PORTRAIT ? ' top' : ''}" id="c${i}"><div>${a}</div><div><em>${b}</em></div></div>`).join('')}
 <div id="stage">
 ${devHtml('mac', `<div class="mscr"></div>
   <div class="menubar"><svg viewBox="0 0 24 24"><use href="#p-apple"/></svg><b id="mapp">Terminal</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
     <span class="r"><span>${lang === 'zh' ? '12月3日 周三 9:41' : 'Wed Dec 3  9:41 AM'}</span></span></div>
-  <div class="win bwin" id="bwin" style="left:${WIN.baton[0]}px;top:${WIN.baton[1]}px;width:850px;height:763px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
+  <div class="win bwin" id="bwin" style="left:${WIN.baton[0]}px;top:${WIN.baton[1]}px;width:${BW[0]}px;height:${BW[1] + 41}px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
     <div class="tab on"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>Fix the flaky checkout test</div><div class="tab"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>${L.tab2}</div><span class="plus">+</span></div>
-    <img id="macapp"></div>
-  <div class="win term" id="twin" style="left:356px;top:76px;width:800px;height:800px"><div class="bar"><i></i><i></i><i></i><span id="ttitle">storefront — claude</span></div>
+    <img id="macapp"><div class="rg">${rings('mac')}</div></div>
+  <div class="win term" id="twin" style="left:356px;top:206px;width:800px;height:600px"><div class="bar"><i></i><i></i><i></i><span id="ttitle">storefront — claude</span></div>
     <div class="tb" id="tbody"><div class="tlog" id="tlog"></div><div class="tsp" id="tsp">✻ Thinking… <span>(esc to interrupt)</span></div>
     <div class="tin"><b>&gt;</b><span id="ttype"></span><span class="cur"></span></div><div class="hint">? for shortcuts</div></div>
     <div class="shell" id="tshell" style="display:none"></div></div>
@@ -290,7 +298,7 @@ const imgs = {};
 async function setImg(id, src) { const el = document.getElementById(id); if (el.getAttribute('src') !== src) { el.src = src; imgs[id] = el.decode().catch(() => {}); await imgs[id]; } }
 function frameOf(k, t) { const n = Math.max(0, Math.min(META[k].frames - 1, Math.round((t - (START[k] || 0)) * 30))); return DIRS[k] + '/f' + String(n).padStart(4, '0') + '.png'; }
 function ringsAt(k, t) { (META[k].taps || []).forEach((tp, i) => { const r = document.getElementById(k + '-r' + i); if (!r) return;
-  const mk = META[k].marks || {}, send = tp.frame === mk.send || tp.frame === mk.send2, closes = tp.frame === mk.takeover || tp.frame === mk.yes;
+  const mk = META[k].marks || {}, send = tp.frame === mk.send || tp.frame === mk.send2, closes = tp.frame === mk.takeover || tp.frame === mk.yes || k === 'mac';
   const lead = send ? 13 : 9, dur = closes ? lead : lead + 7, q = ((t - START[k]) * 30 - tp.frame + lead) / dur, pan = k === 'phone' && META.phone.vh ? kbPan(META.phone.vh[phoneN(t)], phoneN(t)) : 0; r.style.left = tp.x + 'px'; r.style.top = (tp.y + pan) + 'px';
   r.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; r.style.transform = 'scale(' + (send ? .9 + .8 * clamp(q) : .7 + .5 * clamp(q)) + ')'; }); }
 const kbPan = (top, n) => { const rb = META.phone.rowB && META.phone.rowB[n]; return !rb || top >= 873 ? 0 : Math.min(0, top - 6 - rb); };
@@ -299,9 +307,9 @@ function typed(s, t0, t1, t) { return s.slice(0, Math.round(s.length * clamp((t 
 window.render = async (t) => {
   // 4:5 phone close-up: a longer top fade, so no half line of chat ends on a hard edge.
   // iPad, the open Duo and the relay MacBook screen: narrower side fades, so they can be as wide as the frame.
-  if (PT) { const k = Math.min(ease((t - 7.3) / .6), 1 - ease((t - 20.2) / .5)), a = 23 - 2 * k, b = 27 + 5 * k;
+  if (PT) { const k = Math.min(ease((t - 7.3) / .6), 1 - ease((t - 12.75) / .5)), a = 23 - 2 * k, b = 27 + 5 * k;
     // relay close-up: the frame ends exactly at the lid's bottom edge, so the base never shows half faded
-    const l0 = 1.5, l1 = 3, rel = Math.min(ease((t - 31.2) / .7), 1 - ease((t - 36.55) / .25)), z = 92 - 2.4 * rel;
+    const l0 = 1.5, l1 = 3, z = 92;
     document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent ' + z + '%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
@@ -310,7 +318,7 @@ window.render = async (t) => {
     el.style.opacity = v.o; el.style.visibility = v.o > 0.001 ? 'visible' : 'hidden';
     el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
     if (v.o > 0.001 && k !== 'mac') { waits.push(setImg(k + 'app', frameOf(k, t))); if (k === 'phone') waits.push(setImg('phonetopimg', frameOf(k, t))); } if (META[k]) ringsAt(k, t); }
-  if (t >= 30.4) waits.push(setImg('macapp', frameOf('mac', t)));
+  if (t >= 23.0) waits.push(setImg('macapp', frameOf('mac', t)));
   { const D = DEV.duoIn, O = DEV.duoOut, hx = D.body[0] + D.body[2] / 2, cy = D.body[1] + D.body[3] / 2, a = (t - UNFOLD[0]) / (UNFOLD[1] - UNFOLD[0]);
     const inn = document.getElementById('duoIn'), L = document.getElementById('duoInL'), out = document.getElementById('duoOut');
     const hinge = (x, y, deg) => ' translate(' + x + 'px,' + y + 'px) perspective(9000px) rotateY(' + deg + 'deg) translate(' + -x + 'px,' + -y + 'px)';
@@ -331,32 +339,27 @@ window.render = async (t) => {
   lock.style.opacity = 1 - ease((t - 7.25) / .35);
   const nr = document.getElementById('note-r'), q = (t - 6.95) / .55; nr.style.left = '201px'; nr.style.top = '612px';
   nr.style.opacity = q < 0 || q > 1 ? 0 : (q < .25 ? q / .25 : 1 - (q - .25) / .75) * .9; nr.style.transform = 'scale(' + (.7 + .5 * clamp(q)) + ')';
-  // MacBook screen: opening (terminal centred, then the user leaves) and the relay (resume, then the Baton window).
-  const twin = document.getElementById('twin'), tlog = document.getElementById('tlog'), tshell = document.getElementById('tshell'), tbody = document.getElementById('tbody');
-  const relay = t >= 30.4, rel = relay && t < 32.05;
-  const dim = relay ? 1 - ease((t - 30.4) / .45) : ease((t - 4.2) / .6) * .62;
-  document.getElementById('mdim').style.opacity = dim;
-  document.getElementById('maway').style.opacity = relay ? 0 : ease((t - 4.4) / .4);
-  { const [l, tp, w, h] = relay ? WIN.relay : WIN.open; twin.style.left = l + 'px'; twin.style.top = tp + 'px'; twin.style.width = w + 'px'; twin.style.height = h + 'px'; if (PT) twin.style.fontSize = relay ? '18px' : '21px'; }
-  tshell.style.display = rel ? 'block' : 'none'; tbody.style.display = rel ? 'none' : 'flex';
-  if (rel) tshell.innerHTML = '<span class="a">zsh: terminated  claude</span><br>' + PROMPT + typed(RESUME, 31.05, 31.8, t) + '<span class="cur"></span>';
-  const lines = (relay ? RELAY : OPEN).filter(([a]) => t >= a).map(([, h]) => h).join('');
+  // MacBook screen: the opening (terminal centred, then the user leaves), then the Baton window of the agent beat.
+  const twin = document.getElementById('twin'), tlog = document.getElementById('tlog'), tbody = document.getElementById('tbody');
+  const desk = t >= 23.0;
+  document.getElementById('mdim').style.opacity = desk ? 0 : ease((t - 4.2) / .6) * .62;
+  document.getElementById('maway').style.opacity = desk ? 0 : ease((t - 4.4) / .4);
+  twin.style.display = desk ? 'none' : 'flex';
+  { const [l, tp, w, h] = WIN.open; twin.style.left = l + 'px'; twin.style.top = tp + 'px'; twin.style.width = w + 'px'; twin.style.height = h + 'px'; if (PT) twin.style.fontSize = '21px'; }
+  const lines = OPEN.filter(([a]) => t >= a).map(([, h]) => h).join('');
   if (tlog.__h !== lines) { tlog.innerHTML = lines; tlog.__h = lines; }
   { const top = tlog.getBoundingClientRect().top; for (const el of tlog.children) el.style.visibility = el.getBoundingClientRect().top < top - 0.5 ? 'hidden' : ''; }
-  tlog.querySelectorAll('.ph').forEach((el) => { el.style.background = 'rgba(121,192,255,' + (0.16 * clamp(1 - Math.abs(t - 32.7) / .7)) + ')'; });
-  const ty = relay ? (t < 33.3 ? typed(DESK, 32.4, 33.2, t) : '') : '';
-  document.getElementById('ttype').textContent = ty;
-  document.getElementById('tsp').style.visibility = (!relay && t < 3.95) || (relay && t >= 33.3) ? 'visible' : 'hidden';
-  const bw = document.getElementById('bwin'), bk = ease((t - 34.0) / .5);
-  bw.style.opacity = relay ? bk : 0; bw.style.transform = 'translateY(' + (1 - bk) * 40 + 'px) scale(' + (.96 + .04 * bk) + ')';
-  document.getElementById('mapp').textContent = relay && t >= 34.1 ? 'Baton' : 'Terminal';
+  document.getElementById('ttype').textContent = '';
+  document.getElementById('tsp').style.visibility = t < 3.95 ? 'visible' : 'hidden';
+  document.getElementById('bwin').style.opacity = desk ? 1 : 0;
+  document.getElementById('mapp').textContent = desk ? 'Baton' : 'Terminal';
   // The agents, then the end card.
   const ag = document.getElementById('agents'), en = document.getElementById('end');
-  ag.style.opacity = Math.min(ease((t - 36.85) / .45), 1 - ease((t - 39.85) / .35));
-  ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 36.95 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
-  ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 37.8 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
-  en.style.opacity = ease((t - 40.1) / .35);
-  [...en.children].forEach((el, i) => { const k = ease((t - 40.15 - i * .1) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
+  ag.style.opacity = Math.min(ease((t - 39.2) / .45), 1 - ease((t - 42.3) / .35));
+  ag.querySelectorAll('.t').forEach((el, i) => { const k = ease((t - 39.3 - i * .06) / .35); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 24 + 'px)'; });
+  ag.querySelectorAll('.pc2').forEach((el, i) => { const k = ease((t - 40.15 - i * .12) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 20 + 'px)'; });
+  en.style.opacity = ease((t - 42.55) / .35);
+  [...en.children].forEach((el, i) => { const k = ease((t - 42.6 - i * .1) / .4); el.style.opacity = k; el.style.transform = 'translateY(' + (1 - k) * 22 + 'px)' + (i === 0 ? ' scale(' + (.9 + .1 * k) + ')' : ''); });
   await Promise.all(waits);
   return ['duoOut', 'duoIn'].map((k) => { const d = DEV[k], v = track(k, t), [px, py] = k === 'duoOut' ? [418, 130] : [903, 72.7];
     const ox = v.x - v.f[0] * v.s, oy = v.y - v.f[1] * v.s;

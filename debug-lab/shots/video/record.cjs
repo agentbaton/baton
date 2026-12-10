@@ -8,7 +8,8 @@ const { termMock } = require('./term.cjs');
 const [lang = 'en', form = 'phone', outDir = 'frames'] = process.argv.slice(2);
 const PORT = process.env.PORT || 5196;
 const FPS = 30;
-const END = 18 * FPS; // app footage ends at 18 s (end card follows)
+const GIT_END = 18 * FPS; // the Git beat ends at 18 s; the agent beat follows (../home/agents-scene.cjs at 0.6×), then the end card
+const SPEED = 0.6, END = GIT_END + Math.round(480 * SPEED);
 const SIZES = { phone: [443, 790, 2, 'iPhone 15 Pro Max'], ipad: [800, 907, 1.5, 'iPad Pro 11'] };
 // iPhone Duo inner display, landscape (951×669 pt), as the native App sees it (debug/store-shots-ipad shoot.cjs):
 // insets, the vertical system bar on the right, where its status area ends and the rail centre.
@@ -23,6 +24,7 @@ const T = {
   zh: { typed: '好的，提交并推送。', intro: '我先把修复提交到 `fix/checkout`，然后推送这个分支。', done: '已推送 `fix/checkout`。',
     bucket: '失败的文件应该放到哪个存储桶？', needs: '需要输入' },
 }[lang];
+const A = require('../home/agents.cjs')[lang];
 
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
@@ -55,6 +57,8 @@ const T = {
   await page.route(/\/_shots\/data-\w+\.json/, async (route) => {
     const data = await (await route.fetch()).json();
     const d = data.devices['pc-mac'];
+    // the children's rows come after the request this video sends at ~19 s (the mock dates fixtures from the page load)
+    require('../home/agents-scene.cjs').fixtures(data, A, (s) => new Date(Date.parse('2026-11-29T09:41:00Z') + (s + 20) * 1000).toISOString());
     const hist = d.history[SID];
     const cut = hist.messages.findIndex((m, i) => i > 0 && m.type === 'user' && typeof m.content === 'string');
     turn2 = hist.messages.slice(cut + 1);
@@ -213,6 +217,14 @@ const T = {
   mark('git');
   await page.evaluate((docked) => { window.closeFileViewer({ refresh: false }); if (!docked) document.querySelector('.project-terminal-header button')?.click(); window.openGitStatusPage(); }, duo);
   for (let i = 0; i < 4; i++) await frame(400);
+  await until(GIT_END, 30);
+  // Straight cut back to the chat: the agent beat.
+  await page.evaluate((docked) => { window.closeGitStatus(); if (docked) document.querySelector('.project-terminal-header button')?.click(); }, duo || form === 'ipad');
+  const settle = async (ms) => { for (let i = 0; i < 6; i++) { await page.clock.runFor(5); await page.waitForTimeout(ms / 6); } };
+  await settle(400);
+  const base = f;
+  await require('../home/agents-scene.cjs')({ page, A, T, SID, frame, until: (n, w) => until(n + base, w), settle, tap, mark: (k) => mark('agent-' + k),
+    now: () => now0 + vt, f: () => f - base, speed: SPEED });
   await until(END, 30);
   fs.writeFileSync(path.join(outDir, 'taps.json'), JSON.stringify({ dpr, w, h, taps, marks }));
   await browser.close();
