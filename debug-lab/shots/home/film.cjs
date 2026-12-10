@@ -263,7 +263,7 @@ ${devHtml('mac', `<div class="mscr"></div>
     <span class="r"><span>${lang === 'zh' ? '12月3日 周三 9:41' : 'Wed Dec 3  9:41 AM'}</span></span></div>
   <div class="win bwin" id="bwin" style="left:${WIN.baton[0]}px;top:${WIN.baton[1]}px;width:${BW[0]}px;height:${BW[1] + 41}px;opacity:0;z-index:3"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
     <div class="tab on"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>Fix the flaky checkout test</div><div class="tab"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>${L.tab2}</div><span class="plus">+</span></div>
-    <img id="macapp"><div class="rg">${rings('mac')}</div></div>
+    <img id="macapp"></div>
   <div class="win term" id="twin" style="left:356px;top:206px;width:800px;height:600px"><div class="bar"><i></i><i></i><i></i><span id="ttitle">storefront — claude</span></div>
     <div class="tb" id="tbody"><div class="tlog" id="tlog"></div><div class="tsp" id="tsp">✻ Thinking… <span>(esc to interrupt)</span></div>
     <div class="tin"><b>&gt;</b><span id="ttype"></span><span class="cur"></span></div><div class="hint">? for shortcuts</div></div>
@@ -278,6 +278,9 @@ ${devHtml('duoInL', `<img class="app" id="duoInLapp">`)}
 ${devHtml('duoIn', `<img class="app" id="duoInapp"><svg class="clk" style="position:absolute;left:0;top:0" width="951" height="669"><text x="903" y="45.3" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>${rings('duoIn')}`)}
 ${devHtml('duoOut', `<img class="app" id="duoOutapp"><svg class="clk" style="position:absolute;left:0;top:0" width="466" height="678"><text x="418" y="98" text-anchor="middle" font-size="15.6" font-weight="600" fill="#fff" font-family="-apple-system,SF Pro Text,sans-serif">9:41</text></svg>`)}
 </div>
+<div class="win bwin" id="fwin" style="position:absolute;left:0;top:0;width:${BW[0]}px;height:${BW[1] + 41}px;opacity:0;z-index:3;transform-origin:0 0;box-shadow:0 30px 80px ${P.shadow},0 0 0 1px rgba(127,127,127,.25)"><div class="tabs"><div class="tl"><i></i><i></i><i></i></div>
+  <div class="tab on"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>Fix the flaky checkout test</div><div class="tab"><svg viewBox="0 0 720 720"><use href="#logo"/></svg>${L.tab2}</div><span class="plus">+</span></div>
+  <img id="fwinapp"><div class="rg">${rings('mac')}</div></div>
 <div class="layer" id="agents"><div class="tiles">${RUNTIMES.map(([f, m]) => `<span class="t"><img class="${m ? 'mono' : ''}" src="${A(f)}"></span>`).join('')}</div>
   <div class="pcs">${[['p-mac', L.computers[0]], ['p-linux', L.computers[1]], ['p-win', L.computers[2]]].map(([s, n]) => `<div class="pc2"><svg viewBox="0 0 24 24"><use href="#${s}"/></svg>${n}<i></i></div>`).join('')}</div></div>
 <div class="layer end" id="end"><img class="icon" src="${ICON}"><h2>Baton</h2><p${lang === 'en' ? ' lang="en"' : ''}>${L.tag}</p>
@@ -311,9 +314,6 @@ window.render = async (t) => {
     // relay close-up: the frame ends exactly at the lid's bottom edge, so the base never shows half faded
     const l0 = 1.5, l1 = 3, z = 92;
     document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent ' + z + '%)'; }
-  // Wide: while the MacBook is close, the stage's left fade moves in past the lid's edge (no bezel strip beside the caption).
-  if (!PT) { const z = Math.min(ease((t - 24.0) / 1.0), 1 - ease((t - 38.95) / .25)), l0 = 8 + 25.5 * z, l1 = 10.5 + 26 * z;
-    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 95%,transparent 97.5%),linear-gradient(180deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];
@@ -321,7 +321,12 @@ window.render = async (t) => {
     el.style.opacity = v.o; el.style.visibility = v.o > 0.001 ? 'visible' : 'hidden';
     el.style.transform = 'translate(' + (v.x - v.f[0] * v.s) + 'px,' + (v.y - v.f[1] * v.s) + 'px) scale(' + v.s + ')';
     if (v.o > 0.001 && k !== 'mac') { waits.push(setImg(k + 'app', frameOf(k, t))); if (k === 'phone') waits.push(setImg('phonetopimg', frameOf(k, t))); } if (META[k]) ringsAt(k, t); }
-  if (t >= 23.0) waits.push(setImg('macapp', frameOf('mac', t)));
+  if (t >= 23.0) { waits.push(setImg('macapp', frameOf('mac', t))); waits.push(setImg('fwinapp', frameOf('mac', t))); }
+  // Back at the desk: the Baton window is drawn on its own at the screen window's place, then the MacBook around it fades.
+  { const v = track('mac', t), d = DEV.mac, k = v.s * d.hole[2] / d.pt[0], fw = document.getElementById('fwin'), on = t >= 23.0 && t < 39.25;
+    fw.style.opacity = on ? v.o : 0; fw.style.visibility = on && v.o > .001 ? 'visible' : 'hidden';
+    fw.style.transform = 'translate(' + (v.x - v.f[0] * v.s + (d.hole[0] + WIN.baton[0] * k / v.s) * v.s) + 'px,' + (v.y - v.f[1] * v.s + (d.hole[1] + WIN.baton[1] * k / v.s) * v.s) + 'px) scale(' + k + ')';
+    if (t >= 23.0) { const g = 1 - ease((t - 25.2) / .6), el = document.getElementById('mac'); el.style.opacity = v.o * g; el.style.visibility = v.o * g > .001 ? 'visible' : 'hidden'; } }
   { const D = DEV.duoIn, O = DEV.duoOut, hx = D.body[0] + D.body[2] / 2, cy = D.body[1] + D.body[3] / 2, a = (t - UNFOLD[0]) / (UNFOLD[1] - UNFOLD[0]);
     const inn = document.getElementById('duoIn'), L = document.getElementById('duoInL'), out = document.getElementById('duoOut');
     const hinge = (x, y, deg) => ' translate(' + x + 'px,' + y + 'px) perspective(9000px) rotateY(' + deg + 'deg) translate(' + -x + 'px,' + -y + 'px)';
