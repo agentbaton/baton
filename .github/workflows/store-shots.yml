@@ -18,12 +18,13 @@ jobs:
       - run: npm ci --ignore-scripts && (cd bridge && npm ci)
       - run: cd debug-lab/shots && mkdir -p tools && cd tools && npm init -y > /dev/null && npm i playwright@1.65.1 && npx playwright install chromium
       - run: brew install ffmpeg > /dev/null && ffmpeg -version | head -1
-      - run: THEMES=${{ matrix.theme }} debug-lab/shots/home/run.sh "$RUNNER_TEMP/out" ${{ matrix.lang }}
+      - run: FORMATS="${{ contains(github.event.head_commit.message, '[wide only]') && 'wide' || 'wide portrait' }}" THEMES=${{ matrix.theme }} debug-lab/shots/home/run.sh "$RUNNER_TEMP/out" ${{ matrix.lang }}
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: 'store-shots-${{ matrix.lang }}-${{ matrix.theme }}', path: '${{ runner.temp }}/out' }
   previews:
     # App Previews (iPhone, iPad, iPhone Duo) per language.
+    if: ${{ !contains(github.event.head_commit.message, '[film only]') }}
     strategy:
       fail-fast: false
       matrix: { lang: [en, zh] }

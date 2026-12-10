@@ -311,6 +311,9 @@ window.render = async (t) => {
     // relay close-up: the frame ends exactly at the lid's bottom edge, so the base never shows half faded
     const l0 = 1.5, l1 = 3, z = 92;
     document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 ' + (100 - l1) + '%,transparent ' + (100 - l0) + '%),linear-gradient(180deg,transparent ' + a + '%,#000 ' + b + '%,#000 89.5%,transparent ' + z + '%)'; }
+  // Wide: while the MacBook is close, the stage's left fade moves in past the lid's edge (no bezel strip beside the caption).
+  if (!PT) { const z = Math.min(ease((t - 24.0) / 1.0), 1 - ease((t - 38.95) / .25)), l0 = 8 + 25.5 * z, l1 = 10.5 + 26 * z;
+    document.getElementById('stage').style.webkitMaskImage = 'linear-gradient(90deg,transparent ' + l0 + '%,#000 ' + l1 + '%,#000 95%,transparent 97.5%),linear-gradient(180deg,transparent 8%,#000 10.5%,#000 89.5%,transparent 92%)'; }
   SEG.forEach(([s, e], i) => { const el = document.getElementById('c' + i); const inn = i === 0 ? clamp(t / .4) : ease((t - (s - .1)) / .35), out = clamp((e + .05 - t) / .25);
     el.style.opacity = Math.min(inn, out); el.style.transform = 'translateY(' + (1 - inn) * 16 + 'px)'; });
   const waits = [];
