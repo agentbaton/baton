@@ -21,7 +21,7 @@ function identity(node) {
 
 function ownText(node) {
   return node.classList.contains('msg-user')
-    ? node.querySelector('.msg-text')?.textContent || ''
+    ? node.dataset.messageText || node.querySelector('.msg-text')?.textContent || ''
     : node.dataset.messageText || '';
 }
 

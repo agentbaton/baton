@@ -67,6 +67,7 @@ class HeadlessProc {
     const allowed = this.sessionId ? this.pool.allowedTools(this.sessionId) : [];
     if (allowed.length) args.push('--allowedTools', ...allowed);
     args.push(...Object.entries(this.pool.sessionArgs.get(this.sessionId) || {}).filter(([, value]) => value).flat());
+    args.push(...this.pool.extraArgs(bin));
     // --session-id (new) and --resume (existing) are mutually exclusive — both makes CC swallow stdin; createId wins.
     if (this.createId) args.push('--session-id', this.createId);
     else if (this.sessionId) args.push('--resume', this.sessionId);
@@ -147,8 +148,8 @@ class HeadlessProc {
       }
       // isSynthetic = JSONL isMeta (model-only, e.g. Read image scale note); history drops it too.
       if (t === 'user' && o.isSynthetic) return;
-      // Forked skill's subagent rows; the watcher delivers them to the child thread.
-      if (String(o.parent_tool_use_id || '').startsWith('forked-command-')) return;
+      // Subagent rows (Agent tool, forked skill); the watcher delivers them to the child thread.
+      if (o.parent_tool_use_id) return;
       // Commands emit their synthetic reply before the prompt replay; keep the prompt first.
       const unconsumed = [...this.inputs.values()].filter((input) => !input.consumed);
       if (t === 'assistant' && o.message?.model === '<synthetic>'
@@ -366,6 +367,7 @@ export class ClaudePool {
     this._exiting = new Map();  // key → exit of its Done process; the next spawn waits for it
     this.allowedTools = opts.allowedTools || (() => []);  // sessionId → rules granted for the session
     this.sessionArgs = new Map();  // sessionId → { '--model', '--effort' } chosen in the session
+    this.extraArgs = opts.extraArgs || (() => []);  // bin → args for every spawn (the agent-calls skill)
     this._onExit = opts.onExit || null;  // (sessionId, hadPrompts) => void, a busy or prompting proc exited
     this._onControlRequest = opts.onControlRequest || null;  // (sessionId, request) => void, asked with no pool turn
   }

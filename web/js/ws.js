@@ -1,5 +1,5 @@
 // Fit mobile layout to the visual viewport throughout keyboard transitions.
-import { state } from './state.js';
+import { EMBED, state, threadProject } from './state.js';
 import { layoutPixels } from './page-zoom.js';
 import { copyButtonHtml, refreshMessageCopy } from './copy.js';
 import { attachmentPreviewText, attachmentRef, fileAttachmentHtml } from './components/attachment.js';
@@ -10,7 +10,7 @@ import {
   syncComposerDraft,
 } from './drafts/composer-draft.js';
 import { dedupeCodexUserMessages } from './message-dedup.js';
-import { RUNTIMES, runtimeInfo } from './runtimes.js';
+import { RUNTIMES, runtimeInfo, runtimeOf } from './runtimes.js';
 import { FetchBarrierCoordinator } from './fetch-barrier.js';
 import {
   replaceHistoryTail,
@@ -30,6 +30,7 @@ import { updateWsStatusIndicator } from './components/ws-status.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { loadingSpinner, setButtonLoading } from './components/loading.js';
 import {
+  historyEndsTurns,
   resolveActivityState,
   resolveControlActivity,
 } from './runtime-status.js';
@@ -137,10 +138,11 @@ if (window.visualViewport && _isMobile) {
   var _webKitPans = false;
   // Split layouts (a docked tool, tabletop): the page must not pan as a whole, or the docked tool
   // leaves the screen; main.mm keeps the root still and hands over the keyboard's overlap instead.
+  // The agent panel (also maximized) and its frame count too: the parent hands the keyboard to the frame.
   var _split = false;
   var isSplit = function () {
     var body = document.body;
-    return (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
+    return EMBED || !!document.getElementById('linkedSessionPage') || (body.classList.contains('side-dock') && !body.classList.contains('side-dock-max'))
       || document.documentElement.dataset.fold === 'tabletop';
   };
   var syncSplit = function (force) {
@@ -149,15 +151,23 @@ if (window.visualViewport && _isMobile) {
     window.webkit?.messageHandlers?.batonSplit?.postMessage(_split);
   };
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(syncSplit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncSplit).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
     new MutationObserver(syncSplit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
   }
   syncSplit(true);
   // A page restored from the back-forward cache counts as a load for main.mm, which resets its state.
   window.addEventListener('pageshow', function (e) { if (e.persisted) syncSplit(true); });
   // The chat column ends on the keyboard, moving with it; viewport events later confirm the same height.
+  // A keyboard for the panel's composer (focus in its frame) goes to the frame.
+  var _kbFrame = null, _frameKeyboard = 0;
   window.__batonKeyboard = function (overlap, duration) {
     if (!_split) return;
+    var focused = document.activeElement;
+    var frame = overlap > 0 ? (focused?.matches?.('#linkedSessionPage > iframe') ? focused : null) : _kbFrame;
+    if (_kbFrame && _kbFrame !== frame) _kbFrame.contentWindow?.postMessage({ type: 'baton-embed-keyboard', overlap: 0, duration }, location.origin);
+    if (frame) frame.contentWindow?.postMessage({ type: 'baton-embed-keyboard', overlap, duration }, location.origin);
+    _kbFrame = overlap > 0 ? frame : null;
+    if (frame) overlap = 0;
     var bar = document.getElementById('input-bar');
     // The composer's safe-area padding shrinks in the same animation, or it dips before rising.
     var ease = duration + 'ms ease-out';
@@ -175,12 +185,17 @@ if (window.visualViewport && _isMobile) {
   };
   var syncMobileViewport = function () {
     var vv = window.visualViewport;
+    // On iPad the frame's visualViewport keeps the size from before a rotation.
+    // The frame never shrinks for a keyboard (the parent forwards it), so its own height is the base.
+    if (EMBED) { vv = { width: window.innerWidth, height: window.innerHeight, offsetTop: 0 }; _vpBaseHeight = vv.height; }
     // A native page zoom or rotation changes viewport units, unlike a keyboard.
     if (vv.width !== _vpBaseWidth) {
       _vpBaseWidth = vv.width;
       _vpBaseHeight = Math.max(vv.height, window.innerHeight);
       _lastMobileViewportHeight = vv.height;
     }
+    // A keyboard handed to the frame leaves this page full height; the frame subtracts it itself.
+    vv = { width: vv.width, offsetTop: vv.offsetTop, height: _kbFrame?.isConnected ? _vpBaseHeight : vv.height - _frameKeyboard };
     var previousHeight = _lastMobileViewportHeight;
     var viewportShrinking = vv.height < previousHeight;
     var viewportGrowing = vv.height > previousHeight;
@@ -258,6 +273,16 @@ if (window.visualViewport && _isMobile) {
   };
   window.visualViewport.addEventListener('resize', syncMobileViewport);
   window.addEventListener('baton-page-zoom-change', syncMobileViewport);
+  if (EMBED) {
+    // The frame's visual viewport did not report a rotation on iPad; its window resize does.
+    window.addEventListener('resize', syncMobileViewport);
+    window.addEventListener('message', function (event) {
+      if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'baton-embed-keyboard') return;
+      _frameKeyboard = event.data.overlap;
+      window.__batonKeyboard(event.data.overlap, event.data.duration);
+      syncMobileViewport();
+    });
+  }
   if (_isIOS) window.visualViewport.addEventListener('scroll', syncMobileViewport);
   var messageInput = document.getElementById('msg-input');
   if (messageInput) {
@@ -509,7 +534,7 @@ function checkSilentTurn() {
   _silentTurnCheckAt = now;
   var sessionId = state.wsSessionId;
   return refreshSessionMessages({ preserveLive: true }).then(function (result) {
-    if (result?.status !== 'completed' || state.wsSessionId !== sessionId
+    if ((result?.status !== 'completed' && !result?.turnsEnded) || state.wsSessionId !== sessionId
       || Date.now() - _lastTurnEventAt < SILENT_TURN_MS) return;
     // A completed Session has no running execution, so its lost stream_end ends that too.
     _activeExecutionIds.clear();
@@ -577,7 +602,66 @@ bridge.onResync(function (device) {
 var STALE_DROPPED = new Set(['messages', 'stream_turn_start', 'stream_block_start', 'stream_delta', 'stream_tool_input',
   'stream_block_stop', 'stream_end']);
 
+// Running `baton agent run` children of the open Session: only their approvals are shown here, labelled.
+var _watchedChildren = new Map(); // sessionId → runtime label
+// A child's pending prompt is pushed again on subscribe (after the panel that showed it closed).
+window.reannounceChildren = function () { _watchedChildren.forEach(function (_, id) { bridge.subscribe(_wsDevice, id); }); };
+
+function watchChildren(children) {
+  var next = new Map(children);
+  _watchedChildren.forEach(function (_, id) { if (!next.has(id)) bridge.unsubscribe(_wsDevice, id); });
+  next.forEach(function (_, id) { if (!_watchedChildren.has(id)) bridge.subscribe(_wsDevice, id); });
+  _watchedChildren = next;
+}
+
+// What a watched child is doing now, for its agent-call card (questions and plan approvals are not activity).
+var INTERACTIVE_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'exit_plan_mode', 'request_user_input']);
+var _childCommands = new Set(); // children whose card shows a whole tool call, not a placeholder ("Writing…")
+function childActivity(msg) {
+  var runtime = runtimeOf(msg.sessionId);
+  var tools = msg.action === 'messages' ? (msg.messages || []).flatMap(function (m) {
+    return m?.type === 'assistant' && Array.isArray(m.content) ? m.content.filter(function (b) { return b?.type === 'tool_use' && !INTERACTIVE_TOOLS.has(b.name); }) : [];
+  }) : [];
+  var command = tools.length > 0;
+  var activity = command ? window.toolActivity(tools[tools.length - 1], runtime)
+    : msg.action !== 'stream_block_start' ? null
+    // A tool's start keeps the previous command shown until its own input arrives.
+    : msg.kind === 'tool_use' ? (_childCommands.has(msg.sessionId) || INTERACTIVE_TOOLS.has(msg.name) ? null : window.toolActivity({ name: msg.name }, runtime) + '…')
+    : msg.kind === 'thinking' ? 'Thinking…' : 'Writing…';
+  // A steered or queued send ends only a part of the turn (`continued`).
+  if (msg.action === 'stream_end' && !msg.continued) endChild(msg.sessionId);
+  else if (activity != null) {
+    if (!window.linkedChildState?.(msg.sessionId)) window.setLinkedChildState?.(msg.sessionId, 'running');
+    if (command) _childCommands.add(msg.sessionId); else _childCommands.delete(msg.sessionId);
+    window.setLinkedChildActivity?.(msg.sessionId, activity);
+  }
+}
+// The child's turn end (or the parent's wake for it) settles its card; the thread list read after it confirms.
+function endChild(sessionId) {
+  _childCommands.delete(sessionId);
+  window.setLinkedChildState?.(sessionId, '');
+  queueAgentThreadRefresh({ delays: [1000] });
+}
+// The children a pushed `[Baton] <rt> finished (session <id>; …)` wake names.
+function wokenChildren(msg) {
+  return msg.action !== 'messages' ? [] : (msg.messages || []).map(function (m) {
+    var text = typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.find(function (b) { return b?.type === 'text'; })?.text : '';
+    return m?.type === 'user' && /^\[Baton\] \w+ finished \(session ([^;)\s]+)/.exec(text || '')?.[1];
+  }).filter(Boolean);
+}
+
 function handleWsMessage(msg) {
+    if (msg?.sessionId === state.wsSessionId && !msg._replay) wokenChildren(msg).forEach(endChild); // a replayed wake is old news
+    if (msg?.sessionId && msg.sessionId !== state.wsSessionId && _watchedChildren.has(msg.sessionId)) {
+      var waiting = msg.action === 'permission_request' ? 'needs input' : msg.action === 'permission_resolved' ? 'running' : '';
+      if (waiting) window.setLinkedChildState?.(msg.sessionId, waiting);
+      else childActivity(msg);
+      // The open Session's own prompt keeps the bar; a child shown in the panel asks there; others come again on renewal.
+      if (msg.action === 'permission_request' && !window.hasActivePermissionPrompt?.() && !(window.panelSessions?.() || []).includes(msg.sessionId)) {
+        showPermissionPrompt({ ...msg, childLabel: _watchedChildren.get(msg.sessionId) });
+      } else if (msg.action === 'permission_resolved') window.resolvePermissionPrompt?.(msg.requestId);
+      return;
+    }
     var unsynced = state.wsHistoryPhase === 'stale' || state.wsHistoryPhase === 'offline';
     if (unsynced && msg?.sessionId === state.wsSessionId && STALE_DROPPED.has(msg.action)) {
       if (state.wsHistoryPhase === 'stale') window.retrySessionHistory(); // the Bridge is answering again
@@ -1630,6 +1714,8 @@ function selectWsSession(sessionId) {
 }
 
 function leaveSession() {
+  watchChildren([]);
+  window.dismissChildPermissionPrompt?.(); // its Stop/Esc must not answer another Session's child
   if (!state.wsSessionId) return;
   bridge.unsubscribe(_wsDevice, state.wsSessionId);
 }
@@ -1639,6 +1725,7 @@ function leaveSession() {
 function joinSession(sessionId) {
   _wsDevice = state.appState.device || '';
   bridge.subscribe(_wsDevice, sessionId, { root: state.wsRootSessionId || sessionId, quiet: true });
+  window.watchLinkedChildren?.(); // back on a parent whose thread list is kept
 }
 
 function subscribeSession(sessionId) {
@@ -1721,6 +1808,21 @@ function rememberLatestSend(turnId, failed, explicitOrder) {
   if (failed) _latestSendFailed = true;
 }
 
+// The thread list, or null when it does not come within 2.5 s (the history is not held longer).
+function freshThreads() {
+  return Promise.race([
+    window.refreshSessionThreads?.().catch(function () { return null; }) || null,
+    new Promise(function (resolve) { setTimeout(resolve, 2500, null); }),
+  ]);
+}
+
+function childAgentsActive(threads) {
+  return (threads || []).some(function (thread) {
+    return thread.sessionId !== state.rootSessionId
+      && (thread.status === 'running' || thread.status === 'needs_input');
+  });
+}
+
 function hasOutstandingTurns() {
   return outstandingTurnIds().length > 0;
 }
@@ -1775,14 +1877,14 @@ function markTurnAdjacency(container) {
     window.markToolRunGroups?.(container);
   }
   window.afterToolDomMutation?.(container);
+  // An agent's wake (a timeline node between two turns) carries the line on like a turn.
+  var linked = function (el) { return !!el && (el.classList.contains('assistant-turn') || el.classList.contains('agent-wake')); };
   var kids = container.children;
   for (var i = 0; i < kids.length; i++) {
     var el = kids[i];
-    if (!el.classList || !el.classList.contains('assistant-turn')) continue;
-    var next = el.nextElementSibling;
-    el.classList.toggle('has-next-turn', !!(next && next.classList.contains('assistant-turn')));
-    var prev = el.previousElementSibling;
-    el.classList.toggle('follows-turn', !!(prev && prev.classList.contains('assistant-turn')));
+    if (!linked(el)) continue;
+    el.classList.toggle('has-next-turn', linked(el.nextElementSibling));
+    el.classList.toggle('follows-turn', linked(el.previousElementSibling));
   }
 }
 window.markTurnAdjacency = markTurnAdjacency;
@@ -1980,6 +2082,12 @@ async function loadLatestMessages(sessionId, options = {}) {
       state.threadsPendingRoot = '';
       if (restError || data.agentCount !== 0) window.refreshSessionThreads?.().catch(function () {});
     }
+    // A root reads running while its subagents work: then a history that ends the open turns
+    // ends them, once a fresh thread list shows a working subagent (a Stop hook can continue a
+    // turn past its end_turn row).
+    var turnsEnded = !restError && data.status !== 'completed' && !!data.agentCount
+      && historyEndsTurns(data.messages || [], outstandingTurnIds())
+      && childAgentsActive(await freshThreads());
     if (!_historyFetchBarriers.isCurrent(barrier) || state.wsSessionId !== sessionId) {
       return { ok: false, stale: true };
     }
@@ -1988,7 +2096,7 @@ async function loadLatestMessages(sessionId, options = {}) {
     try {
       // A skeleton has nothing live to keep (a refresh joined the opening load): the snapshot replaces it.
       if (!restError && !document.querySelector('.skeleton-messages')
-        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed'))) {
+        && (barrier.preserveLive || (barrier.keepLive && data.status !== 'completed' && !turnsEnded))) {
         commitMessages(data.messages || [], { liveStateChanged: true });
         if (data.status === 'completed' && !hasOutstandingTurns()) state.wsRunning = false;
         if (!state.wsOldestTimestamp) {
@@ -2041,7 +2149,7 @@ async function loadLatestMessages(sessionId, options = {}) {
           runtime: state.appState.runtime,
           hasOutstandingTurns: hasOutstandingTurns(),
           outstandingTurnIds: outstandingTurnIds(),
-        }) === 'running';
+        }) === 'running' || (turnsEnded && hasOutstandingTurns()); // a send made while the threads came
       }
     } finally {
       _historyFetchBarriers.close(barrier);
@@ -2079,6 +2187,7 @@ async function loadLatestMessages(sessionId, options = {}) {
       error: failure,
       handled: !!failure,
       status: data.status || '',
+      turnsEnded: turnsEnded,
     };
   })().catch(function (error) {
     _historyFetchBarriers.close(barrier);
@@ -2476,7 +2585,8 @@ var prewarmed = { key: '', at: 0 };
     resizeInputPreservingMessages();
     // Typing or a restored draft prewarms the turn's process: at once, then at most every 10 s (wsSessionId may lag a draft).
     var projectHash = state.appState.project && state.appState.project.hash;
-    var params = state.appState.session === '__new__' ? { projectHash: projectHash, runtime: state.appState.runtime } : { sessionId: state.activeThreadId || state.wsSessionId, projectHash: projectHash };
+    var threadId = state.activeThreadId || state.wsSessionId;
+    var params = state.appState.session === '__new__' ? { projectHash: projectHash, runtime: state.appState.runtime } : { sessionId: threadId, projectHash: threadProject(threadId) };
     var key = (params.sessionId || '') + ':' + params.projectHash + ':' + params.runtime;
     if (params.projectHash && el.value.trim() && (key !== prewarmed.key || Date.now() - prewarmed.at >= 10000)) {
       prewarmed = { key: key, at: Date.now() };
@@ -2553,7 +2663,7 @@ function doSend(fullText, displayText, images) {
     sendPayload = { action: 'send_message', projectHash: state.wsProjectHash, requestId: state.wsRequestId, turnId: msgId, previousTurnId: previousTurnId, text: fullText, device: device, runtime: state.appState.runtime, asAgent: asAgent };
   } else {
     // projectHash lets the bridge resolve cwd even if the jsonl is gone (deleted session).
-    var ph = state.appState.project && state.appState.project.hash;
+    var ph = threadProject(state.wsSessionId);
     sendPayload = { action: 'send_message', sessionId: state.wsSessionId, projectHash: ph, turnId: msgId, previousTurnId: previousTurnId, text: fullText, device: device };
   }
   // Empty session has no .messages yet; create one or the bubble + preview have nowhere to render.
@@ -3041,7 +3151,10 @@ function promoteEchoedBubble(pending, msg) {
 Object.assign(window, {
   updateTitleFromMessages,
   syncMobileViewport,
-  newSessionRequest, subscribeSession, setWsStatus, disconnectWs,
+  newSessionRequest, subscribeSession, setWsStatus, disconnectWs, watchChildren,
+  // Seen here: its prompt is on screen, or about to be (the bar is free and its request is on the way).
+  isWatchedChild: (sessionId) => _watchedChildren.has(sessionId)
+    && (window.permissionPromptSession?.() === sessionId || !window.hasActivePermissionPrompt?.()),
   resumeSessionForeground,
   startWs, loadLatestMessages, loadOlderMessages, refreshSessionMessages,
   sendMessage, updateSendBtn, onSendBtnClick, interruptSession, doSend,

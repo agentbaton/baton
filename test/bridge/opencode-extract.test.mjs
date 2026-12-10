@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { messageRows } from '../../bridge/opencode-extract.mjs';
+import { messageRows, withParts } from '../../bridge/opencode-extract.mjs';
 
 test('OpenCode rows become Baton tool, prompt and turn-end rows', () => {
   const tool = { type: 'tool', id: 't1', name: 'shell', state: { status: 'completed', input: { command: 'ls' }, content: [{ type: 'text', text: 'a' }], metadata: { exit: 1 } } };
@@ -11,4 +11,11 @@ test('OpenCode rows become Baton tool, prompt and turn-end rows', () => {
     files: [{ mime: 'image/png', data: 'AA', source: { uri: 'file:///h/.baton-bridge/tmp/k.png' } }] } });
   assert.deepEqual([user.uuid, user.nativeId, user.content], ['u1', 'live:user:T', [{ type: 'text', text: 'x' }]]);
   assert.equal(messageRows({ id: 'i', type: 'idle', data: { outcome: 'interrupted' } })[0].content[0].text, '[Request interrupted by user]');
+});
+
+test('OpenCode 2.4 rows read their blocks from session_part', () => {
+  const rows = withParts([{ id: 'm1', type: 'assistant', data: '{"content":[]}' }, { id: 'u1', type: 'user', data: '{"text":"x"}' }],
+    [{ message_id: 'm1', data: '{"type":"text","text":"b"}' }, { message_id: 'm1', data: '{"type":"text","text":"a"}' }]);
+  assert.deepEqual(messageRows(rows[0]).map((r) => r.content[0].text), ['b', 'a']);
+  assert.equal(rows[1].data, '{"text":"x"}');
 });

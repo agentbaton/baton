@@ -1,7 +1,7 @@
 import { synced } from './extract.mjs';
 import { parseStorageSessionId, storageSessionId } from './session-identity.mjs';
 import { getRuntimeAdapter, runtimeAdapters } from './runtime-registry.mjs';
-import { heldForAgents, pendingInteractionDetail, poolAwaitsAgents, poolOwns } from './ws.mjs';
+import { dropCodexPlanPrompt, heldForAgents, pendingInteractionDetail, poolAwaitsAgents, poolOwns } from './ws.mjs';
 import { activeChildSessions, rebuildAgentCounts } from './agent-counts.mjs';
 import { ObservedMap } from './observed-map.mjs';
 import { observeSessions } from './notify.mjs';
@@ -29,7 +29,9 @@ export function reportSessions(config, sessions, extra = {}) {
     ...(extra.agentCountUpdates?.length ? { agentCountUpdates: extra.agentCountUpdates } : {}),
   };
   for (const session of body.sessions) {
-    lastKnownStatus.set(storageSessionId(session.runtime, session.nativeSessionId || session.id), session.status);
+    const key = storageSessionId(session.runtime, session.nativeSessionId || session.id);
+    lastKnownStatus.set(key, session.status);
+    if (session.status === 'running') dropCodexPlanPrompt(key);
   }
   observeSessions(body);
 }

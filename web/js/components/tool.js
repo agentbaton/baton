@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { layoutPixels } from '../page-zoom.js';
 import { loadingSpinner } from './loading.js';
+import { runtimeInfo } from '../runtimes.js';
 import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSource } from '../tool-details.js';
 
 // Tool rendering: Bash, Read, Edit, Write, Grep, Glob, etc.
@@ -245,8 +246,72 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return '';
   }
 
-  function renderBash(input, result) {
+  // `baton agent run|wait` (bridge/agent-cli.mjs): the agent it handed work to, the task and that agent's reply.
+  // At the start of the command (after an optional `cd … &&` and env assignments), not quoted inside another one.
+  const AGENT_CALL = /^\s*(?:cd\s+\S+\s*&&\s*)?(?:\w+=\S*\s+)*(?:"[^"]*[/\\]baton(?:\.cmd)?"|'[^']*[/\\]baton(?:\.cmd)?'|(?:[^\s"']*[/\\])?baton(?:\.cmd)?)\s+agent\s+(run|wait|stop)\b([\s\S]*)$/;
+  function renderAgentCall(cmd, result, toolId) {
+    const [, verb, rest] = cmd.match(AGENT_CALL);
+    const option = (name) => rest.match(new RegExp(`--${name}[=\\s]+["']?([^\\s"']+)`))?.[1] || '';
+    let out = null;
+    const lines = result != null ? resultText(result).trim().split('\n') : [];
+    const last = lines[lines.length - 1] || '';
+    try { out = JSON.parse(last); } catch {
+      // History keeps the first 500 characters of a result: its leading fields still name the Session.
+      const head = last.match(/^\{"session":"([^"]+)","runtime":"([^"]+)","status":"([^"]+)"(?:,"reply":"(.*))?/s);
+      if (head) {
+        let reply = '';
+        try { reply = JSON.parse(`"${(head[4] || '').replace(/\\?$/, '')}"`); } catch { reply = head[4] || ''; }
+        out = { session: head[1], runtime: head[2], status: head[3], reply: reply && `${reply}…` };
+      }
+    }
+    // Only `baton agent`'s own line counts (e.g. `…; echo $?` ends with a number).
+    if (!out || (typeof out.status !== 'string' && !out.error)) out = null;
+    const runtime = out?.runtime || option('runtime') || (option('session').includes(':') ? option('session').slice(0, option('session').indexOf(':')) : 'claude');
+    const task = rest.replace(/--(runtime|session|worktree|timeout|model|effort)[=\s]+["']?[^\s"']+["']?/g, '').replace(/--no-wait\b/g, '').replace(/[;&|]+[\s\S]*$/, '').trim().replace(/^["']|["']$/g, '');
+    // A new run names its Session only when the command ends: until then it is the child the thread list shows (app.js).
+    const pending = verb === 'run' && result == null && !option('session');
+    // Still running: no result yet, or one that returned at its timeout (history pages leave the output out: not running).
+    const running = result == null || (!!out && out.status !== 'completed' && !out.error);
+    const session = out?.session || option('session') || (pending && window.agentCallSession?.(toolId, runtime, task)) || '';
+    if (running && session) window.watchAgentCall?.(toolId, session); // its progress shows while the command runs
+    const label = runtimeInfo(runtime).short;
+    const status = out?.error || '';
+    const heading = verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`;
+    // In the header, on the right: visible while the card is collapsed.
+    // A history page leaves the output out: then the Session is read from the details when tapped.
+    const target = session ? ` data-session="${esc(session)}"` : pending ? ` data-pending-runtime="${esc(runtime)}"` : '';
+    const open = target || (verb === 'run' && result?.content == null && result != null)
+      ? `<button type="button" class="agent-call-open"${target} title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+    // Under the header while the child runs: what it is doing now (app.js agentActivityHtml).
+    const live = target && verb !== 'stop' && running
+      ? `<div class="agent-call-activity"${target}>${session ? window.agentActivityHtml?.(session) || '' : ''}</div>` : '';
+    return {
+      agentCall: true,
+      name: label,
+      nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(heading)}</span>`,
+      activity: verb === 'run' ? `Handing to ${label}…` : `${heading}…`,
+      desc: task || session,
+      status,
+      actionHtml: open,
+      afterHeaderHtml: live,
+      body: out?.reply ? `<div class="tool-value agent-call-reply assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(out.reply) : esc(out.reply)}</div>` : result != null && !out ? `<div class="tool-value">${ansiHtml(resultText(result))}</div>` : '',
+      collapsible: (out?.reply || '').length > 500,
+    };
+  }
+
+  // The command a `bash -lc '…'` / `/bin/bash -lc "…"` wrapper runs (Codex's app-server reports commands so).
+  function shellInner(cmd) {
+    const arg = /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+([\s\S]+)$/.exec(cmd.trim())?.[1];
+    if (!arg) return cmd;
+    if (/^'(?:[^']|'\\'')*'$/.test(arg)) return arg.slice(1, -1).replace(/'\\''/g, "'");
+    if (/^"(?:[^"\\]|\\.)*"$/.test(arg)) return arg.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
+    return /['"]/.test(arg) ? cmd : arg;
+  }
+
+  function renderBash(input, result, toolId) {
     const cmd = input.command || input.cmd || JSON.stringify(input);
+    const inner = shellInner(cmd);
+    if (AGENT_CALL.test(inner)) return renderAgentCall(inner, result, toolId);
     const actions = result?.codexCommandActions || input.codexCommandActions;
     const summary = codexCommandSummary(actions) || input.description || '';
     const elevated = input.sandbox_permissions === 'require_escalated';
@@ -673,6 +738,18 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return { name: 'Update Todos', desc: '', body: note + list };
   }
 
+  // CC ≥ 2.1.3xx frames the report for the model (optional notes, frame, indented report, footer).
+  const HANDBACK_START = /^\s*(?:(?:<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>|\[harness: [^\n]*\])\s*)*\[Subagent hand-back\]/;
+  function agentReport(text) {
+    const start = HANDBACK_START.exec(text);
+    if (!start) return null;
+    const at = text.indexOf('The report follows:', start[0].length);
+    if (at < 0) return '';
+    const lines = text.slice(at + 19).replace(/\nagentId: \S+ \(use SendMessage[\s\S]*$/, '').split('\n');
+    const indent = lines.filter(l => l.trim()).reduce((n, l) => Math.min(n, /^ */.exec(l)[0].length), 99);
+    return lines.map(l => l.replace(new RegExp(`^ {0,${indent}}`), '')).join('\n').trim();
+  }
+
   // Render Agent tool with stats
   function renderAgent(input, result) {
     const desc = input.description || input.subagent_type || '';
@@ -701,12 +778,23 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       }, 50);
     }
     const bodyText = result ? resultText(result) : '';
+    const report = agentReport(bodyText);
+    let body = bodyText ? `<div class="tool-value">${esc(bodyText)}</div>` : '';
+    let shown = bodyText;
+    if (report) {
+      const md = window.renderAssistantText ? window.renderAssistantText(report) : esc(report);
+      body = `<div class="tool-value assistant-text agent-call-md">${md}</div>`;
+      shown = report;
+    } else if (report === '' && result?.truncated) {
+      body = '<div class="tool-value">Subagent report</div>'; // the preview ended inside CC's frame; Show more loads it
+      shown = '';
+    }
     return {
       name: 'Agent',
       desc,
       _statsHtml: statsHtml,
-      body: bodyText ? `<div class="tool-value">${esc(bodyText)}</div>` : '',
-      collapsible: bodyText.length > 500,
+      body,
+      collapsible: shown.length > 500,
     };
   }
 
@@ -861,6 +949,11 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     if (code !== null && code !== 0) return 'error';
     // Only check short results (tool stderr/error messages), not long agent outputs
     const t = resultText(result);
+    // `baton agent` prints one JSON line: its own `error` decides, not words in the other agent's reply.
+    try {
+      const out = JSON.parse(t.trim().split('\n').pop());
+      if (out && typeof out === 'object' && 'session' in out && 'runtime' in out) return out.error ? 'error' : '';
+    } catch {}
     if (t.length < 500) {
       const low = t.toLowerCase();
       if (low.includes('error') || low.includes('failed') || low.includes('permission denied')) return 'error';
@@ -954,6 +1047,22 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return Promise.all(loads);
   };
 
+  window.openAgentCall = async function (button) {
+    const runtime = button.dataset.pendingRuntime;
+    const toolId = button.closest('.tool-node')?.dataset.toolId;
+    const known = button.dataset.session || (runtime && window.agentCallSession?.(toolId, runtime));
+    if (known) return window.openLinkedSession(known);
+    if (runtime) return window.openAgentThreadsModal?.(); // the child is not listed yet
+    if (!toolId || button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    let full = null;
+    try { full = await loadToolDetails(toolId); } catch {}
+    button.removeAttribute('aria-busy');
+    const result = full?.toolResult;
+    const session = (result ? resultText(result) : '').match(/"session":"([^"]+)"/)?.[1];
+    if (session) window.openLinkedSession(session);
+  };
+
   window.loadToolDetailsMore = async function (button, edit = false) {
     if (!button) return;
     if (button.getAttribute('aria-busy') === 'true') return;
@@ -1040,31 +1149,9 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     // A history page carries no truncated tool body: expanding loads it first, as Edit does
     // (data-edit-details marks every such header).
     const remoteDetails = editRemote || (toolResult?.truncated === true && !Object.hasOwn(toolResult, 'content'));
-    const codexMcp = runtime === 'codex' && codexMcpInfo(input, toolResult);
     const detailPolicy = window.getToolDetailPolicy(runtime);
     const requestedDetailsCollapsed = detailPolicy.enabled && !!options.collapsed;
-    const dispatchers = {
-      Bash: () => renderBash(input, toolResult),
-      Read: () => renderRead(input, toolResult),
-      Edit: () => renderEdit(editPending ? { file_path: input.file_path } : input, toolResult),
-      Write: () => renderWrite(input, toolResult),
-      Grep: () => renderSearch('Grep', input, toolResult),
-      Glob: () => renderSearch('Glob', input, toolResult),
-      ViewImage: () => renderViewImage(input),
-      TodoWrite: () => renderTodo(input, toolResult),
-      Agent: () => renderAgent(input, toolResult),
-      WebSearch: () => renderWebSearch(input),
-      WriteStdin: () => !String(input.chars || '').length
-        ? renderTerminalWait(input, toolResult)
-        : {
-          ...renderGeneric(name, input, toolResult),
-          desc: String(input.chars),
-        },
-    };
-    const info = codexMcp
-      ? renderCodexMcp(input, toolResult)
-      : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
-    if (runtime === 'codex') info.name = codexToolName(name, input, toolResult);
+    const info = toolInfo(name, input, toolResult, runtime, editPending, toolUse.id);
     const imagesHtml = resultImages(toolResult);
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
@@ -1114,11 +1201,50 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     return `<div class="${baseHeaderClass}"${headerAttrs}>
         ${chevronHtml}
         ${info.badge ? `<span class="tool-source">${PLUG_SVG}${esc(info.badge)}</span>` : ''}
-        <span class="tool-name">${esc(info.name)}</span>
+        <span class="tool-name">${info.nameHtml || esc(info.name)}</span>
         ${descHtml}
         ${elevatedHtml}
         ${statusHtml}
+        ${info.actionHtml || ''}
       </div>
-      ${bodyHtml}${imagesHtml}`;
+      ${info.afterHeaderHtml || ''}${bodyHtml}${imagesHtml}`;
+  };
+
+  function toolInfo(name, input, toolResult, runtime, editPending, toolId) {
+    const codexMcp = runtime === 'codex' && codexMcpInfo(input, toolResult);
+    const dispatchers = {
+      Bash: () => renderBash(input, toolResult, toolId),
+      Read: () => renderRead(input, toolResult),
+      Edit: () => renderEdit(editPending ? { file_path: input.file_path } : input, toolResult),
+      Write: () => renderWrite(input, toolResult),
+      Grep: () => renderSearch('Grep', input, toolResult),
+      Glob: () => renderSearch('Glob', input, toolResult),
+      ViewImage: () => renderViewImage(input),
+      TodoWrite: () => renderTodo(input, toolResult),
+      Agent: () => renderAgent(input, toolResult),
+      WebSearch: () => renderWebSearch(input),
+      WriteStdin: () => !String(input.chars || '').length
+        ? renderTerminalWait(input, toolResult)
+        : {
+          ...renderGeneric(name, input, toolResult),
+          desc: String(input.chars),
+        },
+    };
+    const info = codexMcp
+      ? renderCodexMcp(input, toolResult)
+      : (dispatchers[name] || (() => renderGeneric(name, input, toolResult)))();
+    if (runtime === 'codex' && !info.agentCall) info.name = codexToolName(name, input, toolResult);
+    return info;
+  }
+
+  // The tool card's header as one line ("Bash · npm test"; a block start without input: the name), for agent-call cards.
+  window.toolActivity = function (toolUse, runtime) {
+    const name = toolUse.name || 'Tool';
+    if (!toolUse.input) return /^mcp__.+?__(.+)$/.exec(name)?.[1] || name;
+    const cmd = name === 'Bash' && String(toolUse.input.command || toolUse.input.cmd || '').trim();
+    const shell = cmd && shellInner(cmd);
+    if (shell) return AGENT_CALL.test(shell) ? renderAgentCall(shell, null).activity : 'Bash · ' + shell;
+    const info = toolInfo(name, toolUse.input, null, runtime, true);
+    return [info.name, info.desc].filter(Boolean).join(' · ');
   };
 })();

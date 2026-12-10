@@ -10,44 +10,69 @@ function thinkingDetailId(messageUuid, blockIndex) {
   return `thinking:${messageUuid}:${blockIndex}`;
 }
 
+// Lines that may hold a tool block or thinking; the rest are never parsed.
+const DETAIL_KEYS = ['"tool_use"', '"tool_result"', '"thinking"'].map((key) => Buffer.from(key));
+
+// Claude transcript lines, one at a time, without holding the whole file.
+function forEachClaudeMessage(filePath, onMessage) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    let buf = Buffer.allocUnsafe(1 << 20);
+    let base = 0;
+    const line = (s, e) => {
+      const view = buf.subarray(s, e);
+      if (!DETAIL_KEYS.some((key) => view.includes(key))) return;
+      let message;
+      try {
+        const raw = JSON.parse(view.toString('utf8'));
+        message = { uuid: raw.uuid, content: raw.message?.content || raw.content, toolUseResult: raw.toolUseResult || raw.tool_use_result };
+      } catch { return; }
+      onMessage(message);
+    };
+    for (;;) {
+      const n = fs.readSync(fd, buf, 0, buf.length, base);
+      if (!n) break;
+      let s = 0;
+      for (let e = buf.indexOf(10); e !== -1 && e < n; e = buf.indexOf(10, s)) { line(s, e); s = e + 1; }
+      if (n < buf.length) { if (s < n) line(s, n); break; }
+      if (s === 0) { buf = Buffer.allocUnsafe(buf.length * 2); continue; } // one line longer than the buffer
+      base += s;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function readToolIndex(filePath, nativeSessionId, runtime) {
   const tools = new Map();
-  const messages = runtimeDescriptor(runtime) ? runtimeDescriptor(runtime).messages(filePath, nativeSessionId) : runtime === 'codex'
-    ? extractCodexMessages(filePath, nativeSessionId).messages
-    : fs.readFileSync(filePath, 'utf8').split('\n').flatMap((line) => {
-      if (!line.trim()) return [];
-      try {
-        const raw = JSON.parse(line);
-        return [{
-          uuid: raw.uuid,
-          content: raw.message?.content || raw.content,
-          toolUseResult: raw.toolUseResult || raw.tool_use_result,
-        }];
-      } catch { return []; }
-    });
-  for (const message of messages) {
-    for (const [index, block] of (Array.isArray(message.content) ? message.content : []).entries()) {
-      if (block?.type === 'thinking' && message.uuid) {
-        const id = thinkingDetailId(message.uuid, index);
-        tools.set(id, { toolUse: { id, type: 'thinking', thinking: block.thinking || '' }, toolResult: null });
-        continue;
-      }
-      if (!block || !['tool_use', 'tool_result'].includes(block.type)) continue;
-      const id = block.type === 'tool_use' ? block.id : block.tool_use_id;
-      if (!id) continue;
-      if (!tools.has(id)) tools.set(id, { toolUse: null, toolResult: null });
-      if (block.type === 'tool_use') {
-        tools.get(id).toolUse = compactToolFields(block);
-      } else if (!block.codexSuperseded) {
-        const stats = toolResultStats(message.toolUseResult);
-        tools.get(id).toolResult = compactToolFields({
-          ...block,
-          ...(stats ? { _agentMeta: stats } : {}),
-        });
-      }
+  const add = (message) => addToolBlocks(tools, message);
+  if (runtimeDescriptor(runtime)) runtimeDescriptor(runtime).messages(filePath, nativeSessionId).forEach(add);
+  else if (runtime === 'codex') extractCodexMessages(filePath, nativeSessionId).messages.forEach(add);
+  else forEachClaudeMessage(filePath, add);
+  return tools;
+}
+
+function addToolBlocks(tools, message) {
+  for (const [index, block] of (Array.isArray(message.content) ? message.content : []).entries()) {
+    if (block?.type === 'thinking' && message.uuid) {
+      const id = thinkingDetailId(message.uuid, index);
+      tools.set(id, { toolUse: { id, type: 'thinking', thinking: block.thinking || '' }, toolResult: null });
+      continue;
+    }
+    if (!block || !['tool_use', 'tool_result'].includes(block.type)) continue;
+    const id = block.type === 'tool_use' ? block.id : block.tool_use_id;
+    if (!id) continue;
+    if (!tools.has(id)) tools.set(id, { toolUse: null, toolResult: null });
+    if (block.type === 'tool_use') {
+      tools.get(id).toolUse = compactToolFields(block);
+    } else if (!block.codexSuperseded) {
+      const stats = toolResultStats(message.toolUseResult);
+      tools.get(id).toolResult = compactToolFields({
+        ...block,
+        ...(stats ? { _agentMeta: stats } : {}),
+      });
     }
   }
-  return tools;
 }
 
 // With `preview`, each tool is cut to its 500-character preview, as in a history row.

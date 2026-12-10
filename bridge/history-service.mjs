@@ -7,6 +7,7 @@ import { parseClaudeSubagentSessionId } from './claude-subagent.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { runtimeDescriptor, runtimeModules, storageSessionId } from './session-identity.mjs';
 import { rowsWithImageKeys } from './extract.mjs';
+import { agentLinks } from './agent-links.mjs';
 
 const WARM_RECENT = 10;
 const WARM_MAX = 20;
@@ -90,10 +91,15 @@ export class HistoryService {
     await rowsWithImageKeys(page.messages);
     // The root's subagent count (the App asks for `threads` only when there are some) and title, as of now.
     const rootId = String(params.rootSessionId || params.sessionId || '');
-    const root = this.index.snapshot().catalog.roots.find((row) => row.sessionId === rootId);
+    const { catalog } = this.index.snapshot();
+    const root = catalog.roots.find((row) => row.sessionId === rootId);
     // A Session Baton started whose transcript is still empty (a forked Skill): the prompt it sent.
     const sentPrompt = status === 'running' && !page.messages.length && !params.after && this.index.sentPrompts?.get(target.nativeSessionId);
-    return { ...page, status, ...(sentPrompt ? { sentPrompt } : {}), ...(root ? { agentCount: root.agentCount } : {}),
+    // Subagents plus listed linked children (also for a linked child, which answers fold into its caller).
+    const listed = (c) => (catalog.byProject.get(c.childProject) || []).some((r) => r.sessionId === c.child);
+    const linked = root ? agentLinks.childrenOf(root.project, rootId).filter(listed).length : 0;
+    const agentCount = root && (linked ? (root.agentCount || 0) + linked : root.agentCount);
+    return { ...page, status, ...(sentPrompt ? { sentPrompt } : {}), ...(root ? { agentCount } : {}),
       // The list's title; Claude's come as title rows.
       ...(root?.sessionId === params.sessionId && root.rec.runtime !== 'claude' ? { preview: root.preview } : {}), ...(root?.rec.view?.readOnly ? { canSend: false } : {}) };
   }
@@ -127,6 +133,14 @@ export class HistoryService {
         const childId = storageSessionId(child.runtime, child.nativeSessionId);
         items.push({ ...child, sessionId: childId, status: this.index.statuses.get(childId) || child.status });
       }
+    }
+    // Sessions it started with `baton agent run` (agent-links.mjs), each with its own thread list.
+    const depth = params.depth || 0;
+    for (const link of depth < 3 ? agentLinks.childrenOf(row.project, sessionId) : []) {
+      if (!(catalog.byProject.get(link.childProject) || []).some((r) => r.sessionId === link.child)) continue;
+      const [first, ...rest] = (await this.threads({ sessionId: link.child, depth: depth + 1 })).threads;
+      const own = link.childProject !== row.project ? { projectHash: link.childProject } : {};
+      if (first) items.push({ ...first, ...own, threadKind: 'subagent', parentSessionId: sessionId, linked: true }, ...rest.map((t) => ({ ...own, ...t })));
     }
     return { rootSessionId: sessionId, threads: orderThreads(items, sessionId).map(threadFields) };
   }
@@ -169,6 +183,8 @@ function threadFields(item) {
     Object.assign(thread, { parentSessionId: item.parentSessionId, agentPath: item.agentPath || '',
       agentDepth: item.agentDepth || 1 });
   }
+  if (item.linked) thread.linked = true; // a `baton agent run` child, not the runtime's own subagent
+  if (item.projectHash) thread.projectHash = item.projectHash; // another project (`run --worktree`)
   return thread;
 }
 

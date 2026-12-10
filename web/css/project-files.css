@@ -135,3 +135,72 @@ html.native-mobile .project-files-page-content {
   color: var(--text-secondary);
   font-size: 12px;
 }
+.project-upload-progress {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: var(--text-secondary);
+}
+.project-upload-progress .staged-progress-indicator { width: 22px; height: 22px; }
+.project-upload-progress:not(.has-progress) .staged-progress-ring { animation-play-state: running; }
+.project-upload-error {
+  display: block;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.project-upload-error:empty { display: none; }
+.project-files-menu {
+  position: absolute;
+  z-index: 10;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-elevated);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.project-files-menu-item {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.project-files-menu-item:active, .project-files-menu-item:focus-visible { background: var(--surface-raised); outline: none; }
+@media (hover: hover) and (pointer: fine) {
+  .project-files-menu-item:hover { background: var(--surface-raised); }
+}
+.project-files-menu-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--text-secondary);
+}
+html.native-mobile .project-files-menu-item { min-height: 44px; font-size: 16px; }
+.project-file-row.project-file-created { animation: project-file-created 1.6s ease-out; }
+@keyframes project-file-created {
+  0%, 40% { background: var(--surface-raised); }
+  100% { background: transparent; }
+}
+.project-files-page.file-drop-active .project-files-page-content {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+.project-files-page .file-drop-target { background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--accent); }

@@ -49,10 +49,14 @@ pub struct Bounds {
   viewport_width: f64,
   visible: bool,
   interactive: bool,
+  #[serde(default)]
+  pass_left: f64,
 }
 
 struct ViewIvars {
   interactive: Cell<bool>,
+  // Width (points) at the left edge whose presses go to the page below: the side panel's drag handle.
+  pass_left: Cell<f64>,
 }
 
 define_class!(
@@ -67,7 +71,8 @@ define_class!(
   impl PreviewView {
     #[unsafe(method_id(hitTest:))]
     fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
-      if self.ivars().interactive.get() {
+      // `point` is in the superview's coordinates, like the frame.
+      if self.ivars().interactive.get() && point.x - self.frame().origin.x >= self.ivars().pass_left.get() {
         unsafe { msg_send![super(self), hitTest: point] }
       } else {
         None
@@ -86,6 +91,7 @@ impl PreviewView {
   fn new(mtm: MainThreadMarker, configuration: &WKWebViewConfiguration) -> Retained<Self> {
     let view = Self::alloc(mtm).set_ivars(ViewIvars {
       interactive: Cell::new(true),
+      pass_left: Cell::new(0.0),
     });
     unsafe { msg_send![super(view), initWithFrame: NSRect::ZERO, configuration: configuration] }
   }
@@ -534,6 +540,7 @@ pub async fn layout<R: Runtime>(webview: Webview<R>, id: String, bounds: Bounds)
         .view
         .setFrame(entry.host.convertRect_toView(rect, Some(&parent)));
       entry.view.ivars().interactive.set(bounds.interactive);
+      entry.view.ivars().pass_left.set(bounds.pass_left.max(0.0).min(bounds.width.max(0.0)) * scale);
       entry.wanted.set(bounds.visible && right > left && height > 0.0);
       let hidden = HIDDEN_OWNERS.with(|owners| owners.borrow().contains(&entry.owner));
       entry.view.setHidden(hidden || !entry.wanted.get());

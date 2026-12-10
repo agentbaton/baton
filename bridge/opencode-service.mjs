@@ -307,6 +307,20 @@ async function privateCommands(cwd, get) {
 }
 
 const dbBusy = (id) => sessionOf(id)?.time_busy > (sessionOf(id)?.time_idle || 0);
+// Requests no Baton turn saw (asked before a Bridge restart, after its events closed, or in another client's turn):
+// such a session waits rather than runs. True when one is new.
+export async function observeWaiting() {
+  let added = false;
+  for (const id of active) {
+    if (execs.has(id) || interaction.pending(id) || !dbBusy(id)) continue;
+    const [perms, forms] = await interaction.reconcile(id);
+    // One the event stream delivered meanwhile is kept (it may be on a page).
+    const fresh = [...perms.map((p) => [p, false]), ...forms.map((f) => [f, true])].filter(([p]) => !asked.has(p.id));
+    for (const [p, form] of fresh) controlRequest(p, form);
+    added ||= fresh.length > 0;
+  }
+  return added;
+}
 
 export const interaction = defineInteractionAdapter({
   runtime: 'opencode',

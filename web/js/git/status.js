@@ -33,13 +33,9 @@ var version = 0;
 var busy = false;
 var statusRequest = null;
 var collapsed = new Set();
-var returnToFiles = false;
 var edgeBack = registerEdgeBackLayer({
   navigateBack: closeGitStatus,
   foregroundSelectors: ['#gitStatusPage'],
-  underlaySelectors: function () {
-    return returnToFiles ? ['#projectFilesPage'] : [];
-  },
   guardZIndex: 902,
   foregroundZIndex: 900,
 });
@@ -176,10 +172,8 @@ async function mutate(spec, confirmed = false) {
   }
 }
 
-export function openGitStatus(options) {
+export function openGitStatus() {
   if (!state.appState.project) return;
-  options = options || {};
-  returnToFiles = !!options.returnToFiles;
   state.gitStatusOpen = true;
   saveGitStatusView(state.appState);
   collapsed = new Set();
@@ -187,14 +181,6 @@ export function openGitStatus(options) {
   openGitPage({
     onBack: closeGitStatus,
     onRefresh: refreshAll,
-    onFiles: function () {
-      if (returnToFiles) {
-        closeGitStatus();
-        return;
-      }
-      deactivateGitStatus(true);
-      window.openProjectFilesFromGit?.();
-    },
   });
   var cacheKey = snapshotCacheKey();
   mountGitHistory({
@@ -238,12 +224,6 @@ function refreshAll() {
 }
 
 export function closeGitStatus() {
-  if (returnToFiles) {
-    returnToFiles = false;
-    deactivateGitStatus(true);
-    window.resumeProjectFilesFromGit?.();
-    return true;
-  }
   return deactivateGitStatus(false);
 }
 
@@ -255,7 +235,6 @@ export function deactivateGitStatus(keepWs) {
   version++;
   edgeBack.deactivate();
   closeGitPage();
-  if (!keepWs) returnToFiles = false;
   if (!keepWs && !state.wsSessionId) window.disconnectWs?.();
   return true;
 }

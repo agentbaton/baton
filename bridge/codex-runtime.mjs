@@ -26,8 +26,12 @@ async function deleteCodexHistory(sessionId, projectHash, context, ownsLiveSessi
   // Metadata only, cached for this batch; never replay rollout message bodies.
   const files = await (context.codexHistoryFiles ||= discoverCodexHistory(context));
   const projects = new Map();
+  // The project the list shows may differ from the one the cwd resolves to now (a since-deleted git worktree).
+  const listed = new Set(projectHash ? [...sessionIndex.records.values()]
+    .filter((rec) => rec.runtime === 'codex' && sessionIndex.view(rec)?.project === projectHash).map((rec) => rec.id) : []);
   const ids = new Set(sessionId ? [sessionId] : files
-    .filter(({ cwd, repositoryUrl }) => {
+    .filter(({ id, cwd, repositoryUrl }) => {
+      if (listed.has(id)) return true;
       if (typeof cwd !== 'string' || !cwd) return false;
       if (!projects.has(cwd)) {
         projects.set(cwd, projectHashCandidatesFromCwd(projectCwdFromCwd(sessionIndex.codexProjectCwd(cwd, repositoryUrl))));
@@ -66,7 +70,7 @@ async function deleteCodexHistory(sessionId, projectHash, context, ownsLiveSessi
     try {
       if (!clients.has(task.home)) {
         const client = (context.createCodexClient || ((options) => new CodexAppServerClient(options)))({
-          codexHomes: [task.home], env: { ...process.env, CODEX_HOME: task.home }, requestTimeout: 10000,
+          codexHomes: [task.home], env: { ...process.env, CODEX_HOME: task.home }, requestTimeout: 10000, startPrivateServer: false,
         });
         clients.set(task.home, { client, ready: Promise.resolve().then(() => client.start?.()).catch(() => false) });
       }

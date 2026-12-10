@@ -72,7 +72,8 @@ The Bridge locates the native session file and matches the normalized tool IDs.
 Reading and parsing happen in a worker so they do not block streaming or heartbeats.
 The worker retains one file's tool index, keyed by path, runtime, session and file
 stat version; an unchanged file is indexed once across detail requests. File changes
-invalidate the index. This is not an incremental parser.
+invalidate the index. This is not an incremental parser. A Claude transcript is read in 1 MB chunks and
+only lines containing a tool or thinking block are parsed, so the whole file is never held as one string.
 It returns `{ details: [{ toolUse, toolResult }] }`; the direct RPC chunks, compresses and
 resends the reply.
 

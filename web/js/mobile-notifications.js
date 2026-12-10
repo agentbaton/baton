@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { EMBED, state } from './state.js';
 import { showToast } from './components/toast.js';
 import { dismissInAppNotifications, showInAppNotification } from './components/inapp-notification.js';
 import { devices, notifyKey, onPush, openAlert, request } from './v2/direct-transport.js';
@@ -215,17 +215,21 @@ export function mountNotificationSettings() {
 // the alert in-app (the Settings switch turns it off), answers: then no device is pushed.
 const checked = new Set(); // eventIds: a resent check shows nothing again
 onPush(event => {
-  if (event.action !== 'notify_check' || checked.has(event.eventId)
+  if (EMBED || event.action !== 'notify_check' || checked.has(event.eventId)
     || document.visibilityState !== 'visible' || !document.hasFocus()) return;
   checked.add(event.eventId);
   if (checked.size > 100) checked.delete(checked.values().next().value);
-  if (event.rootSessionId !== state.wsRootSessionId
+  // A child whose approvals this page shows (ws.js watchChildren), or the agent in the side panel, counts as shown here.
+  const panel = window.panelSessions?.() || [];
+  if (event.rootSessionId !== state.wsRootSessionId && !window.isWatchedChild?.(event.sessionId)
+    && !panel.includes(event.sessionId) && !panel.includes(event.rootSessionId)
     && !(enabled() && showInAppNotification(event, (alert) => openSessionInTab(alert) || (window.openNotificationSession || goToIndex)(alert)))) return;
   request(event.device, 'notify_seen', { eventId: event.eventId }, { oneWay: true }).catch(() => {});
 });
 
 // The device itself never shows an alert for the session it has open in the foreground.
 window.setOpenNotificationSession = sessionId => {
+  if (EMBED) return; // the parent page owns it
   if (sessionId) dismissInAppNotifications(sessionId);
   setNativeTabSession(sessionId);
   if (mobilePlatform()) void invoke('plugin:push|set_open', { sessionId: sessionId || '' }).catch(() => {});

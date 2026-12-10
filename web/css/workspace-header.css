@@ -70,3 +70,6 @@ html.native-mobile .project-terminal-header {
 html.native-mobile .project-terminal-header {
   padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 12px);
 }
+/* Tool headers space their action buttons as the internal browser's do. */
+.path-breadcrumb > .workspace-switch + .workspace-switch { margin-left: 6px; }
+.workspace-switch.project-files-add svg { width: 20px; height: 20px; }

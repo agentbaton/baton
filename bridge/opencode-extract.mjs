@@ -78,6 +78,21 @@ function userContent(data) {
 const STOP = { stop: 'end_turn', 'tool-calls': 'tool_use', length: 'max_tokens' };
 const iso = (ms) => new Date(Number.isFinite(ms) ? ms : 0).toISOString();
 
+// OpenCode ≥ 2.4 keeps an assistant message's blocks in session_part ({message_id, data} by ordinal) and leaves
+// data.content empty; older versions keep them in data.content.
+export function withParts(rows, parts) {
+  const blocks = new Map();
+  for (const p of parts) {
+    if (!blocks.has(p.message_id)) blocks.set(p.message_id, []);
+    blocks.get(p.message_id).push(typeof p.data === 'string' ? JSON.parse(p.data) : p.data);
+  }
+  return rows.map((row) => {
+    if (!blocks.has(row.id)) return row;
+    const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+    return data.content?.length ? row : { ...row, data: { ...data, content: blocks.get(row.id) } };
+  });
+}
+
 // History rows are ordered by `line`.
 export function messageRows(row, line) {
   const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
