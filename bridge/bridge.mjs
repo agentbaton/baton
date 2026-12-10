@@ -29,6 +29,7 @@ import {
   createUpdateWorkspace,
   installStagedBridge,
   unmetNodeFloor,
+  verifyNewer,
   verifyPackage,
 } from './updater.mjs';
 import { extractTar, installProductionDependencies } from './platform.mjs';
@@ -143,9 +144,10 @@ async function checkUpdate(force = false, report = null) {
         const packageRes = await fetch(tarUrl, { signal: AbortSignal.timeout(120_000) });
         if (!packageRes.ok) throw new Error(`package HTTP ${packageRes.status}`);
         const archive = Buffer.from(await packageRes.arrayBuffer());
-        verifyPackage(archive, version, packageRes.headers.get('x-amz-meta-sig'), BRIDGE_VERSION);
+        verifyPackage(archive, version, packageRes.headers.get('x-amz-meta-sig'));
         fs.writeFileSync(tgz, archive);
         extractTar(tgz, stage);
+        verifyNewer(stage);
         const floor = unmetNodeFloor(stage);
         if (floor) {
           skippedVersion = version;

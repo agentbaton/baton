@@ -10,6 +10,7 @@ import {
   cleanupUpdateWorkspace,
   createUpdateWorkspace,
   installStagedBridge,
+  verifyNewer,
   verifyPackage,
 } from '../../bridge/updater.mjs';
 import { sha256, sign } from '../../scripts/sign-bridge.mjs';
@@ -244,14 +245,16 @@ test('staged update restores dependencies when the new directory cannot be insta
   }
 });
 
-test('updates must be signed with the running Bridge\'s release key, version not older', () => {
+test('updates must be signed with the running Bridge\'s release key and newer than it', () => {
   const [{ privateKey, publicKey }, other] = [generateKeyPairSync('ed25519'), generateKeyPairSync('ed25519').privateKey];
   const key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), archive = Buffer.from('package');
-  const signed = (k, version) => sign(k.export({ type: 'pkcs8', format: 'pem' }), version, sha256(archive));
-  verifyPackage(archive, '2.1.0-a', signed(privateKey, '2.1.0-a'), '2.0.9-b', key);
-  assert.throws(() => verifyPackage(Buffer.from('packagE'), '2.1.0-a', signed(privateKey, '2.1.0-a'), '2.0.9-b', key));
-  assert.throws(() => verifyPackage(archive, '2.1.0-a', signed(other, '2.1.0-a'), '2.0.9-b', key));
-  assert.throws(() => verifyPackage(archive, '2.1.0-a', null, '2.0.9-b', key));
-  assert.throws(() => verifyPackage(archive, '2.0.8-a', signed(privateKey, '2.0.8-a'), '2.0.9-b', key), /older/);
-  verifyPackage(archive, '2.1.0-a', null, '2.0.9-b', null); // no release key yet: taken as before
+  const signed = (k) => sign(k.export({ type: 'pkcs8', format: 'pem' }), '2.1.0-a', sha256(archive));
+  verifyPackage(archive, '2.1.0-a', signed(privateKey), key);
+  assert.throws(() => verifyPackage(Buffer.from('packagE'), '2.1.0-a', signed(privateKey), key));
+  assert.throws(() => verifyPackage(archive, '2.1.0-a', signed(other), key));
+  assert.throws(() => verifyPackage(archive, '2.1.0-a', null, key));
+  verifyPackage(archive, '2.1.0-a', null, null); // no release key yet: taken as before
+  const dir = (built) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'built-')); fs.writeFileSync(path.join(d, 'version.mjs'), `export const BRIDGE_BUILT = ${built};`); return d; };
+  verifyNewer(dir(200), dir(100), key);
+  assert.throws(() => verifyNewer(dir(100), dir(200), key), /not newer/);
 });
