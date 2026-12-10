@@ -202,9 +202,9 @@ async function bridgePackage() {
   const sources = ['bridge', 'scripts/release-keys.json']; // a new key is a new version, so Bridges take it
   const dirty = sh('git', ['status', '--porcelain', '--', ...sources]) ? `-${Date.now().toString(36)}` : '';
   const version = `${semantic}-${sh('git', ['log', '-1', '--format=%h', '--', ...sources])}${dirty}`;
-  // Signed with the package: Bridges refuse an older one served again. A dirty build counts as now.
-  const built = dirty ? Math.floor(Date.now() / 1000) : Number(sh('git', ['log', '-1', '--format=%ct', '--', ...sources]));
-  const online = await fetch(`https://${API_HOST}/api/version`).then((r) => r.json()).catch(() => ({}));
+  // The deploy time, signed with the package: Bridges refuse an older package served again, any later deploy is newer.
+  const built = Math.floor(Date.now() / 1000);
+  const online = await fetch(`https://${API_HOST}/api/version`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => ({}));
   if (online.bridgeVersion === version) return version; // unchanged: nothing to sign or upload
   const publicKey = releaseKeys()[flags.name]; // none: unsigned, its Bridges take any package
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-bridge-'));
