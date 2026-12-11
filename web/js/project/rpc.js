@@ -9,6 +9,8 @@ export function requestProjectFiles(operation, fields, options) {
     projectHash: fields.projectHash,
     path: fields.path || '',
     ...(fields.cursor ? { cursor: fields.cursor } : {}),
+    ...(fields.paths ? { paths: fields.paths } : {}),
+    ...fields.upload,
     device: fields.device ?? state.appState.device ?? '',
     files: 2, // opens sealed videos and large files (bridge/project/files.mjs)
   }, {

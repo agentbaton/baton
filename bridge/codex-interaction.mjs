@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { CodexAppServerClient } from './codex-app-server.mjs';
+import { isPrivateServerPid, stopIdlePrivateServers } from './codex-private-server.mjs';
 import {
   codexCompletedLiveMessages,
   codexPreviewBlocks,
@@ -28,6 +29,29 @@ const RESUMABLE_GOAL_STATUSES = new Set(['paused', 'blocked', 'usageLimited']);
 function turnStatusError(turn) {
   const status = turn?.status || 'completed';
   return ['failed', 'interrupted'].includes(status) ? status : undefined;
+}
+
+// Codex's "Implement this plan?" is a TUI popup; Baton raises it as the plan prompt after the turn.
+export function codexPlanRequest(turnId, plan) {
+  return {
+    request_id: `codex-plan:${turnId}`,
+    request: {
+      tool_name: 'ExitPlanMode',
+      input: {
+        plan,
+        codexPlan: true,
+        labels: {
+          title: 'Implement this plan?',
+          accept: 'Yes, implement this plan',
+          reject: 'No, stay in Plan mode',
+          placeholder: 'Tell Codex what to do instead...',
+        },
+      },
+      requires_user_interaction: true,
+      // An offer after a finished turn, not a wait: the Session stays Done and does not hold updates.
+      sync_status: false,
+    },
+  };
 }
 
 function commandApprovalDecisions(params) {
@@ -527,12 +551,14 @@ export class CodexInteraction {
       const error = this.#activeWriterError(session, cause);
       if (error.code !== 'CODEX_ACTIVE_WRITER') throw error;
       const writer = error.writer || {};
+      // Baton's own server serves every Session: never stop it, it unloads an idle thread within 1 s.
+      const ours = isPrivateServerPid(writer.pid);
       const automaticTakeover = !options.takeover
         && writer.canTerminate
         && writer.pid
         && writer.status === 'completed';
-      if (!options.takeover && !automaticTakeover) throw error;
-      await this.writerController.terminate(
+      if (!ours && !options.takeover && !automaticTakeover) throw error;
+      if (!ours) await this.writerController.terminate(
         session.nativeSessionId,
         automaticTakeover ? writer.pid : Number(options.expectedWriterPid),
         automaticTakeover ? { requireIdle: true } : {},
@@ -651,6 +677,10 @@ export class CodexInteraction {
           ...options,
           pendingTurn: turn,
         });
+        await this.#applySettings(session, options.settings);
+        if (options.collaborationMode && !session.active) {
+          await this.#setCollaborationMode(session, options.collaborationMode);
+        }
         if (session.active) await this.#steerTurn(session, turn);
         else await this.#startTurn(session, turn);
         return { queued: false };
@@ -674,6 +704,8 @@ export class CodexInteraction {
     for (let attempt = 0; attempt < 2; attempt++) {
       const active = session.active;
       if (!active) return this.#startTurn(session, inputTurn);
+      // An adopted turn inside a long tool call has sent no event carrying its id yet.
+      if (!active.turnId) await this.#bindInProgressTurn(session, active);
       if (!active.turnId) throw new Error('Codex active turn identity is not available yet.');
       try {
         await session.client.request('turn/steer', {
@@ -686,13 +718,7 @@ export class CodexInteraction {
         return;
       } catch (error) {
         if (error.code !== -32600 || !/no active turn|expected.*turn/i.test(error.message) || attempt) throw error;
-        const snapshot = await session.client.request('thread/read', {
-          threadId: session.nativeSessionId,
-          includeTurns: true,
-        });
-        const current = snapshot?.thread?.turns?.findLast((turn) => turn.status === 'inProgress');
-        if (current) this.#bindTurnId(active, current.id, true);
-        else if (session.active === active) {
+        if (!(await this.#bindInProgressTurn(session, active)) && session.active === active) {
           active.framer.finish();
           active.ended = true;
           this.turns.delete(this.#turnKey(session.nativeSessionId, active.turnId));
@@ -700,6 +726,13 @@ export class CodexInteraction {
         }
       }
     }
+  }
+
+  async #bindInProgressTurn(session, active) {
+    const snapshot = await session.client.request('thread/read', { threadId: session.nativeSessionId, includeTurns: true });
+    const current = snapshot?.thread?.turns?.findLast((turn) => turn.status === 'inProgress');
+    if (current) this.#bindTurnId(active, current.id, true);
+    return !!current;
   }
 
   async observePermissions(options) {
@@ -905,6 +938,7 @@ export class CodexInteraction {
       session.client = client;
       session.subscribedGeneration = client.generation;
       this.#bindClient(session, client);
+      await this.#applySettings(session, options.settings);
 
       session.submitting++;
       const submission = (async () => {
@@ -1131,59 +1165,60 @@ export class CodexInteraction {
     const session = this.#session(options.nativeSessionId, options.sessionId);
     if (options.cwd) session.cwd = options.cwd;
     const operation = session.sendLock.then(async () => {
-      await this.#resume(session, options);
-      const name = options.name;
-      const args = String(options.args || '').trim();
-      const planSwitch = name === 'plan' && /^(on|off)$/i.test(args);
-      if (name === 'plan' && session.active) {
-        throw new Error('/plan is disabled while a task is in progress.');
-      }
-      if (name === 'review' || name === 'compact' || (name === 'plan' && args && !planSwitch)) {
-        if (name === 'compact' && args) throw new Error('Usage: /compact');
-        if (session.active) {
-          throw new Error(`/${name} is disabled while a task is in progress.`);
-        }
-        const turn = {
-          streamId: options.streamId,
-          text: name === 'plan' ? args : `/${name}${args ? ` ${args}` : ''}`,
-          callbacks: options.callbacks || {},
-          command: name,
-        };
-        try {
-          if (name === 'review') {
-            session.active = turn;
-            this.#prepareTurn(session, turn);
-            const target = args
-              ? { type: 'custom', instructions: args }
-              : { type: 'uncommittedChanges' };
-            const response = await session.client.request('review/start', {
-              threadId: session.nativeSessionId,
-              target,
-              delivery: 'inline',
-            });
-            this.#bindTurnId(turn, response?.turn?.id);
-          } else if (name === 'compact') {
-            session.active = turn;
-            this.#prepareTurn(session, turn);
-            await session.client.request('thread/compact/start', {
-              threadId: session.nativeSessionId,
-            });
-          } else {
-            await this.#setCollaborationMode(session, 'plan');
-            await this.#startTurn(session, turn);
-          }
-          return { streaming: true };
-        } catch (error) {
-          session.active = null;
-          turn.framer?.cancel();
-          this.#drainOrRelease(session);
-          throw error;
-        }
-      }
-
-      // Counted as in flight: a notification it causes (archive clears the Goal) must not release the client.
+      // Counted as in flight from the resume on: notifications it causes (Codex clears the Goal after
+      // thread/resume; archive clears it too) must not release the client mid-request.
       session.submitting++;
       try {
+        await this.#resume(session, options);
+        const name = options.name;
+        const args = String(options.args || '').trim();
+        const planSwitch = name === 'plan' && /^(on|off)$/i.test(args);
+        if (name === 'plan' && session.active) {
+          throw new Error('/plan is disabled while a task is in progress.');
+        }
+        if (name === 'review' || name === 'compact' || (name === 'plan' && args && !planSwitch)) {
+          if (name === 'compact' && args) throw new Error('Usage: /compact');
+          if (session.active) {
+            throw new Error(`/${name} is disabled while a task is in progress.`);
+          }
+          const turn = {
+            streamId: options.streamId,
+            text: name === 'plan' ? args : `/${name}${args ? ` ${args}` : ''}`,
+            callbacks: options.callbacks || {},
+            command: name,
+          };
+          try {
+            if (name === 'review') {
+              session.active = turn;
+              this.#prepareTurn(session, turn);
+              const target = args
+                ? { type: 'custom', instructions: args }
+                : { type: 'uncommittedChanges' };
+              const response = await session.client.request('review/start', {
+                threadId: session.nativeSessionId,
+                target,
+                delivery: 'inline',
+              });
+              this.#bindTurnId(turn, response?.turn?.id);
+            } else if (name === 'compact') {
+              session.active = turn;
+              this.#prepareTurn(session, turn);
+              await session.client.request('thread/compact/start', {
+                threadId: session.nativeSessionId,
+              });
+            } else {
+              await this.#setCollaborationMode(session, 'plan');
+              await this.#startTurn(session, turn);
+            }
+            return { streaming: true };
+          } catch (error) {
+            session.active = null;
+            turn.framer?.cancel();
+            this.#drainOrRelease(session);
+            throw error;
+          }
+        }
+
         switch (name) {
           case 'model':
             return { output: await this.#setModel(session, args) };
@@ -1288,6 +1323,15 @@ export class CodexInteraction {
     });
     session.sendLock = operation.catch(() => {});
     return operation;
+  }
+
+  // `baton agent run --model/--effort`: as /model, before the turn starts.
+  async #applySettings(session, settings) {
+    if (!settings?.model && !settings?.effort) return;
+    await session.client.request('thread/settings/update', { threadId: session.nativeSessionId,
+      ...(settings.model ? { model: settings.model } : {}), ...(settings.effort ? { effort: settings.effort } : {}) });
+    session.model = settings.model || session.model;
+    session.effort = settings.effort || session.effort;
   }
 
   async #setModel(session, args) {
@@ -1819,6 +1863,7 @@ export class CodexInteraction {
     // intermediate delta notification was missed so the shared CC stream
     // contract always flushes the final buffered frame before completing.
     if (finalText) {
+      if (completedItem.type === 'plan') turn.proposedPlan = finalText;
       this.#startItemBlocks(turn, state, completedItem);
       let missing = '';
       if (!state.text) missing = finalText;
@@ -2059,6 +2104,9 @@ export class CodexInteraction {
           subtype,
           status: params.turn?.status,
           ...(interruptMessage ? { interruptAuthority: true } : {}),
+          ...(turn.proposedPlan && !subtype && !errorMessage
+            ? { controlRequest: codexPlanRequest(turn.turnId, turn.proposedPlan) }
+            : {}),
         },
       );
       this.turns.delete(this.#turnKey(
@@ -2279,6 +2327,7 @@ export class CodexInteraction {
       ...releases,
       ...[...clients].map((client) => client.stop()),
     ]);
+    await stopIdlePrivateServers();
   }
 
   #onExit(session, client, error) {

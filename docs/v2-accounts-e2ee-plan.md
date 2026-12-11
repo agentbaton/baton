@@ -73,7 +73,7 @@ Everything new lives in SystemTable (no new table):
     Only once per account: an existing `accountId` is rejected.
   - `POST /api/account/recover {accountId, joinSecret}` — separate route, rate-limited per IP and account;
     tells the account's other devices that the account was recovered.
-  - `POST /api/pair/create {kind, sealed}` — authenticated device; returns a single-use pairing code.
+  - `POST /api/pair/create {kind, sealed}` — authenticated device; returns a pairing code (an App code signs in any number of devices until it expires).
   - `POST /api/pair/claim {code, deviceName}` — the new device; returns its token and the sealed key.
   - `POST /api/pair/start`, `/api/pair/wait`, `/api/pair/approve` — a new computer joining (§5 item 3).
   - `GET /api/tokens`, `POST /api/tokens/revoke` — the device list and revocation (merged into `/devices` if simpler).
@@ -84,11 +84,11 @@ Everything new lives in SystemTable (no new table):
 
 ## 5. Pairing flows (§7)
 
-A QR code never contains `K`. It holds `https://<server>/pair#c=<code>&t=<t>`: a single-use pairing code and
+A QR code never contains `K`. It holds `https://<server>/pair#c=<code>&t=<t>`: a pairing code and
 16 random bytes `t` in the URL fragment (never sent to a server). `K` travels as `AES-GCM(HKDF(t), K, AAD =
-code)`, kept by the server in the `PAIR#` row and deleted when the code is used or expires (15 min). The
-server never has `t`, so it can neither read `K` nor forge a sealed key; a photo of a used or expired code is
-worthless. The scanner checks that `accountId` derived from `K` equals the one the server returned. Scanning
+code)`, kept by the server in the `PAIR#` row until it expires (15 min; a computer's code is also deleted when
+used). The server never has `t`, so it can neither read `K` nor forge a sealed key; an expired code is
+worthless, but like a self-hosted Start URL an App code signs in any device that has it until then. The scanner checks that `accountId` derived from `K` equals the one the server returned. Scanning
 is the consent: there is no confirmation dialog; the App shows "Added *name*" afterwards and the device
 appears in the device list (removal rotates `K`).
 

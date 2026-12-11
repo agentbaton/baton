@@ -9,6 +9,9 @@ import { promisify } from 'node:util';
 import kiro, { CLIENT, DASHBOARD, alive, HOME, LEASES, ROOT, KiroReader, canonicalId, mapTool, parse, readLease, sessionFile } from './kiro.mjs';
 import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
 import { PREWARM_MS } from './turn-process.mjs';
+import { kiroSkillDirs } from './agent-skill.mjs';
+
+const skillDirsParam = () => (kiroSkillDirs().length ? { additionalDirectories: kiroSkillDirs() } : {});
 import { findRuntimeBin } from './runtime-bin.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
 import { defineInteractionAdapter } from './interaction-adapter.mjs';
@@ -243,7 +246,7 @@ const kiroInteraction = defineInteractionAdapter({
       conns.set(id, c = takeWarm(cwd) || connect(cwd));
       c.id = id;
       // History comes from the files, so the load does not replay it.
-      c.loaded = c.ready.then(() => c.rpc.request('session/load', { sessionId: id, cwd, mcpServers: [], _meta: { kiro: { noReplay: true } } }, { timeoutMs: 60_000 }));
+      c.loaded = c.ready.then(() => c.rpc.request('session/load', { sessionId: id, cwd, mcpServers: [], ...skillDirsParam(), _meta: { kiro: { noReplay: true } } }, { timeoutMs: 60_000 }));
     }
     const turn = newTurn(c, sessionId, streamId, callbacks);
     await acp.begin(c, turn, sessionFile(id), () => run(c, turn, text));
@@ -253,7 +256,7 @@ const kiroInteraction = defineInteractionAdapter({
     const c = takeWarm(cwd) || connect(cwd);
     try {
       await c.ready;
-      const result = await c.rpc.request('session/new', { cwd, mcpServers: [] }, { timeoutMs: 60_000 });
+      const result = await c.rpc.request('session/new', { cwd, mcpServers: [], ...skillDirsParam() }, { timeoutMs: 60_000 });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve(), created: true });
       conns.set(c.id, c);
       // ACP starts at the service default; the user's own default (as the TUI reads it) applies here.

@@ -115,7 +115,8 @@
       const items = assistantRows.flatMap((row) => Array.from(row.children));
 
       for (let start = 0; start < items.length;) {
-        const isEligible = (item) => item.classList.contains(config.itemClass);
+        // An agent call is its own card, never part of a run of commands.
+        const isEligible = (item) => item.classList.contains(config.itemClass) && !item.querySelector('.agent-call-name');
         if (!isEligible(items[start])) {
           resetItem(config, items[start]);
           start++;

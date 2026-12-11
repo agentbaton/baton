@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { inspectCodexSession } from './codex-session.mjs';
+import { isPrivateServerPid } from './codex-private-server.mjs';
 import { findExecutable } from './platform.mjs';
 import { resolveCodexHomes } from './runtime-capabilities.mjs';
 
@@ -189,7 +190,7 @@ export function describeCodexWriter(threadId, options = {}) {
   if (!info) info = (options.processInfo || processInfo)(pid) || {};
   const appServer = /(?:^|[\\/])codex(?:[.\s-]|$)/i.test(info.command || '')
     && /\bapp-server\b/i.test(info.command || '');
-  const canTerminate = safeStandaloneTui(info) || appServer;
+  const canTerminate = !isPrivateServerPid(pid) && (safeStandaloneTui(info) || appServer);
   const status = canTerminate
     ? (options.threadStatus || threadStatus)(threadId, options)
     : null;

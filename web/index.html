@@ -658,7 +658,7 @@
 </script>
 </head>
 <body>
-<script>if(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2)document.body.classList.add('is-macos');</script>
+<script>if(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2)document.body.classList.add('is-macos');if(/[?&]embed=1(&|$)/.test(location.search)){document.body.classList.add('embed');try{var a=localStorage.getItem('__baton_safe_area').split(',');['sat','sab','sal','sar'].forEach(function(n,i){document.documentElement.style.setProperty('--'+n,a[i]+'px');});}catch(e){}}</script>
 
 <!-- Top bar -->
 <div class="top-bar" data-tauri-drag-region onclick="document.getElementById('content').scrollTo({top:0,behavior:'smooth'})">
@@ -745,9 +745,9 @@
 </div>
 
 <div id="agentThreadsModal" class="modal-overlay agent-threads-overlay" style="display:none" onclick="if(event.target===this)closeAgentThreadsModal()">
-  <div class="modal-box agent-threads-box" role="dialog" aria-modal="true" aria-label="Subagents">
+  <div class="modal-box agent-threads-box" role="dialog" aria-modal="true" aria-label="Agents">
     <div class="agent-threads-header">
-      <div class="modal-title">Subagents</div>
+      <div class="modal-title">Agents</div>
       <button id="agentThreadsMain" class="agent-main-thread-btn" type="button"
         aria-label="Return to main session" title="Return to main session"
         onclick="switchAgentThread(this.dataset.sessionId)">Main Session</button>
@@ -777,6 +777,11 @@
       </span>
     </div>
     <div id="fileOverlayBody" class="file-modal-body"></div>
+    <span id="fileSiblingNav" class="file-sibling-nav" style="display:none">
+      <button type="button" class="file-action" onclick="stepFile(-1)" title="Previous file (←)" aria-label="Previous file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <span class="file-sibling-count"></span>
+      <button type="button" class="file-action" onclick="stepFile(1)" title="Next file (→)" aria-label="Next file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </span>
   </div>
 </div>
 

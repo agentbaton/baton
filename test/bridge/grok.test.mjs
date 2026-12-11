@@ -21,4 +21,28 @@ test('grok: Merkle root → rows (prompt unwrapped, Shell → Bash, results pair
   const epoch = reader.epoch; root([...ids, ids[2]]); reader.update(); assert.equal(reader.epoch, epoch);
   root([ids[0], ids[3]]); reader.update(); const fresh = new GrokReader(hostFile('s')); fresh.update();
   assert.deepEqual([fresh.epoch !== epoch, fresh.epoch === reader.epoch, reader.index.kept], [true, true, 1]);
+  // Grok moves Anthropic's cache marker to the newest messages, rewriting older ones under new ids: the same rows.
+  root(ids); reader.update();
+  const marked = msgs.map((m, i) => { const id = String(i + 4).repeat(64); put(id, JSON.stringify({ ...m, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } })); return id; });
+  root([ids[0], marked[1], ids[2], marked[3]]); reader.update();
+  assert.deepEqual([reader.epoch, reader.index.kept], [epoch, undefined]);
+});
+
+test('grok: a reply stored while it still streams is not streamed again', async () => {
+  const { stored, unstreamed } = await import('../../bridge/grok.mjs');
+  const turn = { block: null }, out = [];
+  const chunk = (text) => { out.push(unstreamed(turn, text)); turn.block = 't'; };
+  chunk("I'll "); chunk('launch.'); turn.block = null; stored(turn, "I'll launch.");
+  chunk('The ['); stored(turn, 'The [sub] has 3.'); turn.block = null;
+  chunk('sub'); chunk('] has 3.'); turn.block = null; chunk('Next');
+  assert.deepEqual(out, ["I'll ", 'launch.', 'The [', '', '', 'Next']);
+  const late = { block: null }; stored(late, 'Let me check the file first.'); // an older row drained into this turn
+  assert.deepEqual(['Let', ' me'].map((t) => unstreamed(late, t)), ['Let', ' me']);
+});
+
+test('grok: a subagent approval shows its Task input', async () => {
+  const { permissionTool } = await import('../../bridge/grok.mjs');
+  const p = { toolCall: { kind: 'other', title: 'Count lines of calc.py', _meta: { 'x.ai/tool': { name: 'spawn_subagent', kind: 'task' } } },
+    _meta: { subagentInput: { variant: 'Task', prompt: 'Count the lines of calc.py.', description: 'Count lines of calc.py' } } };
+  assert.deepEqual(permissionTool(p), ['Agent', { description: 'Count lines of calc.py', subagent_type: undefined, prompt: 'Count the lines of calc.py.' }]);
 });

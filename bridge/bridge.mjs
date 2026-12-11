@@ -11,13 +11,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { CLAUDE_PROJECTS, CHECK_STOPPED_INTERVAL, BRIDGE_HOME } from './config.mjs';
-import { loadConfig, removeServiceKeyArgs, saveConfig, writeCliLauncher } from './config.mjs';
+import { linkCliLauncher, loadConfig, removeServiceKeyArgs, saveConfig, writeCliLauncher } from './config.mjs';
 import { acquireInstanceLock } from './instance-lock.mjs';
 import { initHttp } from './http.mjs';
 import { syncSessions, checkStopped, lastKnownStatus } from './sync.mjs';
 import { sessionIndex } from './session-index.mjs';
 import { startRuntimeWatchers } from './runtime-watcher-registry.mjs';
 import { registerInstalledRuntimes } from './runtime-registry.mjs';
+import { sweepPrivateServers } from './codex-private-server.mjs';
 import { killLeftovers } from './turn-process.mjs';
 import { busySessions, closeTerminalsForUpdate, initWs, shutdownInteractions, setUpdateChecker } from './ws.mjs';
 import { BRIDGE_VERSION } from './version.mjs';
@@ -28,11 +29,14 @@ import {
   createUpdateWorkspace,
   installStagedBridge,
   unmetNodeFloor,
+  verifyNewer,
+  verifyPackage,
 } from './updater.mjs';
 import { extractTar, installProductionDependencies } from './platform.mjs';
 
-const cliCommand = ['pair', 'leave'].includes(process.argv[2]);
-try { writeCliLauncher(undefined, undefined, cliCommand); } catch (error) { console.error(`[init] could not write the baton command: ${error.message}`); }
+const cliCommand = ['pair', 'leave', 'update'].includes(process.argv[2]);
+try { const file = writeCliLauncher(undefined, undefined, cliCommand); if (!cliCommand) linkCliLauncher(file); } catch (error) { console.error(`[init] could not write the baton command: ${error.message}`); }
+if (process.argv[2] === 'update') process.exit(await (await import('./updater.mjs')).runUpdate(process.argv.includes('--now')));
 // Not the service: shows a pairing QR code in this terminal, while the service keeps running.
 if (cliCommand) process.exit(await (await import('./accounts.mjs')).runPair().catch((error) => { console.error(error.message); return 1; }));
 
@@ -46,6 +50,7 @@ let shuttingDown = false;
 let updateInProgress = false;
 let nextUpdateCheckAt = 0;
 let skippedVersion = '';
+let skippedReason = '';
 async function shutdownBridge(exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -83,6 +88,7 @@ while (!CONFIG.wsUrl && !shuttingDown) {
 }
 killLeftovers();
 await registerInstalledRuntimes();
+sweepPrivateServers();
 initWs(CONFIG, { onSuperseded: () => shutdownBridge(0) });
 sessionIndex.statuses = lastKnownStatus;
 lastKnownStatus.onChange = () => sessionIndex.markStatus();
@@ -94,8 +100,12 @@ setInterval(() => checkStopped(CONFIG), CHECK_STOPPED_INTERVAL);
 
 // Compare the immutable package version; config.json is user state. An update waits until nothing this Bridge runs
 // would be cut short (checked again at each heartbeat that reports another version); `force` is the App's Update.
-async function checkUpdate(force = false) {
-  if (shuttingDown || updateInProgress || (!force && Date.now() < nextUpdateCheckAt)) return;
+// `report` is `baton update`'s answer (updater.mjs runUpdate).
+async function checkUpdate(force = false, report = null) {
+  const answer = async (result) => { await report?.(result); };
+  if (shuttingDown) return answer({ state: 'skipped', reason: 'the Bridge is stopping' });
+  if (updateInProgress) return answer({ state: 'in_progress' });
+  if (!report && !force && Date.now() < nextUpdateCheckAt) return;
   nextUpdateCheckAt = Date.now() + 3 * 60_000; // under the 4-minute heartbeat, so each one checks
   updateInProgress = true;
   try {
@@ -103,15 +113,16 @@ async function checkUpdate(force = false) {
       headers: { 'x-api-key': CONFIG.apiKey },
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) return;
+    if (!res.ok) return answer({ state: 'skipped', reason: `the server answered HTTP ${res.status}` });
     const info = await res.json();
     const version = info.bridgeVersion || info.version;
     if (version === BRIDGE_VERSION) sessionIndex.updatePending = null;
-    if (!version || version === 'dev' || version === BRIDGE_VERSION || version === skippedVersion) return;
+    if (version && version === skippedVersion) return answer({ state: 'skipped', reason: skippedReason });
+    if (!version || version === 'dev' || version === BRIDGE_VERSION) return answer({ state: 'current', version: BRIDGE_VERSION });
     const busy = busySessions();
     const since = sessionIndex.updatePending?.version === version ? sessionIndex.updatePending.since : Date.now();
     sessionIndex.updatePending = { version, since };
-    if (!force && busy.length) return;
+    if (!force && busy.length) return answer({ state: 'busy', version, turns: busy.length });
     console.log(`[update] ${BRIDGE_VERSION} → ${version}, updating...`);
     const serverBase = CONFIG.server.replace(/\/$/, '');
     const nameParam = encodeURIComponent(CONFIG.deviceName || os.hostname());
@@ -132,14 +143,18 @@ async function checkUpdate(force = false) {
       try {
         const packageRes = await fetch(tarUrl, { signal: AbortSignal.timeout(120_000) });
         if (!packageRes.ok) throw new Error(`package HTTP ${packageRes.status}`);
-        fs.writeFileSync(tgz, Buffer.from(await packageRes.arrayBuffer()));
+        const archive = Buffer.from(await packageRes.arrayBuffer());
+        verifyPackage(archive, version, packageRes.headers.get('x-amz-meta-sig'));
+        fs.writeFileSync(tgz, archive);
         extractTar(tgz, stage);
+        verifyNewer(stage);
         const floor = unmetNodeFloor(stage);
         if (floor) {
           skippedVersion = version;
+          skippedReason = `${version} needs Node.js >= ${floor} (running ${process.versions.node})`;
           sessionIndex.updatePending = null;
-          console.log(`[update] ${version} needs Node.js >= ${floor} (running ${process.versions.node}), update skipped`);
-          return;
+          console.log(`[update] ${skippedReason}, update skipped`);
+          return answer({ state: 'skipped', reason: skippedReason });
         }
         execFileSync(process.execPath, ['--check', path.join(stage, 'bridge.mjs')], { stdio: 'ignore' });
         installProductionDependencies(stage);
@@ -149,18 +164,23 @@ async function checkUpdate(force = false) {
           throw new Error('downloaded Bridge version does not match server');
         }
 
-        if (!force && busySessions().length) return; // a turn started while downloading: the next heartbeat tries again
+        const turns = busySessions().length; // a turn started while downloading: the next heartbeat tries again
+        if (!force && turns) return answer({ state: 'busy', version, turns });
         if (process.platform === 'win32') await closeTerminalsForUpdate();
         installStagedBridge(stage, BRIDGE_HOME);
       } finally {
         cleanupUpdateWorkspace(workspace);
       }
       console.log(`[update] files updated, restarting...`);
+      await answer({ state: 'updating', from: BRIDGE_VERSION, version });
       await shutdownBridge(process.platform === 'win32' ? 75 : 1);
     } catch (e) {
       console.error(`[update] failed: ${e.message}`);
+      await answer({ state: 'skipped', reason: `update failed: ${e.message}` });
     }
-  } catch {} finally {
+  } catch (e) {
+    await answer({ state: 'skipped', reason: `could not ask the server: ${e.message}` });
+  } finally {
     updateInProgress = false;
   }
 }

@@ -7,12 +7,17 @@ import WebSocket from 'ws';
 import { spawnExecutable } from './platform.mjs';
 import { forgetRuntimeBin, runtimeNotFoundMessage } from './runtime-bin.mjs';
 import {
+  acquirePrivateServer, ensurePrivateServer, releasePrivateServer,
+} from './codex-private-server.mjs';
+import {
   resolveCodexBin,
   resolveCodexHomes,
 } from './runtime-capabilities.mjs';
 
 export const CODEX_APP_SERVER_REQUEST_TIMEOUT_MS = 120_000;
 const MAX_WEBSOCKET_MESSAGE_BYTES = 64 * 1024 * 1024;
+const warned = new Set();
+const warnOnce = (key, message) => { if (!warned.has(key)) { warned.add(key); console.warn(message); } };
 
 export function managedSocketPath(options = {}) {
   if (typeof options.socketPath === 'string') return options.socketPath;
@@ -49,7 +54,9 @@ class CodexUnixSocketTransport extends EventEmitter {
   connect() {
     if (this.connectPromise) return this.connectPromise;
     this.connectPromise = new Promise((resolve, reject) => {
-      const socket = this.webSocketFactory(`ws+unix://${this.socketPath}:/`);
+      let target = this.socketPath;
+      try { target = fs.realpathSync(target); } catch {}
+      const socket = this.webSocketFactory(`ws+unix://${target}:/`);
       this.socket = socket;
       let opened = false;
       socket.once('open', () => {
@@ -120,6 +127,13 @@ export class CodexAppServerClient extends EventEmitter {
       platform: options.platform || process.platform,
     };
     this.managedOnly = !!options.managedOnly;
+    // Without a user daemon, every client shares Baton's own app-server (not on Windows or in tests).
+    this.privateServer = options.privateServer !== undefined ? options.privateServer
+      : (!options.spawnFn && options.socketPath === undefined && ['linux', 'darwin'].includes(this.runtime.platform) ? ensurePrivateServer : null);
+    this.home = options.codexHomes?.[0] || resolveCodexHomes(options.env)[0];
+    this.startPrivateServer = options.startPrivateServer !== false;
+    this.privateHome = '';
+    this.stops = 0;
     this.requestTimeout = options.requestTimeout ?? CODEX_APP_SERVER_REQUEST_TIMEOUT_MS;
     this.clientInfo = options.clientInfo || {
       name: 'baton',
@@ -146,16 +160,38 @@ export class CodexAppServerClient extends EventEmitter {
 
   async #startAndInitialize() {
     const socketPath = managedSocketPath(this.socketOptions);
+    let managedError = null;
     if (socketPath) {
       try {
         return await this.#connectAndInitialize(socketPath);
       } catch (error) {
         this.stderr = `managed app-server unavailable: ${error.message}`;
-        if (this.managedOnly) throw error;
+        managedError = error;
+        if (this.managedOnly && !this.privateServer) throw error;
+        warnOnce(socketPath, `[codex] ${socketPath} did not answer (${error.message})`);
+      }
+    }
+    if (this.privateServer) {
+      acquirePrivateServer(this.home); // released when this connection ends or never comes
+      this.privateHome = this.home;
+      const stops = this.stops;
+      try {
+        // Observing, renaming or deleting a Session never starts a server.
+        const start = !this.managedOnly && this.startPrivateServer;
+        const socket = await this.privateServer(this.home, { bin: this.bin || resolveCodexBin(), env: this.env, start });
+        if (socket && stops === this.stops) await this.#connectAndInitialize(socket);
+        if (stops === this.stops && this.socketTransport) return this;
+      } catch (error) {
+        if (!this.managedOnly) warnOnce(this.home, `[codex] private app-server unavailable for ${this.home} (${error.message}); using app-server --stdio`);
+      }
+      this.#releasePrivate();
+      if (stops !== this.stops) {
+        await this.stop(); // stopped while it was starting
+        throw new Error('Codex app-server stopped');
       }
     }
     if (this.managedOnly) {
-      throw new Error('Managed Codex app-server is unavailable');
+      throw managedError || new Error('Managed Codex app-server is unavailable');
     }
     return this.#spawnAndInitialize();
   }
@@ -177,6 +213,7 @@ export class CodexAppServerClient extends EventEmitter {
       return this;
     } catch (error) {
       if (this.socketTransport === transport) this.socketTransport = null;
+      this.#releasePrivate();
       await transport.close().catch(() => {});
       throw error;
     }
@@ -345,9 +382,16 @@ export class CodexAppServerClient extends EventEmitter {
     this.emit('exit', error);
   }
 
+  #releasePrivate() {
+    if (!this.privateHome) return;
+    releasePrivateServer(this.privateHome);
+    this.privateHome = '';
+  }
+
   #handleSocketExit(transport, error) {
     if (this.socketTransport !== transport) return;
     this.socketTransport = null;
+    this.#releasePrivate();
     this.#rejectPending(error);
     this.emit('exit', error);
   }
@@ -358,9 +402,11 @@ export class CodexAppServerClient extends EventEmitter {
   }
 
   stop() {
+    this.stops++;
     const transport = this.socketTransport;
     this.socketTransport = null;
     if (transport) {
+      this.#releasePrivate();
       this.#rejectPending(new Error('Codex app-server stopped'));
       return transport.close();
     }

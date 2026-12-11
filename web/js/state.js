@@ -6,6 +6,9 @@
 export const defaultServer = () => (document.querySelector('meta[name="baton-api"]')?.content
   || location.origin + location.pathname.replace(/\/[^/]*$/, '')).replace(/\/$/, '');
 
+// index.html?embed=1: another agent of the parent page's Session, inside its side panel (side-panel.js).
+export const EMBED = typeof location !== 'undefined' && /[?&]embed=1(&|$)/.test(location.search);
+
 export const state = {
   // ---- Credentials (api.js) ----
   KEY: '',
@@ -59,3 +62,8 @@ export const state = {
 
   // ---- File viewer (project/file-viewer.js) ----
 };
+
+// A `baton agent run --worktree` child lives in its worktree's project; its thread names it.
+export function threadProject(sessionId) {
+  return state.sessionThreads.find(thread => thread.sessionId === sessionId)?.projectHash || state.appState.project?.hash;
+}

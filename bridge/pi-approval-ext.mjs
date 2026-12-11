@@ -23,6 +23,8 @@ function granted(grant) {
 }
 
 export default function (pi) {
+	// The agent-calls skill, while `baton agent enable` is on (agent-skill.mjs).
+	pi.on("resources_discover", () => (process.env.BATON_PI_SKILLS ? { skillPaths: [process.env.BATON_PI_SKILLS] } : undefined));
 	const turns = [];
 	pi.on("input", (event) => {
 		const m = TURN.exec(event.text);

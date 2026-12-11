@@ -20,6 +20,15 @@ private struct ViewBounds: Decodable {
   let viewportWidth: Double
   let visible: Bool
   let interactive: Bool
+  let passLeft: Double?
+}
+
+// Presses on the left `passLeft` points go to the page below: the side panel's drag handle.
+private final class PreviewWebView: WKWebView {
+  var passLeft: CGFloat = 0
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    point.x < passLeft ? nil : super.hitTest(point, with: event)
+  }
 }
 
 private struct ViewState: Encodable {
@@ -62,7 +71,7 @@ private class PreviewEntry: NSObject, WKNavigationDelegate, WKUIDelegate, UIGest
     self.channel = channel
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .default()
-    view = WKWebView(frame: .zero, configuration: configuration)
+    view = PreviewWebView(frame: .zero, configuration: configuration)
     super.init()
     view.isOpaque = false
     applyAppearance()
@@ -288,6 +297,8 @@ class PreviewWebviewPlugin: Plugin {
       view.isHidden = !bounds.visible || rect.isNull || rect.isEmpty
       if !rect.isNull { view.frame = host.convert(rect, to: view.superview) }
       view.isUserInteractionEnabled = bounds.interactive
+      let passLeft = bounds.passLeft ?? 0
+      (view as? PreviewWebView)?.passLeft = passLeft.isFinite ? CGFloat(max(0, passLeft)) * scale : 0
       invoke.resolve()
     }
   }

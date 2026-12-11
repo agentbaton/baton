@@ -12,7 +12,7 @@ import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { publishMessages } from './ws.mjs';
 import { DB_FILE, displayLabel } from './opencode-extract.mjs';
 import history, { db, OpenCodeReader } from './opencode-history.mjs';
-import { interaction, refreshActive, service, working, writerProcesses } from './opencode-service.mjs';
+import { interaction, observeWaiting, refreshActive, service, working, writerProcesses } from './opencode-service.mjs';
 
 // OpenCode 1.x has no v2 tables: such a store is listed as nothing and offers no sessions.
 const v2 = db.all("SELECT 1 FROM sqlite_master WHERE name = 'session_v2'").length > 0;
@@ -61,7 +61,7 @@ const catalog = {
     const preview = s.title ? displayLabel(s.title) : previewText(index.sentPrompts.get(rec.id)) || displayLabel('', s.parent);
     return project ? { project, preview, parent: s.parent || undefined, visible: true, agentCount: 0 } : null;
   },
-  running: () => { void refreshActive(); return writerProcesses(); },
+  running: () => { void refreshActive().then(observeWaiting).then((added) => added && sessionIndex.markStatus(), () => {}); return writerProcesses(); },
   // Busy that nobody runs is an orphaned claim: the next `service start` resumes it.
   status(rec, procs = []) {
     if (interaction.pending(rec.id)) return 'needs_input';

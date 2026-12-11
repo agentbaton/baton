@@ -1,6 +1,5 @@
 import fs from 'fs';
 import crypto from 'crypto';
-import sharp from 'sharp';
 import { isMainThread } from 'node:worker_threads';
 import { reusable, transfer, transferKeys } from './transfer-store.mjs';
 import { VALID_TYPES } from './config.mjs';
@@ -10,13 +9,28 @@ export const synced = new Map();
 
 // jsonl line count matching the watcher's convention (drop a single trailing empty line).
 export function countJsonlLines(filePath) {
-  const lines = fs.readFileSync(filePath, 'utf-8').split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines.length;
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(1 << 20);
+    let count = 0;
+    let last = 10;
+    for (let pos = 0, n; (n = fs.readSync(fd, buf, 0, buf.length, pos)) > 0; pos += n) {
+      for (let i = buf.indexOf(10); i !== -1 && i < n; i = buf.indexOf(10, i + 1)) count++;
+      last = buf[n - 1];
+    }
+    return count + (last === 10 ? 0 : 1);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 // Fixed timestamp for uuid/timestamp-less metadata rows — keeps them identical across reads.
 const META_EPOCH_TS = '1970-01-01T00:00:00.000Z';
+
+// sharp (libvips) costs ~25 MB and 4 threads, so it loads on first use; `preloadSharp` starts it early.
+let sharpModule;
+const loadSharp = () => (sharpModule ||= import('sharp').then((m) => m.default, (error) => { sharpModule = null; throw error; }));
+export function preloadSharp() { loadSharp().catch(() => {}); }
 
 // History pages are read again and again: each image is compressed at most every 30 minutes.
 const imageKeys = transferKeys(500); // sha1(base64) → Promise<key>
@@ -46,6 +60,7 @@ const UPLOAD_TIMEOUT_MS = 30_000; // a stalled upload fails, so the rows waiting
 
 async function compressAndUpload(base64Data) {
   const buffer = Buffer.from(base64Data, 'base64');
+  const sharp = await loadSharp();
   const compressed = await sharp(buffer)
     .resize(1280, 1280, { fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 90 })
