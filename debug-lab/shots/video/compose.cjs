@@ -20,8 +20,8 @@ const DUO = form === 'duo' && (() => {
 })();
 const SEG = [0, 3, 9, 12.5, 15, 18, 21.6, 27.6];
 const CAP = {
-  en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git'], ['Agents hand work', 'to other agents'], ['Watch every agent', 'work, live']],
-  zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git'], ['Agent 把任务', '交给 Agent'], ['实时查看', '每个 Agent']],
+  en: [['Your agents,', 'in your pocket'], ['Watch your agents', 'work, live'], ['Approve from', 'anywhere'], ['Know the moment', 'it needs you'], ['Terminal, files', 'and Git'], ['Agents hand work', 'to other agents'], ['See the call tree,', 'watch each one live']],
+  zh: [['你的 Agent', '随身带着'], ['实时看着', 'Agent 干活'], ['随时随地', '审批'], ['需要你时', '立刻知道'], ['终端', '文件和 Git'], ['Agent 把任务', '交给 Agent'], ['调用树一目了然', '实时查看每个 Agent']],
 }[lang];
 const END = { en: ['Baton - Remote Agents', 'No sign-up · End-to-end encrypted'], zh: ['Baton - Remote Agents', '无需注册 · 端到端加密'] }[lang];
 const ASSETS = path.resolve(__dirname, '../../../web/public/assets');

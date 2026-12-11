@@ -99,8 +99,8 @@ const meta = Object.fromEntries(Object.entries(DIRS).map(([k, d]) => [k, JSON.pa
 const SEG = [[0, 5.2], [5.2, 12.8], [12.8, 23.0], [23.0, 25.0], [25.0, 28.9], [28.9, 32.9], [32.9, 39.2], [39.2, 42.6]];
 const CAP = {
   en: [['Start on', 'your computer'], ['Pick it up and', 'approve anywhere'], ['Terminal, files', 'and Git'], ['Back at your desk,', 'right where<br>you left off'],
-    ['Agents hand work', 'to other agents'], ['Every agent,', 'at a glance'], ['Watch them work,', 'side by side'], ['Works with the agents', 'you already use']],
-  zh: [['在电脑上', '开始'], ['手机上接着用', '随时审批'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['Agent 把任务', '交给 Agent'], ['所有 Agent', '一目了然'],
+    ['Agents hand work', 'to other agents'], ['The agent call tree,', 'at a glance'], ['Watch them work,', 'side by side'], ['Works with the agents', 'you already use']],
+  zh: [['在电脑上', '开始'], ['手机上接着用', '随时审批'], ['终端', '文件和 Git'], ['回到电脑', '从断点继续'], ['Agent 把任务', '交给 Agent'], ['Agent 调用树', '一目了然'],
     ['侧边实时查看', '每个 Agent'], ['支持你正在用的', '各种 Agent']],
 }[lang];
 const L = {
