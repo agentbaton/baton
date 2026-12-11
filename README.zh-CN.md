@@ -36,7 +36,6 @@ irm https://agentbaton.app/install.ps1 | iex
 
 <p align="center">
   <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="13.5%" alt="iOS：App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios-beta-zh.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios-beta-zh.svg?v=a2e0562c" width="13.5%" alt="iOS 测试版：TestFlight"></picture></a>
   <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="13.5%" alt="Android：Baton.apk"></picture></a>
   <a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="13.5%" alt="HarmonyOS：构建与安装"></picture></a>
   <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="13.5%" alt="macOS：Baton.dmg"></picture></a>
