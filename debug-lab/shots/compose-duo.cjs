@@ -21,6 +21,7 @@ const DISPLAYS = {
 // Headlines: one line on the landscape canvas, no phone wording, no Chinese line ending in punctuation.
 const FRAMES = [
   { id: 'home', d: 'inner', shot: 'home', en: ['Your agents, <em>in your pocket</em>', copy.en.home.sub], zh: ['你的 Agent <em>随身带着</em>', copy.zh.home.sub] },
+  { id: 'calltree', d: 'inner', shot: 'calltree', en: ['Agents hand work <em>to other agents</em>', copy.en.calltree.sub], zh: ['Agent 把任务<em>交给 Agent</em>', copy.zh.calltree.sub] },
   { id: 'approve', d: 'inner', shot: 'approve', en: ['Approve from <em>anywhere</em>', copy.en.approve.sub], zh: ['随时随地<em>审批</em>', '不用走回电脑前，点一下就行'] },
   { id: 'terminal', d: 'inner', shot: 'terminal', en: ['Your terminal, <em>beside the chat</em>', copy.en.terminal.sub], zh: ['终端就在<em>对话旁边</em>', copy.zh.terminal.sub] },
   { id: 'git', d: 'inner', shot: 'git', en: ['Review, commit <em>and push</em>', copy.en.git.sub], zh: ['查看改动 <em>提交和推送</em>', copy.zh.git.sub] },

@@ -33,7 +33,12 @@ function answer(device, method, params) {
       return { ...h, bridgeEpoch: 'mock', status: d.statusOf?.[params.sessionId] || h.status };
     }
     case 'tool_details': return { details: params.toolUseIds.map((id) => d.details[id]).filter(Boolean) };
-    case 'threads': return { rootSessionId: params.sessionId, threads: [] };
+    case 'threads': { // the recorder's thread rows (agents-scene.cjs), shared with the agent panel's frame
+      const all = (window.parent !== window && window.parent.__threadsAll) || window.__threadsAll || [];
+      const under = (id) => all.filter((t) => t.parentSessionId === id).flatMap((t) => [t, ...under(t.sessionId)]);
+      const root = all.find((t) => t.sessionId === params.sessionId);
+      return { rootSessionId: params.sessionId, threads: root ? [{ ...root, parentSessionId: undefined, linked: undefined }, ...under(params.sessionId)] : [] };
+    }
     case 'ping': return { ok: true, runtimes: ['claude', 'codex', 'opencode', 'kiro', 'pi', 'hermes', 'dsh'] };
     case 'list_commands': return { commands: [], revision: 'mock' };
     default: return (window.__rpc?.[method]?.(params, device)) ?? { ok: true };

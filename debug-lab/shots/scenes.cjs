@@ -147,3 +147,18 @@ module.exports.files = { route: S, run: async (page, form) => {
     await page.waitForTimeout(300);
   }
 } };
+// The agent call tree: the film's agent beat (agents-scene.cjs), stopped while the Agents list shows the whole tree.
+const SID = '6f1c2b9e-1a7d-4c3e-9b2f-5d8e0a4c7b11';
+const AG = require('./agents.cjs');
+const fx = (s) => new Date(Date.parse('2026-11-29T09:41:00Z') + (s + 20) * 1000).toISOString();
+module.exports.calltree = { route: S, data: (data) => require('./agents-scene.cjs').fixtures(data, AG[process.env.SHOT_LANG || 'en'], fx),
+  run: async (page) => {
+    const A = AG[process.env.SHOT_LANG || 'en'], STOP = Number(process.env.CALLTREE_AT || 250);
+    let n = 0; const frame = async () => { await page.waitForTimeout(33); n++; };
+    const until = async (k) => { if (k > STOP) throw Object.assign(new Error('stop'), { stop: true }); while (n < k) await frame(); };
+    try {
+      await require('./agents-scene.cjs')({ page, A, T: {}, SID, frame, until, settle: (ms) => page.waitForTimeout(ms), tap: (l) => l.first().click(),
+        mark: () => {}, now: () => Date.now(), f: () => n });
+    } catch (e) { if (!e.stop) throw e; }
+    await page.waitForTimeout(800);
+  } };

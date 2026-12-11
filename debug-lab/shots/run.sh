@@ -18,7 +18,7 @@ for i in $(seq 60); do curl -sf http://localhost:$PORT/_shots/data-en.json > /de
 cd "$L"
 # iPhone Duo in Chromium: its touch emulation gives (pointer: coarse), so the App docks tools as on the device.
 for lang in en zh; do
-  for s in home approve terminal git files; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s duo-inner || echo "FAILED $s duo-inner $lang"; done
+  for s in home calltree approve terminal git files; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s duo-inner || echo "FAILED $s duo-inner $lang"; done
   for s in home live; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s duo-outer || echo "FAILED $s duo-outer $lang"; done
 done
 # Apple's official iPhone Duo bezels (Apple Design Resources; used, never committed).
@@ -32,11 +32,12 @@ fi
 for lang in en zh; do BROWSER=chromium node compose-duo.cjs $lang; done
 # iPad frame 5 (agents) again, with every runtime: WebKit as for the rest of the iPad set.
 for lang in en zh; do SHOT_LANG=$lang node shoot.cjs home ipad || echo "FAILED home ipad $lang"
+  SHOT_LANG=$lang node shoot.cjs calltree ipad || echo "FAILED calltree ipad $lang"
   for s in terminal git files; do SHOT_LANG=$lang BROWSER=chromium node shoot.cjs $s ipad-dock || echo "FAILED $s ipad-dock $lang"; done; done
 if [ ! -f bezel-ipad13.png ]; then
   B=$(mktemp -d); curl -sfL -o "$B/b.dmg" "https://devimages-cdn.apple.com/design/resources/download/Bezel-iPad-Pro-(M5).dmg"
   { yes Y || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$B/m" "$B/b.dmg" > /dev/null
   cp "$B/m/PNG/iPad Pro (M5) 13\" - Space Black - Portrait.png" bezel-ipad13.png; hdiutil detach "$B/m" > /dev/null
 fi
-for lang in en zh; do node compose.cjs $lang ipad agents terminal git files; done
+for lang in en zh; do node compose.cjs $lang ipad calltree agents terminal git files; done
 cp -R out final "$OUT/"
