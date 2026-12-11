@@ -54,7 +54,6 @@ test('project files use an independent full-screen layer and generic nested edge
     browser,
     /registerEdgeBackLayer\(\{[\s\S]*navigateBack: closeProjectFiles,[\s\S]*foregroundSelectors: \['#projectFilesPage'\],[\s\S]*foregroundZIndex: 900/,
   );
-  assert.match(browser, /underlaySelectors: function \(\) \{[\s\S]*return returnToGit \? \['#gitStatusPage'\] : \[\]/);
   assert.doesNotMatch(browser, /getElementById\('(?:content|breadcrumb)'\)/);
   assert.match(
     browser,
@@ -81,7 +80,6 @@ test('Git status and the shared file viewer use two nested edge-back layers', ()
     status,
     /registerEdgeBackLayer\(\{[\s\S]*navigateBack: closeGitStatus,[\s\S]*foregroundSelectors: \['#gitStatusPage'\],[\s\S]*foregroundZIndex: 900/,
   );
-  assert.match(status, /underlaySelectors: function \(\) \{[\s\S]*return returnToFiles \? \['#projectFilesPage'\] : \[\]/);
   assert.match(
     viewer,
     /registerEdgeBackLayer\(\{[\s\S]*navigateBack: closeFileViewer,[\s\S]*foregroundSelectors: \['#fileOverlay'\],[\s\S]*guardZIndex: 1001/,

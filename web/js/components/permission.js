@@ -37,7 +37,7 @@ function pinPermissionPromptToBottom() {
 
 // A lost reply leaves the prompt waiting on the Bridge, which pushes it again on the next renewal.
 function reply(payload) {
-  bridgeRequest('permission_reply', Object.assign({ sessionId: state.wsSessionId }, payload)).catch(function () {});
+  bridgeRequest('permission_reply', Object.assign({ sessionId: (_req && _req.sessionId) || state.wsSessionId }, payload)).catch(function () {});
 }
 
 function resetClaudeState() {
@@ -53,7 +53,7 @@ function stopPromptObserver() {
 
 function revealDeferredPrompt() {
   if (!_deferredPrompt) return false;
-  if (_deferredPrompt.sessionId && state.wsSessionId
+  if (_deferredPrompt.sessionId && state.wsSessionId && !_deferredPrompt.childLabel
     && _deferredPrompt.sessionId !== state.wsSessionId) {
     _deferredPrompt = null;
     stopPromptObserver();
@@ -88,6 +88,8 @@ function showPermissionPrompt(msg) {
   _req = {
     requestId: msg.requestId,
     kind: msg.kind || 'tool',
+    sessionId: msg.childLabel ? msg.sessionId : '', // a watched child's prompt (ws.js) is answered on the child
+    childLabel: msg.childLabel || '',
   };
   resetClaudeState();
   codexPermission.reset();
@@ -104,16 +106,17 @@ function showPermissionPrompt(msg) {
     return true;
   }
   if (msg.kind === 'plan') {
+    var labels = (msg.input && msg.input.labels) || {};
     renderPrompt({
-      title: 'Accept this plan?',
+      title: labels.title || 'Accept this plan?',
       description: msg.plan || (msg.input && msg.input.plan) || '',
       options: [
-        { label: 'Yes, proceed', act: 'plan-accept' },
+        { label: labels.accept || 'Yes, proceed', act: 'plan-accept' },
         {
-          label: 'No, keep planning',
+          label: labels.reject || 'No, keep planning',
           act: 'plan-reject',
           hasInput: true,
-          placeholder: 'Tell Claude what to do instead...',
+          placeholder: labels.placeholder || 'Tell Claude what to do instead...',
         },
       ],
     });
@@ -140,6 +143,7 @@ function showPermissionPrompt(msg) {
 }
 
 function renderPrompt(prompt) {
+  if (_req && _req.childLabel) prompt = Object.assign({}, prompt, { title: _req.childLabel + ' asks · ' + (prompt.title || '') });
   var existing = document.getElementById('permission-prompt');
   if (existing) existing.remove();
 
@@ -411,6 +415,16 @@ function hasActivePermissionPrompt() {
   return !!_req;
 }
 
+// The Session whose prompt is on screen, when it is a watched child's (ws.js).
+function permissionPromptSession() {
+  return (_req && _req.childLabel && document.getElementById('permission-prompt')) ? _req.sessionId : '';
+}
+
+function dismissChildPermissionPrompt() {
+  if (_req && _req.childLabel) dismissPermissionPrompt();
+  if (_deferredPrompt && _deferredPrompt.childLabel) { _deferredPrompt = null; stopPromptObserver(); }
+}
+
 Object.assign(window, {
   showPermissionPrompt: showPermissionPrompt,
   handlePermissionOption: handlePermissionOption,
@@ -419,5 +433,7 @@ Object.assign(window, {
   dismissPermissionPrompt: dismissPermissionPrompt,
   resolvePermissionPrompt: resolvePermissionPrompt,
   hasActivePermissionPrompt: hasActivePermissionPrompt,
+  permissionPromptSession: permissionPromptSession,
+  dismissChildPermissionPrompt: dismissChildPermissionPrompt,
   revealDeferredPermissionPrompt: revealDeferredPrompt,
 });

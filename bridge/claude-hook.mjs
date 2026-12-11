@@ -43,6 +43,7 @@ export class ClaudeHookServer {
   constructor(options = {}) {
     this.endpoint = options.endpoint || claudeHookEndpoint();
     this.onRequest = options.onRequest || (() => {});
+    this.onUpdate = options.onUpdate || null;
     this.server = null;
     this.sockets = new Set();
   }
@@ -89,10 +90,10 @@ export class ClaudeHookServer {
     let responded = false;
     let disconnect = null;
 
-    const reply = (payload) => {
-      if (responded || socket.destroyed) return false;
+    const reply = (payload, done) => {
+      if (responded || socket.destroyed) { done?.(); return false; }
       responded = true;
-      socket.end(`${JSON.stringify(payload)}\n`);
+      socket.end(`${JSON.stringify(payload)}\n`, done);
       return true;
     };
 
@@ -108,6 +109,11 @@ export class ClaudeHookServer {
       registered = true;
       try {
         const message = JSON.parse(buffer.slice(0, newline));
+        // `baton update`: the answer is flushed before the Bridge restarts.
+        if (message.type === 'bridge_update' && this.onUpdate) {
+          this.onUpdate(message, (payload) => new Promise((resolve) => reply(payload, resolve)));
+          return;
+        }
         disconnect = this.onRequest(message.input || {}, reply) || null;
       } catch {
         reply({ action: 'pass' });

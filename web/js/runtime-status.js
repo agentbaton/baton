@@ -245,6 +245,13 @@ function deriveCodexActivity(messages) {
   return 'completed';
 }
 
+// The history answers each turn and ends on a finished reply, though a root Session still reads
+// running while its background subagents work.
+export function historyEndsTurns(messages, turnIds) {
+  return turnIds.length > 0 && hasTerminalAssistantTail(messages)
+    && turnIds.every(function (turnId) { return historyAnswersTurn(messages, turnId); });
+}
+
 function hasTerminalAssistantTail(messages) {
   for (var index = messages.length - 1; index >= 0; index--) {
     var message = messages[index];

@@ -479,8 +479,38 @@ resolve against that home; absolute paths are accepted. The response includes
 `path` (listed directory), `targetPath` (resolved input), `parentPath`, `exists`,
 directory-only `entries`, and an optional `nextCursor` for the next request.
 For a new folder whose parent exists, `exists` is false and the parent is listed.
-Browsing never creates a directory. Existing `list`, `read`, and `download`
+Browsing never creates a directory. Existing `list`, `read`, `download` and `upload`
 operations still require `projectHash`.
+
+---
+
+#### project_files: upload
+
+The Files page's `+` puts files into the folder it shows. The App uploads each file to the
+transfer area as a chat attachment does (content-hash key), then asks the Bridge to save it:
+
+```json
+{ "action": "project_files", "operation": "upload", "projectHash": "<hash>", "path": "docs",
+  "name": "report.pdf", "key": "<32 hex>.pdf", "conflict": "" }
+```
+
+`path` resolves like `read` (relative inside the project, absolute as-is). The file is downloaded
+into a hidden `.part` file in that folder and then placed: `conflict: ""` never replaces anything
+(an existing name answers `{ok:false, exists:true}`), `replace` renames over the file (not a
+folder), `keep` takes the first free `name 2.ext`, `name 3.ext`, … as Finder's Keep Both. The reply
+is `{ok:true, name, path}` with the name written. Before uploading, the App asks Stop / Keep Both /
+Replace once for every name its listing already has, and again if the Bridge answers `exists`.
+At most 100 files per pick (more uploads nothing and says so); three upload at once, the rest wait in their rows.
+
+`operation: "mkdir"` with the same `path` and `name` creates one folder (never parents) and answers
+`{ok:true, name, path}`, or `{ok:false, exists:true}` when the name is taken by a file or folder. The
+`+` menu offers Upload Files and New Folder; the new folder appears in the folder shown, highlighted.
+
+`operation: "stat"` with `paths: [...]` (≤ 200; absolute, `~/…`, or relative to the project and kept
+inside it) answers `{ok:true, entries: {<path>: "file" | "dir"}}` for the ones that exist. The App uses
+it to link paths in assistant text (code spans): a folder opens the Files browser there (docked where the
+side panel docks), a file the viewer. A Bridge without `stat` answers `unsupported operation`; the App then
+links nothing. `read`, `list` and `download` also accept `~/…`.
 
 ---
 

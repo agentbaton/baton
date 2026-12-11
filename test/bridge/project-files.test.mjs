@@ -280,6 +280,17 @@ test('project file listing can leave the project folder', async () => {
   }
 });
 
+test('stat reports only existing paths; relative ones stay inside the project', async () => {
+  const { root } = fixture();
+  try {
+    const nested = path.join(root, 'folder', 'nested.txt');
+    const [response] = await request(root, { operation: 'stat', paths: ['folder/', 'small.md', nested, '../', 'gone.md', '~'] });
+    assert.deepEqual(response.entries, { 'folder/': 'dir', 'small.md': 'file', [nested]: 'file', '~': 'dir' });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('project-relative HTML preview reads reject symlinks outside the project', async () => {
   const { root } = fixture();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-preview-outside-'));
@@ -434,4 +445,14 @@ test('Apps without sealed media support are told to update instead of getting a 
     const result = await request(root, { operation: 'read', path: 'clip.mp4' });
     assert.match(result.at(-1).error, /Update Baton/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('mkdir creates a folder once and refuses a taken or unsafe name', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-mkdir-'));
+  const mkdir = async (name) => { const frames = []; await handleProjectFilesMessage({ operation: 'mkdir', projectHash: 'p', path: '', name }, { send: (f) => frames.push(f), resolveProjectRoot: () => root }); return frames[0]; };
+  assert.equal((await mkdir('new folder')).ok, true);
+  assert.ok(fs.statSync(path.join(root, 'new folder')).isDirectory());
+  assert.equal((await mkdir('new folder')).exists, true);
+  assert.match((await mkdir('../x')).error, /Invalid name/);
+  fs.rmSync(root, { recursive: true, force: true });
 });

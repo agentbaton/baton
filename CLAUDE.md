@@ -47,8 +47,13 @@ Brand name "Baton" is only in user-facing places. Internal code uses generic nam
   updates to subscribers with the same watermark semantics as Claude.
 - Codex rollout-only status updates support `running`/`completed`; interaction resume recovers
   daemon-owned approval waits even though the startup catalog cannot infer them from JSONL alone.
-- Codex Phase 3 interaction prefers the managed app-server Unix WebSocket when present and falls
-  back to `codex app-server --stdio`: existing Sessions use `thread/resume` + `turn/start`; new
+- Codex Phase 3 interaction prefers the user's app-server daemon socket (`app-server-control.sock`,
+  never started/stopped by Baton); without one (macOS/Linux) all clients of a `CODEX_HOME` share Baton's
+  private `codex -c thread_unload_delay_secs=1 app-server --listen unix://~/.baton-bridge/codex-server/<hash>.sock`
+  (`codex-private-server.mjs`: user's CLI version, outside the path the TUI joins, detached so Bridge
+  restarts keep its turns, stopped 60 s after the last connection with no loaded thread, at idle Bridge
+  exit and device removal; never a takeover target). Windows / no `--listen` / failed start fall back to
+  `codex app-server --stdio` per client (logged, retried after 10 min). Details: `docs/codex.md`. Existing Sessions use `thread/resume` + `turn/start`; new
   Sessions use `thread/start` + `turn/start`. A resumed active turn is adopted so pending approvals
   and later deltas keep streaming; a new user turn waits in the same per-session queue.
 - Codex and Claude share `StreamFramer`: first delta is immediate, later deltas use the same 50ms
@@ -59,6 +64,12 @@ Brand name "Baton" is only in user-facing places. Internal code uses generic nam
   rows again and remains the fallback when no live row was observed.
 - Codex command/file/permissions/MCP approval variants are implemented. Automatic pending-request
   recovery immediately after a Bridge restart, before any send resumes the thread, remains Phase 3 work.
+- Plan mode: Codex's "Implement this plan?" is a TUI popup (the app-server sends no request), so a Baton
+  turn ending with a `plan` item raises it as the plan prompt; implement = Default mode + "Implement the
+  plan.", feedback is the next Plan-mode turn, typing dismisses it. It is an offer, not a wait: the
+  Session stays Done (`sync_status:false`), it never holds updates, and any later turn on the Session (a
+  `running` report) drops it; lost on Bridge restart, as in the TUI. History drops the `<proposed_plan>`
+  tag lines that close a reply, as the live plan item has none.
 - Detailed status and validation: `docs/codex.md`.
 
 ### Phase 2A: COMPLETE ✅ — Backend + API Verification
@@ -231,6 +242,8 @@ Done:
   turn after the last `idle` row (and running `!cmd` rows) are unstable. One row per block, like Claude's JSONL
   (`<msgId>#b:<toolId|t0|r0>`, results `<msgId>#r:<toolId>`), live and in history; a tool row goes out at `tool.called`. Baton prompts carry
   `metadata.baton.turnId` → nativeId `live:user:<turnId>`; files Baton attached are not shown twice.
+  OpenCode 2.4 keeps an assistant message's blocks in `session_part` (by `ordinal`) and leaves `data.content` empty: rows
+  read them from there (`withParts`); the history epoch carries a `parts.` prefix so Apps reload pages cached before.
 - The watcher (`fs.watch` on db/-wal, busy + pending) reports root status changes (external turns get
   `localIdleSec`) and pushes rows other clients wrote; rows of a Baton turn come from the service events.
   Busy that neither Baton, the service (`/api/session/active`) nor a non-service opencode process on that
@@ -253,7 +266,7 @@ Done:
   re-arm); each runtime passes its own updates, requests, row hooks and result.
 - `kiro.mjs` (also loaded by the workers; top-level files because the Bridge package and its updater carry only
   root `*.mjs` and `project/`): catalog of `$KIRO_HOME/sessions/<hash16>/<id>/messages.jsonl`
-  (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read), titles as the
+  (+ `session.json`, `sub-executions/*.jsonl` as children; the v2 engine's `sessions/cli` is not read; Kiro Crew's own agent sessions, `_meta.kiro.modeId` `kirocrew-*`, are not listed), titles as the
   `/sessions` dashboard shows them (dashboard renames, placeholder → first prompt line). Status: a lease whose pid
   is alive and started before the lease was taken + open turn → running, open approval → needs_input. History is
   one row per line, by line number; the turn id Baton sends as `userMessageTag` (and `steer-<id>`) becomes
@@ -348,6 +361,42 @@ Done:
 - Writer conflict: another live host on the lease → `grok_active_writer` takeover (SIGTERM that host). Rename (refused while
   held) writes `meta.json` `title` and ItemTable `agentHost:listingProjection.title`; delete = `agent-host sessions delete
   <id>` plus the legacy chat dir of that id (else it is listed again). No prewarm; desktop Cursor App chats are not shown.
+
+### Agent calls (`baton agent`): `bridge/agent-*.mjs`
+- One agent hands a task to another on the same computer: `baton agent run --runtime <id> "<task>"`, `run --session`,
+  `wait`, `list` (the caller's children, for a lost `run`); `enable` / `disable` / `status` (off by default, per computer, no App setting; `run` refuses while off).
+  The launcher (`~/.baton-bridge/baton`, on PATH via install scripts / a `~/.local/bin` link) runs `agent-cli.mjs`
+  directly: built-ins only, writes nothing, so it works in agents' sandboxes (DSH's is read-only outside the workspace).
+- `agent-calls.mjs`: Unix socket `~/.baton-bridge/agent.sock` (Windows pipe). A run is the ordinary send
+  (`handleSendMessage` through `agentSend`); it waits for that turn's `stream_end` (default 100 s: Kiro kills a shell
+  command at 120 s), then reads the reply from history. A running child answers `busy`; nesting ≤ 3; a Bridge restart
+  ends the CLI with a `wait` hint. The caller is the Session whose agent-set variable names it (`CLAUDE_CODE_SESSION_ID`,
+  `CODEX_THREAD_ID`, `OPENCODE_/HERMES_/PI_/DSH_/KIRO_/GROK_SESSION_ID`) and that has a Baton turn running, else the first
+  ancestor pid an ACP runtime started (`pidSession`, Antigravity); variables a shared service inherited are not read.
+- `run --no-wait` returns at once; the child's `stream_end` wakes the caller with a `[Baton] <rt> finished (session …)` message
+  plus the reply (sent like any send, so a busy caller queues/steers it; also after the user interrupted the caller). While
+  such children run, the caller's Done does not alert (`holdsDone`), so the turn the last one wakes alerts once. Wakes live
+  in memory: a Bridge restart ends the children anyway. The App shows the wake as a folded timeline node (the child's
+  title + Open; tapping shows the reply), joined to the line of the turns around it.
+  `stop --session` interrupts a Session the caller started (or one of its descendants) and drops its wake.
+- App cards (`tool.js` `renderAgentCall`, `app.js`): a running `run` card finds its child in the thread list (`agentCallSession`,
+  the oldest running linked child of that runtime no other card has), so Open works at once; while the command runs the
+  card subscribes to the child (`watchAgentCall`; `run --session` adds no thread) and shows its progress as a bar under
+  the title's text; the Agents list shows it as the child's second line. Codex's `/bin/bash -lc "…"` is unwrapped first
+  (`shellInner`). The skill asks for one written-out command per hand-off, so each gets its own card.
+- `run --model / --effort`: Claude as spawn flags (`_pool.sessionArgs`, as `/model`), Codex `thread/settings/update` before
+  the turn, Grok and Antigravity through their own `/model` / `/effort` (validated); other runtimes are refused.
+- Links (`agent-links.mjs`): append-only `~/.baton-bridge/agent-links/<child project>.jsonl`, read per project on demand
+  into a small LRU (2 MB of files; 10 000 links ≈ 2.5 MB). Answers (`session-index.answerRows`) fold a child into its
+  existing parent (count + status), threads list it with its own children, Home counts a running child once as its
+  parent, a child's Done sends no alert. Deleting a Session or project also deletes the Sessions it started (any project,
+  any depth; `ws.mjs` `linkedChildren`), children first, so one that cannot be deleted
+  (in use) normally keeps its caller; only children the list still shows are followed. A link whose parent is gone is ignored (the child is listed again).
+- Skill `baton-agent` (`agent-skill.mjs`, frontmatter description quoted: DSH drops a skill with a bare `: `): Baton's
+  own dir per process for Claude (`--plugin-dir`), Pi (extension `resources_discover`), DSH (overlay `customSkillDirs`),
+  Kiro (`additionalDirectories`), Antigravity (`--add-dir`); a copy in the user skill dir for Codex (`$CODEX_HOME/skills`),
+  OpenCode, Hermes, Grok (no per-process route). Flags only for versions whose `--help` lists them; copies are rewritten
+  at Bridge start while on and removed by `disable` / device removal. Design + acceptance: `docs/agent-calls-plan.md`.
 
 ### Git Graph + Commit/Push: COMPLETE
 - Git page header shows `project › branch ↑N ↓M` from the existing porcelain status; the branch text is display-only.
@@ -510,11 +559,14 @@ template. S3 bucket / ECR repo / AWS account id are derived automatically by
   `CHECK_STOPPED_INTERVAL` (10 min). Candidates are running/needs_input entries in
   `lastKnownStatus`, matched to session-index roots; disappeared CC processes (`ps aux`) →
   `completed` (skips roster-active daemon agents + busy pool-owned sessions)
-- Watcher: fs.watch detects jsonl changes → pushes new rows to subscribers; reports metadata only on status change, new session, or ai-title
+- Watcher: fs.watch detects jsonl changes → pushes new rows to subscribers; reports metadata only on status change, new session, or ai-title.
+  It never reads a whole transcript: a `LineIndex` per file (16, LRU) scans only appended bytes and lines are read
+  through a 1 MB window (`watcher.mjs` `transcriptLines`); `countJsonlLines` counts newlines in 1 MB chunks.
 - Status cache: `lastKnownStatus` holds the last reported status per Session (`checkStopped` candidates; changes invalidate list answers)
 - Debounce: busy Map per session dedup fs.watch duplicate events
 - Line-number tracking per session (not UUID set), lightweight
-- Images: sharp compress 1280px JPEG (quality=90) → HEAD, then signed PUT to the transfer area
+- Images: sharp compress 1280px JPEG (quality=90) → HEAD, then signed PUT to the transfer area. sharp (~25 MB,
+  4 threads) loads on first use; the App's first `home` / `history` request starts loading it
   (remembered per process for a day) → store key in message
 
 ### Server
@@ -573,7 +625,8 @@ template. S3 bucket / ECR repo / AWS account id are derived automatically by
 - Block-level `truncated` means on-demand tool content, independently of transport
   truncation/recovery. A final structured input event replaces any incomplete
   streamed JSON preview when its block stops. `tool_details` reads original JSONL
-  in a worker with a single-file, file-version-keyed tool index and answers over the
+  in a worker with a single-file, file-version-keyed tool index (Claude: read in 1 MB chunks, only lines with a
+  tool or thinking block are parsed) and answers over the
   v2 direct RPC (`preview: true` returns the 500-character previews history pages omit). The frontend
   caches complete details per device/session/tool; missing expected output is
   retryable. Failed detail loads expand the available local preview. See
@@ -724,13 +777,21 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 
 ### File / Video Preview (click a file link in a message)
 - Click file link → `openFile()` → direct `project_files {operation:'read'}` → Bridge reads from disk.
-- Text ≤ 300 KB comes back inside the reply's frames; larger text (first 1 MB) is PUT to the transfer area and read with `transfer.text(key)`. Images go through `transfer.prepareUpload` (content-hash key) and are read with `transfer.fileInfo(key)`. Binary text files (NUL byte in first 8KB) → `binary file` error.
+- Text ≤ 300 KB comes back inside the reply's frames; larger text (first 1 MB) is PUT to the transfer area and read with `transfer.text(key)`. An HTML/Markdown file over 1 MB is uploaded whole through `download` for its preview; previews always get the whole file (attachments too), and only the Code view stops at 1 MB. Images go through `transfer.prepareUpload` (content-hash key) and are read with `transfer.fileInfo(key)`. Binary text files (NUL byte in first 8KB) → `binary file` error.
 - **Every transfer is sealed** (64 KiB AES-GCM records, `x-amz-meta-sealed`; no size or type exception, no plaintext file name in object metadata). Bridge uploads (`download`, video and image reads, ≤ 5 GB) stream `fs.createReadStream` → content-hash check → `sealStream` → one signed PUT; the last record waits for the hash, so a file changed mid-upload leaves no object. Phone attachments (≤ 512 MB) over 32 MB go up as 16 MiB multipart parts, each sealed on its own; all uploads share three slots (two on phones; files ≤ 8 MB take none), a failed part is retried after 1/2/5/10/20 s. Requests without `files: 2` (older Apps) get "Update Baton" for video, audio and files over 50 MB.
 - **Everything but images and Office ≤ 256 MB** (video, audio, PDFs, text, large files): read by range and decrypted in the page (`web/js/media/`, `docs/media-streaming.md`). `<video>` / `<audio>` (and downloads) get a local URL: native shells answer it on a `preview_proxy` loopback port (raw `media_write` invokes, 256 KiB × 3 in flight; Android POSTs to `media_sink` instead), browsers in `media-sw.js`; otherwise a Blob ≤ 256 MB. Chromium ≥ 126 reads one GET per player request; WebKit and older WebViews (no fetch backpressure) read 1 + 4 + 4 + 8 MiB at once after an open or seek, then 16 MiB blocks two ahead, each record once; decrypted 16 MiB blocks stay in the attachment cache (≤ min(2 GB, quota / 4)). A missing stored copy makes the App ask the Bridge again (project files) or for its local copy (attachments).
-- **Markdown documents** render like GitHub (`web/js/components/markdown-document.js`, lazy-loaded): raw HTML is kept and cleaned by bundled DOMPurify with GitHub's allowlist plus `picture/source`; `breaks:false`; `user-content-` heading anchors; `> [!NOTE]` alerts; `#gh-light-mode-only` images hidden and `prefers-color-scheme` fixed to dark. Baton's own markup (code, Mermaid, KaTeX, image placeholders) bypasses the sanitizer as nonce slots. Relative `img src` / `source srcset` / links resolve against the document directory; `/x` resolves like GitHub from the repository root: the nearest folder from the document upward (within the project) whose `.git` Bridge can read, probed only when the document uses `/` paths and cached per folder only on a definite answer; otherwise the project root (derived from the path + project hash). Real absolute paths (under the project/repository root, a common filesystem root such as `/Users/` or `/home/`, or any `/x` in a document outside the project) stay absolute, since agent-written documents use them. Links follow chat semantics: `file.ext:12` / `#L12` open at a line (DOMPurify's URI rule is extended to keep them), other schemes such as `tel:` are left to the browser, and `#user-content-x` and `#x` both reach the heading. SVGs whose own CSS uses `prefers-color-scheme` are fetched (`cache: 'no-store'`, since the `<img>` preload's cached copy lacks CORS headers) and rewritten to dark, because WebKit evaluates it against the OS appearance. Image URLs are kept for the open file, so Code/Preview toggles send no requests; pending images draw nothing until loaded. Markdown/HTML files open in Preview unless a line or tool location is targeted. ```` ```math ```` fences render through the shared KaTeX loader; Mermaid uses the chat component (blocks outside `#content` are observed against the viewport). `:shortcode:` emoji come from `emoji-shortcodes.js`, generated from gemoji by `scripts/generate-emoji-shortcodes.mjs` and loaded only when a document contains one. Folder links (`docs/`, or a link Bridge reports as a directory) open the project file browser when the path is inside the current project. Chat messages still escape raw HTML.
+- **Upload / New Folder**: the Files page header's `+` menu (the Files ↔ Git header switch is gone) uploads ≤ 100 files
+  per pick like chat attachments (three at once), then `project_files {operation:'upload', path, name, key, conflict}`; a
+  taken name asks Stop / Keep Both (`name 2.ext`) / Replace, as Finder. New Folder = `mkdir {path, name}` (`docs/api.md`).
+  Drops (`browser.js` `acceptDrops`) go into the folder row they land on, else the folder shown; as Finder's spring-loaded
+  folders, resting 1 s on a folder row or a breadcrumb level opens it mid-drag. Images open in the file viewer (docked or
+  full page) and a click opens the full image viewer.
+- **Markdown documents** render like GitHub (`web/js/components/markdown-document.js`, lazy-loaded): raw HTML is kept and cleaned by bundled DOMPurify with GitHub's allowlist plus `picture/source`; `breaks:false`; `user-content-` heading anchors; `> [!NOTE]` alerts; `#gh-light-mode-only` images hidden and `prefers-color-scheme` fixed to dark. Baton's own markup (code, Mermaid, KaTeX, image placeholders) bypasses the sanitizer as nonce slots. Relative `img src` / `source srcset` / links resolve against the document directory; `/x` resolves like GitHub from the repository root: the nearest folder from the document upward (within the project) whose `.git` Bridge can read, probed only when the document uses `/` paths and cached per folder only on a definite answer; otherwise the project root (derived from the path + project hash). Real absolute paths (under the project/repository root, a common filesystem root such as `/Users/` or `/home/`, or any `/x` in a document outside the project) stay absolute, since agent-written documents use them. Links follow chat semantics: `file.ext:12` / `#L12` open at a line (DOMPurify's URI rule is extended to keep them), other schemes such as `tel:` are left to the browser, and `#user-content-x` and `#x` both reach the heading. SVGs whose own CSS uses `prefers-color-scheme` are fetched (`cache: 'no-store'`, since the `<img>` preload's cached copy lacks CORS headers) and rewritten to dark, because WebKit evaluates it against the OS appearance. Image URLs are kept for the open file, so Code/Preview toggles send no requests; pending images draw nothing until loaded. Markdown/HTML files open in Preview unless a line or tool location is targeted. ```` ```math ```` fences render through the shared KaTeX loader; Mermaid uses the chat component (blocks outside `#content` are observed against the viewport). `:shortcode:` emoji come from `emoji-shortcodes.js`, generated from gemoji by `scripts/generate-emoji-shortcodes.mjs` and loaded only when a document contains one. Folder links (`docs/`, or a link Bridge reports as a directory) open the project file browser there (outside the project as an absolute path). Chat messages still escape raw HTML.
+- **Paths in assistant text** (`markdown.js` `linkLocalPaths`, `path-links.js`): a code span (not inside a link or tool card) that may name a path (absolute, `~/`, or a project-relative word with `/` or an extension) is linked once the Bridge's `project_files` `stat` says it exists: a folder opens the Files browser there (docked where the side panel docks), a file the viewer. Checks are batched, cached per device + project (missing: 60 s) and never repeated while in flight; an old Bridge without `stat` gets no links.
+- **CSV / TSV** (`web/js/components/csv-preview.js`): Preview is a table like GitHub's (first row = header, row numbers, Primer cell style), but cells keep their line breaks (wrap at 360px), header and row numbers stay in view, the delimiter is detected (`,` `;` tab `|`), ragged rows are padded, numeric columns align right and rows render 2000 at a time. An unclosed quote shows the reason above the raw text. Files over 20 MB preview their first 1 MB. Text is UTF-8 (no GBK detection).
 - **HTML documents**: relative CSS/JS/images are inlined, then rendered in a sandboxed opaque-origin iframe. In the iOS app they instead load into the native preview WKWebView through `navigate {url, html}` → `loadHTMLString(html, baseURL:)` (like SwiftChat's generated apps): the base URL is a virtual `https://<sha256(device, project, path)[:32]>.baton.local/<name>`, never fetched, so each file gets its own origin whose site storage persists across reopening. Native failure falls back to the iframe.
 - **Office** (`.docx/.pptx/.xlsx`, plus legacy `.doc/.ppt/.xls`): rendered in the browser by `@silurus/ooxml` 0.89.0 (Rust/WASM, canvas), loaded on demand from jsDelivr like PDF.js/Mermaid (`web/js/components/office-preview.js`); no server conversion. The viewer module, the `transfer.fileInfo` HEAD and the download start together. Word uses the progressive scroll viewer, decks the scroll viewer, both with the shared two-finger zoom (`pdf-pinch.js`); Excel keeps the library's tabs and zoom bar. Legacy `.doc/.ppt/.xls` open in the same viewers through the experimental `@silurus/ooxml-legacy-office` readers (same version, loaded via jsDelivr `+esm` because its entry imports the viewer package by name; worker module + WASM URLs passed explicitly); unsupported content rejects and offers the download. Project files are uploaded through the existing `download` operation first, so Bridge is unchanged. The viewer is destroyed on close, including mid-load. Details: `docs/api.md`.
-- **Attachment cache** (`web/js/components/attachment-cache.js`): Office files, images and PDFs fetched in one request (≤ 8 MB) are kept in IndexedDB by attachment key (account-scoped), so reopening one sends no request at all. Files uploaded from this device are stored at upload time. A key never changes content (see content IDs below), so entries never go stale. Images and other files have separate 500 MB budgets (kind by extension), so one large PDF cannot evict the images; oldest-opened evicted first within each. Every image shown through `getImageUrl` (chat, Markdown/file previews, the image viewer; cache key `images/<key>` for message images, the attachment key otherwise) is read from here as a Blob URL and stored after its single `fetch` download, so reopening or restarting sends no S3 request; if fetching or IndexedDB fails it falls back to the signed URL. Blob URLs are released when evicted from the 200-entry memory map unless still shown; HTML previews (opaque-origin iframe) get `data:` URLs instead; text previews uploaded to S3 (over 300 KB; their key is derived from path + content) count toward the file budget, while inline text, files over 100 MB, larger range-loaded PDFs, videos and audio are not cached. Any cache failure is a plain miss.
+- **Attachment cache** (`web/js/components/attachment-cache.js`): Office files, images and PDFs fetched in one request (≤ 8 MB) are kept in IndexedDB by attachment key (account-scoped), so reopening one sends no request at all. Every file uploaded from this device (≤ 100 MB, any type) is stored at upload time and also kept in memory for the page, so its preview reads the local copy. A key never changes content (see content IDs below), so entries never go stale. Images and other files have separate 500 MB budgets (kind by extension), so one large PDF cannot evict the images; oldest-opened evicted first within each. Every image shown through `getImageUrl` (chat, Markdown/file previews, the image viewer; cache key `images/<key>` for message images, the attachment key otherwise) is read from here as a Blob URL and stored after its single `fetch` download, so reopening or restarting sends no S3 request; if fetching or IndexedDB fails it falls back to the signed URL. Blob URLs are released when evicted from the 200-entry memory map unless still shown; HTML previews (opaque-origin iframe) get `data:` URLs instead; text previews uploaded to S3 (over 300 KB; their key is derived from path + content) count toward the file budget, while inline text, files over 100 MB, larger range-loaded PDFs, videos and audio are not cached. Any cache failure is a plain miss.
 - **Content IDs / upload dedup** (`web/js/components/content-hash.js`, `bridge/content-hash.mjs`): like Git LFS and Docker registries, an upload's ID is the SHA-256 of the whole file and the storage verifies it. Key = first 32 hex digits + extension. `transfer.prepareUpload {contentHash}` (64 hex) HEADs `t/<accountId>/<key>` with `x-amz-checksum-mode: ENABLED`: only an object whose S3-verified `ChecksumSHA256` equals the hash (base64 vs hex) and whose size matches is reused → `{key, exists:true}`, nothing uploaded, the card simply reaches 100%. A missing object gets a PUT URL signed with `x-amz-checksum-sha256` (both the accelerated URL and `fallbackUrl`; the client must send exactly the returned headers), so S3 answers `400 BadDigest` to any other bytes and a content key always holds its content. Any other object at that key (prefix collision, no checksum) keeps a random key and is never overwritten. Uploads without `contentHash` (hashing unavailable) get random keys. The app hashes in 4 MB slices with hash-wasm, bundled as a 7 KB gzip SHA-256-only chunk (`web/js/components/sha256.js`) loaded on the first upload; WebCrypto has no streaming digest. Bridge streams the file and persists path + size + mtime + ctime + inode → hash in `~/.baton-bridge/file-hashes.json` (1000 entries; like Git's index, ctime catches copies that keep mtime, and files changed < 2 s ago are not remembered), so unchanged project files are neither re-read nor re-uploaded after a restart. On `BadDigest` (file edited while preparing) Bridge forgets that hash, skips the fallback URL and reports the file as changed. Shared content keeps the first uploader's S3 name, so `transfer.fileInfo(key, name)` passes the attachment link name (project files: the name from their path).
 
 ### Session Launch (headless)
@@ -793,14 +854,14 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 
 - On `(min-width: 768px) and (hover: hover) and (pointer: fine)`, or a touch window ≥ 620 × 500 (iPad, iPhone Duo
   inner display; phones and the Duo outer display stay full screen), inside a device (project list, Session list,
-  Session; not New Session), Terminal / Files / Git / internal browser / file viewer dock to the right instead of
+  Session, New Session), Terminal / Files / Git / internal browser / file viewer dock to the right instead of
   covering the page; a docked Terminal / Files stays open across every page of the same device until closed by hand
   and keeps the folder it opened in (also across a refresh), while Git closes when the project changes because it
   shows the page's project (`web/js/side-panel.js`, CSS only
   re-positions the existing full-screen pages). Default width 40% clamped 400–720px (panel ≥ 320, chat ≥ 380);
   below 800px wide 50/50 (panel ≥ 300, chat ≥ 320). The drag handle (24pt with a grip on touch) persists a ratio,
   the header toggle maximizes to full screen. While docked, a left-edge swipe goes back in the chat, not the tool.
-- Folds (`html[data-fold]` + `--fold-x/y/w/h` from main.mm): book pose splits the dock on the fold and, on a Session
+- Folds (`html[data-fold]` + `--fold-x/y/w/h` from main.mm): book pose splits the dock on the fold and, on a Session (not New Session)
   without a tool, opens the device's last-used tool (default Files; it closes as soon as the fold ends unless
   the user touched it, after which it is an ordinary tool); lists show one card column per half. Tabletop keeps the composer below
   the band. Vertical system bars (`html[data-vbar]`, Duo outer display) turn the top bar into a rail in the inset

@@ -1,5 +1,5 @@
 // App state, routing, page loading
-import { state } from './state.js';
+import { EMBED, state, threadProject } from './state.js';
 import { layoutPixels, layoutRect } from './page-zoom.js';
 import {
   invalidateListCache,
@@ -155,9 +155,9 @@ function selectBox(id) {
     + '</span>';
 }
 
-function sessionRenameButton() {
+function sessionRenameButton(sessionId) {
   return '<button class="session-rename-button" type="button" title="Rename session" aria-label="Rename session"'
-    + ' onclick="event.stopPropagation();openSessionRename()">'
+    + ' onclick="event.stopPropagation();openSessionRename(' + (sessionId ? '\'' + esc(sessionId) + '\'' : '') + ')">'
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
     + '<path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5"/></svg></button>';
 }
@@ -345,6 +345,15 @@ function runtimeIcon(sessionId, runtime) {
     + '<img class="runtime-icon" width="16" height="16" decoding="sync" src="' + src + '" alt="" aria-hidden="true"></span>';
 }
 
+// An agent shown under its root (phones) is titled as itself: its thread (or {} before the list has it), else null.
+function ownTitledThread() {
+  var sessionId = state.activeThreadId;
+  if (EMBED || !state.appState.session || !sessionId || sessionId === '__new__' || !state.rootSessionId || sessionId === state.rootSessionId) return null;
+  var thread = state.sessionThreads.find(function (candidate) { return candidate.sessionId === sessionId; });
+  return thread || (sessionId === _linkedOpened ? {} : null);
+}
+var _linkedOpened = '';
+
 function activeSessionThread() {
   return state.sessionThreads.find(function (thread) {
     return thread.sessionId === state.activeThreadId;
@@ -394,13 +403,13 @@ function rememberSessionThreads(rootSessionId, threads) {
   }
 }
 
-function sessionRuntimeControl() {
-  var runtime = sessionRuntime(
+function sessionRuntimeControl(own) {
+  var runtime = own ? sessionRuntime(state.activeThreadId, own.runtime || state.appState.runtime) : sessionRuntime(
     state.rootSessionId || state.appState.session,
     state.appState.runtime,
   );
   var label = runtimeLabel(runtime);
-  var text = runtimeIcon('', runtime) + esc(runtimeInfo(runtime).short);
+  var text = runtimeIcon('', runtime) + '<b class="session-runtime-name">' + esc(runtimeInfo(runtime).short) + '</b>';
   if (state.sessionThreads.length <= 1) {
     return '<span class="badge session-runtime-label" title="' + label + '">' + text + '</span>';
   }
@@ -511,6 +520,8 @@ function nativeTabTitle() {
 
 function updateBreadcrumb() {
   setNativeTabTitle(nativeTabTitle());
+  // The docked agent panel belongs to the root Session the page shows.
+  if (!EMBED) window.closeLinkedPanel?.(state.appState.session === state.rootSessionId && state.rootSessionId);
   if (_navPointer && _navPointer.target.closest('#breadcrumb')) {
     _breadcrumbUpdatePending = true;
     return;
@@ -579,29 +590,41 @@ function updateBreadcrumb() {
   updateWsStatusIndicator();
   var titleHtml = '';
   var titleMeta = '';
+  var own = ownTitledThread();
+  // A runtime's own subagent shows its own name but cannot be renamed.
+  var nativeSubagent = !!state.rootSessionId && !!state.activeThreadId && state.activeThreadId !== state.rootSessionId
+    && !(own && (own.linked || !own.sessionId));
   if (state.appState.session) {
     parts.pop();
-    var titleText = esc(attachmentPreviewText(state.rootSessionPreview
+    var titleText = esc(attachmentPreviewText((own ? own.preview || own.agentName : state.rootSessionPreview)
       || state.appState.sessionPreview
       || shortSessionId(
-        state.rootSessionId || state.appState.session,
+        own ? state.activeThreadId : state.rootSessionId || state.appState.session,
         '',
         state.appState.runtime,
       ) + '...'));
     var agentMark = state.appState.isAgent ? '<span class="badge agent">Agent</span>' : '';
     titleHtml = '<span class="breadcrumb-sep">/</span><span class="breadcrumb-title">' + titleText + '</span>';
     if (state.appState.session !== '__new__') {
-      titleMeta = '<div class="session-title-meta">' + sessionRuntimeControl() + agentMark
-        + sessionRenameButton() + '</div>';
+      titleMeta = '<div class="session-title-meta">' + sessionRuntimeControl(own) + agentMark
+        + (nativeSubagent ? '' : sessionRenameButton(own && state.activeThreadId)) + '</div>';
     }
   }
-  var titleSession = state.rootSessionId || state.appState.session || '';
+  var titleSession = (own ? state.activeThreadId : state.rootSessionId || state.appState.session) || '';
   var oldNav = el.querySelector('.breadcrumb-nav');
   var expanded = oldNav?.dataset.sessionId === titleSession && oldNav.classList.contains('expanded');
-  el.innerHTML = '<div class="breadcrumb-nav' + (expanded ? ' expanded' : '')
+  var embedButton = EMBED && state.appState.session
+    ? '<button class="workspace-switch embed-back" type="button" onclick="embedBack()" aria-label="' + (embedSteps().length ? 'Back">←' : 'Close">✕') + '</button>'
+    : '';
+  var maxLabel = _embedMax ? 'Restore side panel' : 'Expand panel';
+  var maxButton = EMBED && _embedMax != null
+    ? '<button class="workspace-switch embed-max" type="button" onclick="embedToggleMax()" title="' + maxLabel + '" aria-label="' + maxLabel + '">'
+      + (window.sideDockIcon?.(_embedMax) || '') + '</button>'
+    : '';
+  el.innerHTML = embedButton + '<div class="breadcrumb-nav' + (expanded ? ' expanded' : '')
     + '" data-session-id="' + esc(titleSession) + '" onclick="toggleBreadcrumbExpand(this)">'
     + parts.join('<span class="breadcrumb-sep">/</span>') + titleHtml + titleMeta
-    + '</div>';
+    + '</div>' + maxButton;
   el.classList.toggle('session-detail', !!state.appState.session);
   var title = el.querySelector('.breadcrumb-title');
   if (title && state.appState.session !== '__new__') {
@@ -675,13 +698,19 @@ function updateBreadcrumbTruncation(nav) {
   if (nav.classList.contains('expanded')) return;
   // Zoom can round the two integer measurements in opposite directions.
   var tolerance = document.documentElement.classList.contains('macos-page-zoom') || window.batonPageZoom?.enabled ? 1 : 0;
-  nav.classList.toggle('is-truncated', nav.scrollWidth > nav.clientWidth + tolerance);
+  var title = nav.querySelector(':scope > .breadcrumb-title');
+  nav.classList.toggle('is-truncated', nav.scrollWidth > nav.clientWidth + tolerance
+    || !!title && title.scrollWidth > title.clientWidth + tolerance);
 }
 
+// In one frame: the row's new layout and the chat keeping its distance from the bottom.
 function toggleBreadcrumbExpand(nav) {
+  var content = document.getElementById('content');
+  var fromBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight : 0;
   nav.classList.toggle('expanded');
   nav.querySelector('.breadcrumb-title')?.setAttribute('aria-expanded', String(nav.classList.contains('expanded')));
-  requestAnimationFrame(function () { updateBreadcrumbTruncation(nav); });
+  updateBreadcrumbTruncation(nav);
+  if (content) content.scrollTop = content.scrollHeight - content.clientHeight - fromBottom;
 }
 
 function applySessionTitle(message) {
@@ -695,7 +724,9 @@ function applySessionTitle(message) {
   delete _listPrefetches[listKey];
   localStorage.removeItem('apeek_home_cache');
   _agentThreadsCache.delete(message.sessionId);
-  if (state.appState.device !== message.device || state.appState.project?.hash !== message.projectHash) return;
+  // A listed agent can live in another project (a --worktree child).
+  var listed = state.sessionThreads.some(function (thread) { return thread.sessionId === message.sessionId; });
+  if (state.appState.device !== message.device || (state.appState.project?.hash !== message.projectHash && !listed)) return;
   document.querySelectorAll('.list .session-item').forEach(function (item) {
     if (item.dataset.sid !== message.sessionId) return;
     item.dataset.preview = message.name;
@@ -719,6 +750,126 @@ window.addEventListener('resize', function () {
     updateBreadcrumbTruncation(document.querySelector('#breadcrumb .breadcrumb-nav'));
   });
 });
+
+// The open Session's running `baton agent run` children: their approvals show on this page (ws.js watchChildren),
+// their cards show their state. Also run when the open Session changes within the same thread list.
+var linkedChildState = new Map(); // sessionId → '' | 'running' | 'needs input'
+var linkedChildActivity = new Map(); // sessionId → what its live turn is doing ('Bash · npm test')
+// A card whose command still runs names a running child even when the thread list says Done: `run --session` adds
+// no thread, so no thread push tells this page the child runs again.
+var agentCallsRunning = new Map(); // tool id → child sessionId, until that child's turn ends
+var agentCallsEnded = new Set(); // tool ids whose child already ended (the card may render again before its result)
+function watchAgentCall(toolId, sessionId) {
+  if (!toolId || !sessionId || agentCallsEnded.has(toolId) || agentCallsRunning.has(toolId)) return;
+  agentCallsRunning.set(toolId, sessionId);
+  queueMicrotask(watchLinkedChildren); // after the card is in the page
+}
+function watchLinkedChildren() {
+  agentCallsRunning.forEach(function (_, toolId) { // gone, or its command returned (no progress line any more)
+    if (!document.querySelector('.tool-node[data-tool-id="' + CSS.escape(toolId) + '"] .agent-call-activity')) agentCallsRunning.delete(toolId);
+  });
+  var running = new Set(agentCallsRunning.values());
+  var children = (state.sessionThreads || []).filter(function (t) { return t.linked && t.parentSessionId === state.wsSessionId; });
+  var watched = children.filter(function (t) { return t.status !== 'completed' || running.has(t.sessionId); })
+    .map(function (t) { return [t.sessionId, runtimeLabel(t.runtime)]; });
+  running.forEach(function (id) { if (!watched.some(function (w) { return w[0] === id; })) watched.push([id, runtimeLabel(runtimeOf(id))]); });
+  window.watchChildren?.(watched);
+  children.forEach(function (t) {
+    if (!running.has(t.sessionId)) setLinkedChildState(t.sessionId, t.status === 'completed' ? '' : t.status.replace('_', ' '));
+  });
+  running.forEach(function (id) { if (!linkedChildState.get(id)) setLinkedChildState(id, 'running'); });
+  document.querySelectorAll('.agent-wake-gist[data-session]').forEach(function (el) {
+    var title = agentThreadTitle(el.dataset.session);
+    if (title && el.textContent !== title) el.textContent = title;
+  });
+  document.querySelectorAll('[data-pending-runtime]:not([data-session])').forEach(function (el) {
+    var session = agentCallSession(el.closest('.tool-node')?.dataset.toolId, el.dataset.pendingRuntime);
+    if (!session) return;
+    el.dataset.session = session;
+    if (el.classList.contains('agent-call-activity')) el.innerHTML = agentActivityHtml(session);
+  });
+  syncAgentActivityClock();
+}
+// A linked child's title (its task), for its wake node; the wake's own text until the thread list has it.
+function agentThreadTitle(sessionId) {
+  return (state.sessionThreads || []).find(function (t) { return t.sessionId === sessionId; })?.preview || '';
+}
+function linkedChildText(sessionId) {
+  var status = linkedChildState.get(sessionId);
+  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…';
+}
+// A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets a running linked
+// child of that runtime under this Session that no other card has, the one titled by its task, else the least
+// recently active (the thread list is newest first).
+var agentCallClaims = new Map(); // tool id → child sessionId
+var agentCallTasks = new Map(); // tool id → its task, for the claim made once the child is listed
+function agentCallSession(toolId, runtime, task) {
+  if (!toolId) return '';
+  if (agentCallClaims.has(toolId)) return agentCallClaims.get(toolId);
+  if (task) agentCallTasks.set(toolId, task);
+  var claimed = new Set(agentCallClaims.values());
+  document.querySelectorAll('.agent-call-open[data-session]').forEach(function (el) { claimed.add(el.dataset.session); });
+  var free = (state.sessionThreads || []).filter(function (t) {
+    return t.linked && t.parentSessionId === state.wsSessionId && (t.runtime || 'claude') === runtime
+      && t.status !== 'completed' && !claimed.has(t.sessionId);
+  });
+  var head = (agentCallTasks.get(toolId) || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  var child = (head && free.find(function (t) { return (t.preview || '').replace(/\s+/g, ' ').startsWith(head); })) || free[free.length - 1];
+  if (!child) return '';
+  agentCallClaims.set(toolId, child.sessionId);
+  return child.sessionId;
+}
+// One line under the title's text: 'Bash' + the command (or 'Writing…'), then the time since it started.
+function agentActivityHtml(sessionId, inList) {
+  var text = linkedChildText(sessionId);
+  if (!text) return '';
+  var needs = text === 'needs input';
+  var cut = needs ? -1 : text.indexOf(' · ');
+  var body = needs ? '<span class="agent-activity-text needs">' + (inList ? 'Needs input' : 'Needs input · tap Open to answer') + '</span>'
+    : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
+    : '<span class="agent-activity-text">' + esc(text) + '</span>';
+  // The card's line starts where its title's text does (an invisible copy of the runtime icon, at any icon size);
+  // the Agents list's line replaces the row's meta line, at the row's left edge.
+  if (inList) return body;
+  return '<span class="agent-activity-indent" aria-hidden="true">' + runtimeIcon(sessionId) + '</span><span class="agent-activity-box">' + body
+    + '<time class="agent-activity-clock" data-session="' + esc(sessionId) + '"></time></span>';
+}
+var agentActivityStart = new Map(); // child sessionId → when this page first saw it running
+var agentActivityTimer = 0;
+function syncAgentActivityClock() {
+  var clocks = document.querySelectorAll('.agent-activity-clock');
+  clocks.forEach(function (el) {
+    var start = agentActivityStart.get(el.dataset.session);
+    var card = Date.parse(el.closest('.tl-item')?.dataset.ts || '');
+    if (!start) agentActivityStart.set(el.dataset.session, start = card > 0 ? Math.min(card, Date.now()) : Date.now());
+    var sec = Math.max(0, Math.floor((Date.now() - start) / 1000));
+    el.textContent = sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm' + (sec % 60 ? ' ' + (sec % 60) + 's' : '');
+  });
+  if (clocks.length && !agentActivityTimer) agentActivityTimer = setInterval(syncAgentActivityClock, 1000);
+  if (!clocks.length && agentActivityTimer) { clearInterval(agentActivityTimer); agentActivityTimer = 0; }
+}
+function setLinkedChildState(sessionId, text) {
+  linkedChildState.set(sessionId, text);
+  if (!text) {
+    agentActivityStart.delete(sessionId);
+    agentCallsRunning.forEach(function (id, toolId) { if (id === sessionId) { agentCallsRunning.delete(toolId); agentCallsEnded.add(toolId); } });
+  }
+  setLinkedChildActivity(sessionId, text ? linkedChildActivity.get(sessionId) : '');
+  // The Agents dot follows at once; the next thread list read confirms it.
+  var thread = state.sessionThreads.find(function (t) { return t.sessionId === sessionId; });
+  if (!thread) return;
+  thread.status = text === 'needs input' ? 'needs_input' : text ? 'running' : 'completed';
+  document.querySelectorAll('.agent-thread-dot').forEach(function (dot) { dot.className = 'agent-thread-dot ' + agentThreadStatus(state.sessionThreads); });
+}
+function setLinkedChildActivity(sessionId, activity) {
+  linkedChildActivity.set(sessionId, activity || '');
+  document.querySelectorAll('.agent-call-activity[data-session="' + CSS.escape(sessionId) + '"]').forEach(function (el) {
+    el.innerHTML = agentActivityHtml(sessionId);
+  });
+  syncAgentActivityClock();
+  var modal = document.getElementById('agentThreadsModal');
+  if (modal?.classList.contains('open')) renderAgentThreadsModal(); // its row's second line and badge
+}
 
 async function refreshSessionThreads() {
   if (!state.rootSessionId || !state.appState.project || !state.appState.device) {
@@ -747,6 +898,7 @@ async function refreshSessionThreads() {
   }
   state.sessionThreads = threads;
   rememberSessionThreads(rootSessionId, threads);
+  watchLinkedChildren();
   var active = activeSessionThread();
   state.activeThreadCanSend = active ? active.canSend !== false : true;
   applyThreadInputState();
@@ -771,9 +923,26 @@ function updateAgentThreadsMainButton() {
   mainButton.title = isMain ? 'Close agent list' : 'Return to main session';
 }
 
+// A running child refreshes the list often (session_threads_changed); a row replaced mid-tap gets no click on touch.
+var _threadsPress = null;
+document.addEventListener('pointerdown', function (e) {
+  if (e.target.closest?.('#agentThreadsList')) _threadsPress = { pending: false };
+}, true);
+['pointerup', 'pointercancel'].forEach(function (type) {
+  document.addEventListener(type, function () {
+    var press = _threadsPress;
+    if (press) setTimeout(function () {
+      if (_threadsPress !== press) return;
+      _threadsPress = null;
+      if (press.pending && document.getElementById('agentThreadsModal')?.classList.contains('open')) renderAgentThreadsModal();
+    }, 400);
+  }, true);
+});
+
 function renderAgentThreadsModal() {
   var list = document.getElementById('agentThreadsList');
   if (!list) return;
+  if (_threadsPress) { _threadsPress.pending = true; return; }
   updateAgentThreadsMainButton();
   var byId = new Map(state.sessionThreads.map(function (thread) {
     return [thread.sessionId, thread];
@@ -814,7 +983,10 @@ function renderAgentThreadsModal() {
     if (nickname && role) identity = nickname + ' [' + role + ']';
     else if (nickname) identity = nickname;
     else if (role) identity = '[' + role + ']';
-    else identity = 'Agent';
+    // A Session `baton agent run` started is named by its runtime; the runtime's own subagent says so.
+    var kind = thread.linked || (thread.runtime && thread.runtime !== byId.get(thread.parentSessionId || state.rootSessionId)?.runtime)
+      ? runtimeLabel(thread.runtime) : runtimeLabel(thread.runtime || 'claude') + ' subagent';
+    if (!identity) identity = kind;
     var pathName = String(thread.agentPath || '').split('/').filter(Boolean).pop() || '';
     pathName = pathName.replace(/[_-]+/g, ' ');
     var name = thread.preview || state.rootSessionPreview || 'Main';
@@ -823,7 +995,8 @@ function renderAgentThreadsModal() {
       name = (!inheritedPreview && thread.preview) || pathName || identity;
     }
     var metaParts = [];
-    if (!isMain && identity && identity !== name) metaParts.push(identity);
+    if (!isMain) metaParts.push(kind); // every row says what it is
+    if (!isMain && identity !== kind && identity !== name) metaParts.push(identity);
     if (!isMain) {
       metaParts.push(agentThreadShortId(thread));
     }
@@ -837,17 +1010,23 @@ function renderAgentThreadsModal() {
       ));
     }
     var selected = thread.sessionId === state.activeThreadId;
+    // A running linked child shows what it is doing instead (its title stays).
+    var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, true) : '';
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
+    var mainRuntime = byId.get(state.rootSessionId)?.runtime;
+    // Every child shows whose it is: another runtime's Session or the root runtime's own subagent.
+    var icon = isMain ? '' : runtimeIcon(thread.sessionId, thread.runtime || mainRuntime || 'claude');
     return '<button class="agent-thread-row' + (selected ? ' selected' : '') + '"'
       + ' type="button" data-session-id="' + esc(thread.sessionId) + '"'
       + ' style="--agent-indent:' + indent + '"'
       + ' onclick="switchAgentThread(this.dataset.sessionId)">'
       + connectorHtml(indent, ancestorOpen.slice(0, indent - 1), isLast)
       + '<span class="agent-thread-copy"><span class="agent-thread-title">'
-      + '<strong>' + esc(name) + '</strong>'
+      + '<strong>' + icon + esc(name) + '</strong>'
       + '<span class="badge ' + statusClass(thread.status) + '">'
       + esc(statusLabel(thread.status)) + '</span></span>'
-      + '<span class="agent-thread-meta"><small>' + esc(metaParts.join(' · ')) + '</small>'
+      + (live ? '<span class="agent-thread-meta live"><small>' + live + '</small>'
+        : '<span class="agent-thread-meta"><small>' + esc(metaParts.join(' · ')) + '</small>')
       + (thread.lastActive ? '<time>' + esc(timeAgo(thread.lastActive)) + '</time>' : '')
       + '</span>'
       + '</span></button>';
@@ -893,6 +1072,7 @@ async function openAgentThreadsModal() {
   if (!modal) return;
   var rootSessionId = state.rootSessionId;
   updateAgentThreadsMainButton();
+  modal.classList.toggle('dock-chat', !!window.sideDockFromChat?.());
   modal.style.display = 'flex';
   modal.classList.remove('open');
   void modal.offsetWidth;
@@ -939,10 +1119,79 @@ function closeAgentThreadsModal() {
   fallbackTimer = setTimeout(finishClose, 320);
 }
 
+// Where the side panel docks, another agent opens there (index.html?embed=1; each step replaces the frame's document).
+function dockAgentSession(sessionId, thread) {
+  // The page's own Session is beside the panel (side-panel.js keeps it as #linkedSessionPage data-root).
+  if (EMBED && sessionId === window.frameElement?.parentElement?.dataset.root) {
+    closeAgentThreadsModal();
+    parent.postMessage({ type: 'baton-embed-close' }, '/');
+    return true;
+  }
+  if (!(EMBED || window.sideDockCanDock?.()) || !state.rootSessionId || !state.appState.project) return false;
+  if (!EMBED && sessionId === state.rootSessionId) { window.closeLinkedPanel?.(); return false; }
+  if (sessionId === state.activeThreadId) return false;
+  closeAgentThreadsModal();
+  var linked = !thread || thread.linked || sessionId === state.rootSessionId;
+  var query = new URLSearchParams({ embed: '1' });
+  if (!linked) query.set('root', state.rootSessionId);
+  var title = thread?.preview || thread?.agentName || (linked ? '' : state.rootSessionPreview);
+  if (title) query.set('title', title);
+  if (thread?.canSend === false) query.set('ro', '1');
+  if (EMBED) query.set('back', JSON.stringify(embedSteps().concat(embedStep()).slice(-3)));
+  var url = 'index.html?' + query + '#'
+    + [state.appState.device, thread?.projectHash || state.appState.project.hash, sessionId].map(encodeURIComponent).join('/');
+  if (EMBED) location.replace(url);
+  else window.openLinkedPanel(state.rootSessionId, url);
+  return true;
+}
+
+// Embed mode: `back` holds the previous steps' URLs; ← reopens the last one, ✕ closes the panel.
+function embedSteps() {
+  try { return JSON.parse(new URLSearchParams(location.search).get('back')) || []; } catch (e) { return []; }
+}
+function embedStep() {
+  var query = new URLSearchParams(location.search);
+  query.delete('back');
+  return 'index.html?' + query + location.hash;
+}
+function embedBack() {
+  var steps = embedSteps();
+  var url = steps.length && new URL(steps.pop(), location.href);
+  if (!url || url.origin !== location.origin) return parent.postMessage({ type: 'baton-embed-close' }, '/');
+  if (steps.length) url.searchParams.set('back', JSON.stringify(steps));
+  location.replace(url);
+}
+
+// The parent's maximize state for the panel (side-panel.js); null while it does not dock. Its insets come along.
+var _embedMax = null, _embedNative = false;
+if (EMBED) window.addEventListener('message', function (event) {
+  if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'baton-embed-max') return;
+  _embedNative = !!event.data.native;
+  var root = document.documentElement.style;
+  ['--sat', '--sab', '--sal', '--sar'].forEach(function (name, i) {
+    if (event.data.insets?.[i]) root.setProperty(name, event.data.insets[i]); else root.removeProperty(name);
+  });
+  if (_embedMax === event.data.maximized) return;
+  _embedMax = event.data.maximized;
+  updateBreadcrumb();
+});
+function embedToggleMax() {
+  parent.postMessage({ type: 'baton-embed-maximize' }, '/');
+}
+
+// A Session a `baton agent run` started (its "Handed to" card): its thread when listed, else opened under this root.
+function openLinkedSession(sessionId) {
+  if (state.sessionThreads.some(function (thread) { return thread.sessionId === sessionId; })) return switchAgentThread(sessionId);
+  if (dockAgentSession(sessionId, null)) return;
+  _linkedOpened = sessionId;
+  loadMessages(sessionId, '', { rootSessionId: state.rootSessionId, rootSessionPreview: state.rootSessionPreview, preserveThreads: true });
+}
+
 function switchAgentThread(sessionId) {
   var thread = state.sessionThreads.find(function (candidate) {
     return candidate.sessionId === sessionId;
   });
+  if (thread && dockAgentSession(sessionId, thread)) return;
   if (!thread || sessionId === state.activeThreadId) {
     closeAgentThreadsModal();
     return;
@@ -1010,10 +1259,11 @@ function resetSessionThreads() {
 }
 
 function saveNav() {
-  sessionStorage.setItem('baton-nav', JSON.stringify(state.appState));
+  if (!EMBED) sessionStorage.setItem('baton-nav', JSON.stringify(state.appState));
 }
 
 function navigateUp() {
+  if (EMBED) { embedBack(); return true; } // /exit, /resume: there is no list page in the panel
   if (window.closeProjectTerminal?.()) return true;
   if (state.selectMode) { exitSelectMode(); return true; }
 
@@ -1160,7 +1410,7 @@ function prepareNavigationPreview(targetState) {
   };
 }
 
-attachEdgeBackGesture(navigateUp, prepareNavigationPreview);
+if (!EMBED) attachEdgeBackGesture(navigateUp, prepareNavigationPreview);
 document.addEventListener('click', function (e) {
   if (e.target.closest('a[href="setup.html"]')) savePagePreview();
 }, true);
@@ -2099,7 +2349,9 @@ async function loadMessages(sessionId, preview, options) {
   }
   state.appState.session = rootSessionId;
   state.appState.sessionPreview = rootSessionPreview;
-  state.appState.runtime = sessionRuntime(sessionId, state.appState.runtime);
+  // A thread's own runtime: an unprefixed (Claude) id would otherwise inherit the previous thread's.
+  var thread = state.sessionThreads.find(function (candidate) { return candidate.sessionId === sessionId; });
+  state.appState.runtime = sessionRuntime(sessionId, thread?.runtime || (sessionId === rootSessionId ? state.appState.runtime : ''));
   markCurrentRoute(state.appState);
   state.stickBottom = true; // open a session pinned to the latest message
   // List preview = bridge's getPreview (custom > ai > summary > firstUser > lastPrompt); treat as ai-title tier floor.
@@ -2417,12 +2669,14 @@ attachLongPress(document.getElementById('content'), 'device', openDeviceDeleteMo
   var nav = sessionStorage.getItem('baton-nav');
   var hash = location.hash.replace(/^#\/?/, '');
   if (hash) {
-    history.replaceState(null, '', location.pathname + location.search);
+    if (!EMBED) history.replaceState(null, '', location.pathname + location.search);
     var seg = hash.split('/').map(decodeURIComponent);
     var hashProjectName = seg[1] ? seg[1].split('-').pop() || seg[1] : '';
     if (seg.length >= 3 && seg[2] && seg[2] !== '__new__') {
       state.appState = { device: seg[0], project: { hash: seg[1], name: hashProjectName }, session: null, sessionPreview: '' };
-      loadMessages(seg[2], '', {
+      var embed = new URLSearchParams(location.search);
+      var embedRoot = embed.get('root') || '', embedTitle = embed.get('title') || '';
+      loadMessages(seg[2], '', EMBED ? { rootSessionId: embedRoot, rootSessionPreview: embedTitle, canSend: embed.get('ro') !== '1' } : {
         restoreGitStatus: shouldRestoreGitStatus({
           device: seg[0],
           project: { hash: seg[1] },
@@ -2455,6 +2709,7 @@ attachLongPress(document.getElementById('content'), 'device', openDeviceDeleteMo
   } else {
     loadDevices();
   }
+  if (EMBED) return; // tool views saved in sessionStorage are the parent page's
   if (!state.appState.session && shouldRestoreGitStatus(state.appState)) {
     openGitStatusPage({ restoring: true });
   }
@@ -2466,19 +2721,23 @@ attachLongPress(document.getElementById('content'), 'device', openDeviceDeleteMo
 // so external links would navigate the webview itself. Intercept and hand off to
 // the system browser (plugin-opener, scoped to http/https in capabilities, or the
 // HarmonyOS bridge). Real browsers keep target=_blank and open a tab natively.
+// The agent panel has no Tauri globals: a native parent (baton-embed-max `native`) opens its links.
 document.addEventListener('click', function (e) {
   var a = e.target.closest && e.target.closest('a.ext-link');
   if (!a || !a.href) return;
-  if (!previewNativeAvailable()) return;
-  if (state.appState.device && parsePreviewTarget(a.href)) {
-    e.preventDefault();
-    void import('./preview.js').then(module => module.openPreviewLink(a.href, state.appState.device))
+  if (EMBED ? !_embedNative : !previewNativeAvailable()) return;
+  e.preventDefault();
+  if (EMBED) parent.postMessage({ type: 'baton-embed-open', href: a.href }, '/');
+  else openNativeLink(a.href);
+});
+function openNativeLink(href) {
+  if (state.appState.device && parsePreviewTarget(href)) {
+    void import('./preview.js').then(module => module.openPreviewLink(href, state.appState.device))
       .catch(error => showStats(`Preview unavailable: ${error.message}`));
     return;
   }
-  e.preventDefault();
-  openExternalLink(a.href).catch(function () {});
-});
+  openExternalLink(href).catch(function () {});
+}
 
 // Function bridges for inline HTML handlers + legacy IIFE consumers.
 // All shared state lives in state.js, not on window.
@@ -2495,7 +2754,10 @@ Object.assign(window, {
   browseNewProjectPath, newProjectParentDirectory, onNewProjectPathInput,
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
-  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread,
+  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
+  embedBack, embedToggleMax, openNativeLink,
+  watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
+  agentCallSession, agentActivityHtml, watchAgentCall, agentThreadTitle,
   openGitStatusPage,
   openProjectTerminalPage,
   openHomeFilesPage,

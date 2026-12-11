@@ -7,6 +7,7 @@ import { state } from '../state.js';
 import '../api.js';
 import { parseLink, recoverAccount, signInWithLink, viaComputer } from './pairing.js';
 import { fromPhrase } from './recovery.js';
+import { forgetAccountKey } from './account-key.js';
 import '../../css/start-url.css';
 
 // Tauri/native (non-http origin) shows the QR scanner and accepts Start URLs from any origin.
@@ -136,12 +137,20 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
   // Signed in, only a computer's code is accepted: an online computer of the account adds it.
   async function applyLink(link, signedIn) {
     if (signedIn) {
-      if (link.kind !== 'j') throw new Error('This code adds a new phone. To move that computer to your account, run `~/.baton-bridge/baton leave` on it (Windows PowerShell: `~\\.baton-bridge\\baton.cmd leave`; cmd: `%USERPROFILE%\\.baton-bridge\\baton.cmd leave`) and scan the new code.');
+      if (link.kind !== 'j') throw new Error('This code adds a new phone. To move that computer to your account, run `baton leave` on it (or `~/.baton-bridge/baton leave`; Windows: `baton leave` in a new terminal) and scan the new code.');
       var reply = await viaComputer('pair_approve', { link: link.text });
       return finishAdd(reply.deviceName, reply.displayName);
     }
-    var result = await signInWithLink(link);
-    setCredentials(result.token, result.server);
+    var oldKey = state.KEY, oldServer = state.SERVER;
+    // Signed in, this replaces the login. Joining the same account again closes the old token at once,
+    // so other tabs' logout() waits for the new one (api.js).
+    if (oldKey) localStorage.setItem('baton-relogin', String(Date.now()));
+    try {
+      var result = await signInWithLink(link);
+      setCredentials(result.token, result.server);
+    } finally { localStorage.removeItem('baton-relogin'); }
+    if (oldKey) await revokeToken(oldKey, oldServer);
+    if (oldKey && state.SERVER !== oldServer) await forgetAccountKey(oldServer);
     if (result.added) return finishAdd(result.added, result.addedName);
     location.replace('index.html');
   }

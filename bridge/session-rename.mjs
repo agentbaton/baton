@@ -49,6 +49,7 @@ export async function renameNativeSession(message, options = {}) {
       codexHomes: [home],
       env: { ...process.env, CODEX_HOME: home },
       requestTimeout: 15000,
+      startPrivateServer: false,
     });
     try {
       await client.request('thread/name/set', { threadId: identity.nativeSessionId, name });

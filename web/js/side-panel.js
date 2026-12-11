@@ -1,4 +1,6 @@
-import { state } from './state.js';
+import { EMBED, state } from './state.js';
+import { previewNativeAvailable } from './native-shell.js';
+import { nativeTabsPlatform } from './macos-tabs.js';
 import { layoutPixels } from './page-zoom.js';
 import '../css/side-panel.css';
 
@@ -11,6 +13,7 @@ const PANELS = {
   projectFilesPage: () => window.deactivateProjectFiles?.(),
   internalBrowserPage: el => el.querySelector('[data-browser-action="close"]')?.click(),
   fileOverlay: () => window.closeFileViewer?.({ refresh: false }),
+  linkedSessionPage: () => closeLinkedPanel(),
 };
 const ENTRY_PANELS = [
   ['.project-terminal-entry', 'projectTerminalPage'],
@@ -69,7 +72,69 @@ function panelWidth() {
 }
 
 function canDock() {
-  return large() && !!state.appState.device && state.appState.session !== '__new__';
+  return !EMBED && large() && !!state.appState.device;
+}
+
+// Another agent of the page's Session (`root`): index.html in embed mode, in an iframe.
+function openLinkedPanel(root, url) {
+  let page = document.getElementById('linkedSessionPage');
+  if (!page) {
+    page = document.createElement('section');
+    page.id = 'linkedSessionPage';
+    page.setAttribute('aria-label', 'Agent Session');
+  }
+  page.dataset.root = root;
+  // A new frame each time: changing only the hash would not reload it, and a navigation would add history entries.
+  const frame = document.createElement('iframe');
+  frame.title = 'Agent Session';
+  frame.allow = 'clipboard-read; clipboard-write; fullscreen; microphone';
+  frame.src = url;
+  // Each document in the frame (it replaces itself per step) learns the maximize state and the insets.
+  frame.addEventListener('load', () => {
+    delete frame.dataset.embed;
+    postEmbed(active);
+    if (panelSessions().includes(window.permissionPromptSession?.())) window.dismissChildPermissionPrompt?.(); // asked in the panel
+  });
+  page.querySelector('iframe')?.remove();
+  page.prepend(frame);
+  if (!page.isConnected) document.body.appendChild(page);
+}
+
+// The Session in the agent panel (side-panel.js openLinkedPanel: index.html?embed=1[&root=…]#device/project/session).
+export function panelSessions() {
+  try {
+    const loc = document.querySelector('#linkedSessionPage > iframe')?.contentWindow?.location;
+    return loc ? [decodeURIComponent(loc.hash.split('/')[2] || ''), new URLSearchParams(loc.search).get('root')].filter(Boolean) : [];
+  } catch { return []; }
+}
+window.panelSessions = panelSessions;
+
+// Closes the panel unless it belongs to `keep`; the page asks again for the prompts the panel was showing.
+function closeLinkedPanel(keep) {
+  const page = document.getElementById('linkedSessionPage');
+  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); }
+}
+
+window.addEventListener('message', event => {
+  const frame = document.querySelector('#linkedSessionPage > iframe');
+  if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
+  if (event.data?.type === 'baton-embed-close') closeLinkedPanel();
+  else if (event.data?.type === 'baton-embed-maximize' && active) { maximized = !maximized; sync(); }
+  else if (event.data?.type === 'baton-embed-open' && typeof event.data.href === 'string' && previewNativeAvailable()) window.openNativeLink?.(event.data.href);
+});
+
+// What the frame cannot learn itself: the maximize state, the native insets (main.mm sets them on the top document only)
+// and whether the shell is native (Tauri injects its globals into the top document only).
+function postEmbed(dock) {
+  const frame = document.querySelector('#linkedSessionPage > iframe');
+  if (!frame) return;
+  const style = document.documentElement.style;
+  const insets = ['--sat', '--sab', '--sal', '--sar'].map(name => dock && !maximized && name === '--sal' ? '0px' : style.getPropertyValue(name));
+  const native = previewNativeAvailable(), tabs = nativeTabsPlatform(window);
+  const value = [dock ? maximized : null, native, tabs, ...insets].join();
+  if (frame.dataset.embed === value) return;
+  frame.dataset.embed = value;
+  frame.contentWindow?.postMessage({ type: 'baton-embed-max', maximized: dock ? maximized : null, insets, native, tabs }, location.origin);
 }
 
 function ensureToggle(el) {
@@ -117,7 +182,8 @@ function bookPose(now) {
     }
     return;
   }
-  if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session) return;
+  if (now.size || auto || autoHeld || !canDock() || !state.appState.project || !state.appState.session
+    || state.appState.session === '__new__') return;
   auto = localStorage.getItem(LAST_TOOL_KEY + device) || 'projectFilesPage';
   window[OPENERS[auto]]?.();
 }
@@ -192,9 +258,10 @@ function sync() {
         if (!opened.includes(el)) { now.delete(el); PANELS[el.id](el); }
       }
     }
-    now.forEach(ensureToggle);
+    now.forEach(el => { if (el.id !== 'linkedSessionPage') ensureToggle(el); });
   }
   if (!canDock()) maximized = false;
+  postEmbed(dock);
   visible = now;
   if (dock) {
     // Stack the handle just above the front panel, below anything opened over it.
@@ -202,7 +269,8 @@ function sync() {
     if (top.nextSibling !== handle) top.after(handle);
     handle.style.zIndex = getComputedStyle(top).zIndex;
   } else handle.remove();
-  if (dock !== active) {
+  const toggled = dock !== active;
+  if (toggled) {
     active = dock;
     queueMicrotask(() => window.dispatchEvent(new Event('resize')));
   }
@@ -216,7 +284,13 @@ function sync() {
   };
   const nextWidth = [dock, dock && maximized, fold, width].join();
   if (nextWidth === chatWidth) apply();
-  else { chatWidth = nextWidth; keepChatPlace(apply); }
+  else {
+    const previous = chatWidth;
+    chatWidth = nextWidth;
+    keepChatPlace(apply);
+    // Open centered dialogs (modal-viewport.js) follow a maximize or width change too.
+    if (!toggled && previous) queueMicrotask(() => window.dispatchEvent(new Event('resize')));
+  }
   // CSS marks the matching header button; #top-right is re-rendered too often to hold a class.
   const tool = dock && [...now].find(el => el.id !== 'fileOverlay');
   if (tool) document.body.dataset.sidePanel = tool.id;
@@ -246,7 +320,7 @@ handle.addEventListener('pointerdown', event => {
     document.body.classList.remove('side-dock-resizing');
     const width = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w'));
     if (width) localStorage.setItem(RATIO_KEY, String(width / layoutPixels(window.innerWidth)));
-    window.dispatchEvent(new Event('resize'));
+    sync();  // dispatches resize for the new width
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
@@ -279,6 +353,7 @@ function watchPanels() {
 }
 new MutationObserver(watchPanels).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
 new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fold'] });
+new MutationObserver(() => postEmbed(active)).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 wide.addEventListener('change', sync);
 touch.addEventListener('change', sync);
 window.addEventListener('resize', () => { if (active || touch.matches) sync(); });
@@ -286,11 +361,18 @@ watchPanels();
 
 // Docked tools own Esc only when the key comes from inside them. Clicking a
 // non-focusable or re-rendered spot leaves focus on body, so fall back to the
-// panel last clicked (not the element, which may have been replaced).
+// panel last used (clicked, focused or dropped on; not the element, which may have been replaced).
+function noteInteraction(event) {
+  // The image viewer and dialogs are layers above both: closing them hands the keys back to where they were.
+  if (event.target.closest?.('#imgOverlay, .modal-overlay, .mermaid-fs-overlay')) return null;
+  return lastPanel = [...visible].find(el => el.contains(event.target)) || null;
+}
 document.addEventListener('pointerdown', event => {
-  lastPanel = [...visible].find(el => el.contains(event.target)) || null;
-  if (lastPanel && lastPanel.id === auto) auto = null;
+  const panel = noteInteraction(event);
+  if (panel && panel.id === auto) auto = null;
 }, true);
+document.addEventListener('focusin', noteInteraction, true);
+document.addEventListener('drop', noteInteraction, true);
 function keyInPanel(event) {
   if (event.target === document.body) return visible.has(lastPanel);
   return [...visible].some(el => el.contains(event.target));
@@ -298,6 +380,18 @@ function keyInPanel(event) {
 // Navigation within the device keeps the docked tool open.
 window.sideDockKeeps = device => active && owner.device === device;
 window.sideDockOutside = event => active && !keyInPanel(event);
+// A dialog opened now from the chat (the side last used) covers the chat column only; one opened
+// from inside a dialog takes its placement.
+window.sideDockFromChat = () => {
+  if (!active || maximized) return false;
+  const host = document.activeElement?.closest?.('.modal-overlay');
+  return host ? host.classList.contains('dock-chat') : !visible.has(lastPanel);
+};
 window.sideDockInside = event => active && keyInPanel(event);
 window.sideDockPanel = selector => active && [...visible].some(el => el.matches(selector));
 window.syncSidePanel = sync;
+// app.js reaches the dock through these, so it does not load this module (and its listeners) by itself.
+window.sideDockCanDock = canDock;
+window.sideDockIcon = max => max ? RESTORE_ICON : MAX_ICON;
+window.openLinkedPanel = openLinkedPanel;
+window.closeLinkedPanel = closeLinkedPanel;

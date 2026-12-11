@@ -57,7 +57,8 @@ test('a removed device turns off autostart and drops its key', () => {
     assert.equal(fs.existsSync(config), false);
     assert.equal(fs.readFileSync(log, 'utf-8'), 'kept');
     if (file) assert.equal(fs.existsSync(file), false);
-    assert.deepEqual(ran, commands);
+    assert.deepEqual(ran.filter(([command]) => command !== 'powershell'), commands);
+    assert.equal(ran.some(([command]) => command === 'powershell'), platform === 'win32'); // the PATH entry
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
@@ -67,6 +68,10 @@ test('the baton command runs bridge.mjs with the service\'s Node.js, else the us
   fs.writeFileSync(path.join(home, 'bridge.mjs'), 'console.log(JSON.stringify(process.argv.slice(2)))');
   const launcher = writeCliLauncher(home, 'linux');
   assert.equal(execFileSync(launcher, ['pair', 'a b'], { encoding: 'utf-8' }), '["pair","a b"]\n');
+  fs.writeFileSync(path.join(home, 'agent-cli.mjs'), 'console.log("cli", process.argv.slice(2).join())');
+  assert.equal(execFileSync(launcher, ['agent', 'status'], { encoding: 'utf-8' }), 'cli agent,status\n');
+  fs.symlinkSync(launcher, path.join(home, 'on-path')); // `baton` on PATH is a link to it
+  assert.equal(execFileSync(path.join(home, 'on-path'), ['agent', 'status'], { encoding: 'utf-8' }), 'cli agent,status\n');
   fs.writeFileSync(launcher, fs.readFileSync(launcher, 'utf-8').replace(/node='[^\n]*'/, "node='/gone/node'"));
   const env = { ...process.env, PATH: `${path.dirname(process.execPath)}:${process.env.PATH}` };
   assert.equal(execFileSync(launcher, ['pair'], { encoding: 'utf-8', env }), '["pair"]\n');

@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, recordFile, toolId } from './grok.mjs';
+import grok, { CHATS, HOME, LEASES, SESSIONS, GrokReader, hostFile, leaseFiles, leases, parse, permissionTool, recordFile, stored, toolId, unstreamed } from './grok.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
-import { acpPrompt, acpSessions } from './acp-session.mjs';
+import { acpPrompt, acpSessions, matchOption } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
 import { executableOptions } from './platform.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
@@ -62,7 +62,7 @@ const optionOf = (options, name) => options?.find((o) => (name === 'model' ? o.i
 // Grok keeps mode, model and effort per Session itself.
 // `strict`: a refusal is the command's error (else it is logged and the new Session starts with Grok's default).
 async function configure(c, choice = {}, strict = false) {
-  const fail = (name) => (e) => { if (strict) throw e; console.error(`[grok] ${name}: ${e.message}`); };
+  const fail = (name) => (e) => { if (strict) throw new Error(`Grok Build refused ${name} "${choice[name]}": ${e.message}`); console.error(`[grok] ${name}: ${e.message}`); };
   if (choice.mode) await call(c, 'session/set_mode', { sessionId: c.id, modeId: choice.mode }).then(() => modes.set(c.id, choice.mode), fail('mode'));
   for (const name of ['model', 'effort']) {
     if (choice[name]) await call(c, 'session/set_config_option', { sessionId: c.id, configId: optionOf(configs.get(c.id), name)?.id || name, value: choice[name] }).catch(fail(name));
@@ -74,16 +74,19 @@ const acp = acpSessions('grok', {
   file: (c) => hostFile(c.id),
   update(turn, u, p, c) {
     if (u.sessionUpdate === 'current_mode_update') modes.set(c.id, u.currentModeId);
-    if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') {
+    // A subagent's updates come on its own session id.
+    if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && p.sessionId === c.id) {
+      const text = unstreamed(turn, u.content.text);
+      if (!text) return;
       if (!turn.block) turn.framer.start(turn.block = `t${++turn.blocks}`, 'text');
-      turn.framer.delta(turn.block, u.content.text);
+      turn.framer.delta(turn.block, text);
     }
   },
   request: requested,
   // The App's bubble of each prompt Baton sent is that prompt's row, in order.
   row(turn, row) {
     if (row.type === 'user' && row.content[0]?.type === 'text' && turn.tags.length) promptIds.set(row.uuid, row.nativeId = `live:user:${turn.tags.shift()}`);
-    if (row.type === 'assistant') acp.stopBlock(turn);
+    if (row.type === 'assistant') { stored(turn, row.content.filter((b) => b.type === 'text').map((b) => b.text).join('')); acp.stopBlock(turn); }
   },
   result: (stop) => ({ is_error: stop !== 'end_turn', subtype: stop === 'cancelled' ? 'interrupted' : stop === 'end_turn' ? undefined : 'error' }),
   // The lock snapshot may predate the exit of the turn's own host.
@@ -135,9 +138,8 @@ async function requested(c, method, p) {
   }
   if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
   if (!c.turn) return { outcome: { outcome: 'cancelled' } };
-  const t = p.toolCall || {}, raw = t.rawInput || {}, edits = p.options.some((o) => o.optionId === 'allow-edits-session');
-  const [name, input] = t.kind === 'execute' ? ['Bash', { command: raw.command, description: raw.description }]
-    : t.kind === 'edit' ? ['Edit', { file_path: raw.path || raw.file_path || t.locations?.[0]?.path }] : [t.title || 'Tool', raw];
+  const t = p.toolCall || {}, edits = p.options.some((o) => o.optionId === 'allow-edits-session');
+  const [name, input] = permissionTool(p);
   // "Yes, for this session": Grok's own for edits; for a command a Bridge grant, as DSH and Pi keep (never with shell syntax).
   const rule = edits ? { toolName: 'Edit' } : name === 'Bash' ? sessionRule({ name, input }) : null;
   const grant = rule && (rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName);
@@ -206,12 +208,15 @@ const grokInteraction = defineInteractionAdapter({
     await acp.begin(c, turn, hostFile(id), () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
   },
 
-  async create({ cwd, text, streamId, onCreated }) {
+  async create({ cwd, text, streamId, onCreated, settings }) {
     const c = connect(cwd);
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve(), created: true });
-      await configure(c, newChoices.get(cwd));
+      // `baton agent run --model/--effort`: this Session only, matched to the options session/new returned.
+      const offers = (name) => (optionOf(configs.get(c.id) || configs.get(''), name)?.options || []).map((o) => ({ value: o.value, label: o.name }));
+      if (settings) settings = Object.fromEntries(Object.entries(settings).map(([name, v]) => [name, matchOption(offers(name), v, `Grok Build ${name}`)]));
+      await configure(c, { ...newChoices.get(cwd), ...settings }, !!settings);
       conns.set(c.id, c);
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
       const turn = newTurn(c, sid(c.id), callbacks);
@@ -249,6 +254,7 @@ const grokInteraction = defineInteractionAdapter({
   // Options from the Session's last configOptions (one prompt-less resume reads them), else the last seen; Current: its value.
   async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
     if (id && !configs.has(id) && !conns.has(id) && !recOf(id)?.legacy && !(await this.heldElsewhere(id))) await withSession(id, () => {}).catch(() => {});
+
     const chosen = id ? {} : newChoices.get(cwd) || {};
     const option = optionOf(configs.get(id) || configs.get(''), commandName);
     const [list, current] = commandName === 'mode' ? [MODES.map(([value, name]) => ({ value, name })), chosen.mode || modes.get(id) || 'default']
@@ -257,11 +263,13 @@ const grokInteraction = defineInteractionAdapter({
   },
   // `/mode|/model|/effort <value>`: set on the Session now (Grok keeps it), or kept for the folder's next new Session.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    const [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S+)\s*$/) || [];
+    let [, name, value] = text.match(/^\/(mode|model|effort)\s+(\S.*?)\s*$/) || [];
     if (!name) return null;
     // Checked and set on one process: the running one, else one prompt-less resume (it also reads the options).
     const apply = async (s) => {
-      const offered = (await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name })).find((o) => o.value === value);
+      const list = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName: name });
+      value = matchOption(list, value, `Grok Build ${name}`);
+      const offered = list.find((o) => o.value === value);
       if (!offered) throw new Error(`Grok Build offers no ${name} "${value}" here.`);
       if (s) await configure(s, { [name]: value }, true);
       else newChoices.set(cwd, { ...newChoices.get(cwd), [name]: value });

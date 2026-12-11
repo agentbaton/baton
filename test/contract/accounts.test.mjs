@@ -20,14 +20,14 @@ test('two accounts pair, remove devices, recover and delete apart', { skip }, as
   const squat = { accountId: selfId, ...recoveryOf(randomBytes(32), randomBytes(32)), fp: '0'.repeat(16), deviceName: 'ct-squatter' };
   assert.deepEqual(await api('/api/account/register', squat, { status: 409 }), exists);
 
-  // An App code works once and only for its account.
+  // An App code signs in several devices of its account until it expires.
   const { c, t } = await appCode(a.token, a.k);
   assert.deepEqual(await api('/api/pair/create', { code: c, sealed: sealPair(t, b.k, c) }, { token: b.token, status: 409 }), { detail: 'Code in use.' });
   const ipad = await api('/api/pair/claim', { code: c, deviceName: 'ct-ipad' });
   assert.equal(ipad.accountId, a.accountId);
   assert.equal(ipad.head, a.fp);
   assert.deepEqual(openPair(t, ipad.sealed, c), a.k);
-  assert.deepEqual(await api('/api/pair/claim', { code: c, deviceName: 'ct-ipad' }, { status: 404 }), { detail: GONE });
+  assert.equal((await api('/api/pair/claim', { code: c, deviceName: 'ct-ipad-2' })).accountId, a.accountId);
 
   // A computer: a wrong poll, a second approver, a reused name all fail; the token comes once.
   const start = await startComputer('ct-mac');

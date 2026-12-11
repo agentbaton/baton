@@ -99,7 +99,8 @@ test('session toolbar exposes the terminal without losing runtime or agent contr
       showSession();
       document.documentElement.classList.add('native-mobile');
       const nav = document.querySelector('.breadcrumb-nav');
-      const meta = nav.querySelector('.session-title-meta');
+      // A truncated title hides the capsules but the runtime one through a phone-width media query, which jsdom does not evaluate.
+      const truncated = () => nav.classList.contains('is-truncated');
       let availableWidth = 320;
       Object.defineProperties(nav, {
         clientWidth: { get: () => availableWidth },
@@ -109,14 +110,12 @@ test('session toolbar exposes the terminal without losing runtime or agent contr
         availableWidth = width;
         window.dispatchEvent(new window.Event('resize'));
         await new Promise(resolve => requestAnimationFrame(resolve));
-        assert.equal(getComputedStyle(meta).display, width < 420 ? 'none' : 'inline-flex');
+        assert.equal(truncated(), width < 420);
       }
       nav.click();
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      assert.equal(getComputedStyle(meta).display, 'inline-flex');
+      assert.equal(truncated(), false);
       nav.click();
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      assert.equal(getComputedStyle(meta).display, 'none');
+      assert.equal(truncated(), true);
       document.documentElement.classList.remove('native-mobile');
     });
 

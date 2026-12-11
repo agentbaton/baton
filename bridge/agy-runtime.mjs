@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import agy, { APPS, HOME, AgyReader, cwdOf, holders, ls, mapTool, parse, presenceFiles, summaries, transcript } from './agy.mjs';
 import { refreshLocks } from './dsh-locks.mjs';
-import { acpPrompt, acpSessions, picker } from './acp-session.mjs';
+import { acpPrompt, acpSessions, picker, matchOption } from './acp-session.mjs';
 import { findRuntimeBin } from './runtime-bin.mjs';
 import { executableOptions } from './platform.mjs';
 import { defineRuntimeAdapter } from './runtime-adapter.mjs';
@@ -17,6 +17,7 @@ import { lastKnownStatus, reportSessions } from './sync.mjs';
 import { batonSessions, localIdleSec } from './presence.mjs';
 import { recentKeys } from './transfer-store.mjs';
 import { BRIDGE_HOME } from './config.mjs';
+import { agySkillArgs } from './agent-skill.mjs';
 import { SessionGrants } from './session-grants.mjs';
 import { projectHashToPath } from './session.mjs';
 
@@ -111,7 +112,7 @@ async function listModels() {
   for (const m of models.values()) configs.set(`${APPS[0]}:${m.value}`, [model, { id: 'thought_level', options: m.levels.sort((a, b) => rank(a) - rank(b)) }]);
 }
 const newTurn = (c, sessionId, callbacks) => acp.newTurn(c, sessionId, callbacks, { at: Date.now(), tags: [], prompts: 0, blocks: 0 });
-const connect = (app, cwd) => acp.connect(cwd, ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app])], { app });
+const connect = (app, cwd) => acp.connect(cwd, (b) => ['acp', ...(app === APPS[0] ? [] : ['--app-data-dir', app]), ...agySkillArgs(b)], { app });
 
 // One prompt (attached images as ACP image blocks). A prompt sent during the turn steers it: agy answers the
 // earlier one at once and the rest of the turn belongs to the new one, so the turn ends when the last returns.
@@ -242,13 +243,25 @@ const agyInteraction = defineInteractionAdapter({
     await acp.begin(c, turn, rec.file, () => { prompt(c, turn, text, streamId); callbacks.onAccepted(); });
   },
 
-  async create({ cwd, text, streamId, onCreated }) {
+  async create({ cwd, text, streamId, onCreated, settings }) {
+    // `baton agent run --model/--effort`: checked like /model then /effort (the levels of that model), kept for this Session only.
+    const check = `check:${streamId}`;
+    try {
+      for (const [commandName, given] of Object.entries(settings || {})) {
+        const offered = await this.listCommandOptions({ cwd, commandName, key: settings.model ? check : undefined });
+        const value = settings[commandName] = matchOption(offered, given, `Antigravity ${commandName === 'model' ? 'model' : 'thinking level'}`);
+        if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
+        if (commandName === 'model') choices.grants[check] = { model: value };
+      }
+    } finally { delete choices.grants[check]; }
     const c = connect(APPS[0], cwd);
     try {
       const result = await call(c, 'session/new', { cwd, mcpServers: [] });
       Object.assign(c, { id: result.sessionId, loaded: Promise.resolve() });
-      await configure(c, `new:${cwd}`);
-      if (choices.grants[`new:${cwd}`]) { choices.grants[sid(c.id)] = chosen(`new:${cwd}`); choices.save(); }
+      const own = settings && { ...(settings.model ? { model: settings.model } : chosen(`new:${cwd}`)), ...(settings.effort ? { thought_level: settings.effort } : {}) };
+      if (own) { choices.grants[sid(c.id)] = own; choices.save(); }
+      await configure(c, own ? sid(c.id) : `new:${cwd}`);
+      if (!own && choices.grants[`new:${cwd}`]) { choices.grants[sid(c.id)] = chosen(`new:${cwd}`); choices.save(); }
       conns.set(c.id, c);
       drains.set(transcript(c.app, c.id), { reader: new AgyReader(transcript(c.app, c.id)), from: 0 });
       const callbacks = await onCreated({ nativeSessionId: c.id, sessionId: sid(c.id) });
@@ -286,8 +299,8 @@ const agyInteraction = defineInteractionAdapter({
       ...(commands.get(cwd) || []).map((c) => ({ name: c.name, source: 'runtime', description: c.description, behavior: 'compose' }))], skills: [] };
   },
   // /model and /effort options for the chosen model; Current: the choice, else agy's default.
-  async listCommandOptions({ nativeSessionId: id, cwd, commandName }) {
-    const app = id ? recOf(id)?.app : APPS[0], key = id ? sid(id) : `new:${cwd}`, model = chosen(key).model;
+  async listCommandOptions({ nativeSessionId: id, cwd, commandName, key: asKey }) {
+    const app = id ? recOf(id)?.app : APPS[0], key = asKey || (id ? sid(id) : `new:${cwd}`), model = chosen(key).model;
     const cached = (m) => [app, APPS[0]].map((a) => configs.get(m ? `${a}:${m}` : a)).find(Boolean);
     while (app && !cached(model) && probe && probe.model !== model) await probe.catch(() => {}); // another Session's probe sets only its model
     if (app && !cached(model)) await (probe ||= Object.assign(probeOptions(key).finally(() => { probe = null; }), { model }));
@@ -298,9 +311,10 @@ const agyInteraction = defineInteractionAdapter({
   // `/model <value>` and `/effort <value>` are kept for the Session (or the folder's next new Sessions) and set from its
   // next process on; a model choice drops the thinking level (each model offers its own); a value agy does not offer is refused.
   async localCommand({ nativeSessionId: id, cwd, text }) {
-    const [, commandName, value] = text.match(/^\/(model|effort)\s+(\S+)\s*$/) || [];
+    let [, commandName, value] = text.match(/^\/(model|effort)\s+(\S.*?)\s*$/) || [];
     if (!commandName) return null;
     const key = id ? sid(id) : `new:${cwd}`, offered = await this.listCommandOptions({ nativeSessionId: id, cwd, commandName });
+    value = matchOption(offered, value, `Antigravity ${commandName === 'model' ? 'model' : 'thinking level'}`);
     if ((offered.length || commandName === 'effort') && !offered.some((o) => o.value === value)) throw new Error(`Antigravity offers no ${commandName === 'model' ? 'model' : 'thinking level'} "${value}" here.`);
     choices.grants[key] = commandName === 'model' ? { model: value } : { ...chosen(key), thought_level: value }; choices.save();
     return `${commandName === 'model' ? 'Model' : 'Thinking level'}: **${value}**${conns.get(id)?.turn ? ' (from the next turn)' : ''}`;

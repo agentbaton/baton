@@ -1,5 +1,5 @@
 import { isNativeMac } from './macos-zoom.js';
-import { state } from './state.js';
+import { EMBED, state } from './state.js';
 
 let native = null;
 let lastTitle = null;
@@ -8,7 +8,8 @@ export function isNativeWindows(win) {
   return !!win.__TAURI_INTERNALS__ && /^Win/.test(win.navigator.platform);
 }
 
-const hasNativeTabs = win => isNativeMac(win) || isNativeWindows(win);
+const hasNativeTabs = win => !EMBED && (isNativeMac(win) || isNativeWindows(win));
+export const nativeTabsPlatform = win => hasNativeTabs(win) ? (isNativeWindows(win) ? 'windows' : 'mac') : null;
 
 function invoke(command, args) {
   native ??= import('@tauri-apps/api/core');
@@ -40,8 +41,7 @@ export function tabShortcut(event, windows = false) {
   return null;
 }
 
-export function attachTabShortcuts(win, run) {
-  const windows = isNativeWindows(win);
+export function attachTabShortcuts(win, run, windows = isNativeWindows(win)) {
   const keydown = event => {
     const shortcut = tabShortcut(event, windows);
     if (!shortcut) return;
@@ -72,11 +72,28 @@ export function openSessionInTab(target, win = window) {
   return true;
 }
 
+// The agent panel (index.html?embed=1) learns the platform from its parent (side-panel.js) and hands shortcuts to it.
+function embedTabShortcuts(win) {
+  let attached = false;
+  win.addEventListener('message', ({ source, origin, data }) => {
+    if (attached || source !== win.parent || origin !== win.location.origin || data?.type !== 'baton-embed-max' || !data.tabs) return;
+    attached = true;
+    attachTabShortcuts(win, (command, args) => win.parent.postMessage({ type: 'baton-embed-shortcut', command, args }, win.location.origin), data.tabs === 'windows');
+  });
+}
+
 export function initMacosTabs(win = window) {
+  if (EMBED) return embedTabShortcuts(win);
   if (!hasNativeTabs(win)) return;
   invoke('macos_tabs_set_session', { session: '' }).catch(() => {}); // a new page shows no Session until it opens one
   import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().listen('macos-tabs-notify', ({ payload }) => {
     if (payload.sessionId !== state.wsSessionId) win.openNotificationSession?.(payload);
   })).catch(() => {});
-  attachTabShortcuts(win, (command, args) => invoke(command, args).catch(() => {}));
+  const run = (command, args) => invoke(command, args).catch(() => {});
+  attachTabShortcuts(win, run);
+  win.addEventListener('message', ({ source, origin, data }) => {
+    if (data?.type !== 'baton-embed-shortcut' || origin !== win.location.origin
+      || source !== win.document.querySelector('#linkedSessionPage > iframe')?.contentWindow) return;
+    if (/^macos_tabs_(step|new|close|new_window|select_index)$/.test(data.command)) run(data.command, data.args);
+  });
 }

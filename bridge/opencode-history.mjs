@@ -2,10 +2,15 @@
 import { extractForApp } from './extract.mjs';
 import { readPage } from './history-page.mjs';
 import { open, RowIndex } from './sqlite-ro.mjs';
-import { DB_FILE, messageRows } from './opencode-extract.mjs';
+import { DB_FILE, messageRows, withParts } from './opencode-extract.mjs';
 
 export const db = await open(DB_FILE);
 const COLS = 'id, type, seq, time_created, data';
+const partsOf = (sessionId, rows) => {
+  const ids = rows.filter((r) => r.type === 'assistant').map((r) => r.id);
+  return withParts(rows, ids.length ? db.all(`SELECT message_id, data FROM session_part WHERE session_id = ? AND message_id IN (${ids.map(() => '?').join(',')})
+    ORDER BY message_id, ordinal`, [sessionId, ...ids]) : []);
+};
 
 export class OpenCodeReader {
   constructor(sessionId) {
@@ -20,7 +25,8 @@ export class OpenCodeReader {
   }
 
   update() { return this.index.update(); }
-  get epoch() { return this.index.epoch; }
+  // `parts.`: pages cached before rows read session_part (OpenCode 2.4) lacked its blocks; a new epoch makes Apps reload them.
+  get epoch() { return this.index.epoch && `parts.${this.index.epoch}`; }
 
   // Rows of the turn after the last idle row, and running `!cmd` rows, are still updated in place.
   stableLine() {
@@ -37,8 +43,9 @@ export class OpenCodeReader {
   raw(ids) {
     if (!ids.length) return [];
     const at = new Map(ids.map((id, i) => [id, i]));
-    return db.all(`SELECT ${COLS} FROM session_message WHERE session_id = ? AND seq BETWEEN ? AND ? ORDER BY seq`,
-      [this.sessionId, this.meta.get(ids[0]).seq, this.meta.get(ids.at(-1)).seq]).filter((r) => at.has(r.id)).map((r) => [r, at.get(r.id)]);
+    const rows = db.all(`SELECT ${COLS} FROM session_message WHERE session_id = ? AND seq BETWEEN ? AND ? ORDER BY seq`,
+      [this.sessionId, this.meta.get(ids[0]).seq, this.meta.get(ids.at(-1)).seq]).filter((r) => at.has(r.id));
+    return partsOf(this.sessionId, rows).map((r) => [r, at.get(r.id)]);
   }
 
   async rows(lo, hi) {
@@ -59,5 +66,5 @@ export default {
   runtime: 'opencode',
   module: import.meta.url,
   history: (target) => new OpenCodeReader(target.nativeSessionId),
-  messages: (_file, id) => db.all(`SELECT ${COLS} FROM session_message WHERE session_id = ? ORDER BY seq`, [id]).flatMap((row) => messageRows(row)),
+  messages: (_file, id) => partsOf(id, db.all(`SELECT ${COLS} FROM session_message WHERE session_id = ? ORDER BY seq`, [id])).flatMap((row) => messageRows(row)),
 };
