@@ -361,7 +361,7 @@ section{padding-top:76px}
 
 <div class="demo" id="demo">
 <video id="dv" muted playsinline preload="metadata" tabindex="0"></video>
-<img class="dp" id="dp" alt="" aria-hidden="true"><script>document.getElementById('dp').src='https://dl.agentbaton.app/home/v1/home-'+(document.documentElement.lang.indexOf('zh')===0?'zh':'en')+'-'+(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')+'-'+(matchMedia('(max-width: 640px)').matches?'portrait':'wide')+'-start.avif'</script><noscript><img class="dp" alt="" src="https://dl.agentbaton.app/home/v1/home-en-dark-wide-start.avif"></noscript>
+<img class="dp" id="dp" alt="" aria-hidden="true"><script>document.getElementById('dp').src='https://dl.agentbaton.app/home/v2/home-'+(document.documentElement.lang.indexOf('zh')===0?'zh':'en')+'-'+(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')+'-'+(matchMedia('(max-width: 640px)').matches?'portrait':'wide')+'-start.avif'</script><noscript><img class="dp" alt="" src="https://dl.agentbaton.app/home/v2/home-en-dark-wide-start.avif"></noscript>
 <button type="button" class="play" id="play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
 <button type="button" class="snd" id="snd" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="m" d="m16 9 6 6M22 9l-6 6"/></svg></button>
 </div>
@@ -514,7 +514,7 @@ $$('.rv').forEach(function(el){io?io.observe(el):el.classList.add('in')});
 // demo film: language x colour scheme x cut (4:5 on phones). The start frame (START) is also the poster image laid over the
 // video until it plays, so playback begins on exactly the picture already shown. Muted loop while on screen; a tap restarts
 // it with sound, then taps pause/resume; the end goes back to the muted loop. Reduced motion: poster + play button.
-var dv=$('#dv'),dp=$('#dp'),play=$('#play'),snd=$('#snd'),MEDIA='https://dl.agentbaton.app/home/v1/',START=0.4,dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
+var dv=$('#dv'),dp=$('#dp'),play=$('#play'),snd=$('#snd'),MEDIA='https://dl.agentbaton.app/home/v2/',START=0.4,dark=matchMedia('(prefers-color-scheme: dark)'),narrow=matchMedia('(max-width: 640px)');
 var LABEL={en:['Demo: Claude Code starts a task on a Mac, Baton continues it on iPhone, iPad and iPhone Duo, and the Session resumes on the Mac','Play the demo with sound','Sound'],
 zh:['演示：Claude Code 在 Mac 上开始任务，Baton 在 iPhone、iPad 和 iPhone Duo 上接着做，最后回到 Mac 继续','带声音播放演示','声音']};
 var inView=false,held=false,started=false;
