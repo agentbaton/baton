@@ -28,6 +28,7 @@ const NR = process.env.NO_RUNTIME === '1';
   const logs = [];
   page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
   await page.route(/\/api\//, (r) => r.fulfill({ json: {} }));
+  if (scene.data) await page.route(/\/_shots\/data-\w+\.json/, async (route) => { const data = await (await route.fetch()).json(); scene.data(data); route.fulfill({ json: data }); });
   await page.goto(`http://localhost:${process.env.PORT || 5180}/index.html` + (scene.route || ''));
   await page.waitForTimeout(1500);
   if (scene.run) await scene.run(page);

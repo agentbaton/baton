@@ -5,6 +5,10 @@
    "shot": "home"
   },
   {
+   "id": "calltree",
+   "shot": "calltree"
+  },
+  {
    "id": "approve",
    "shot": "approve"
   },
@@ -84,7 +88,11 @@
     "time": "9m ago",
     "body": "✅ Done · The iOS and Android builds pass."
    }
-  ]
+  ],
+  "calltree": {
+   "title": "Agents hand work<br><em>to other agents</em>",
+   "sub": "The call tree shows who called whom, live"
+  }
  },
  "zh": {
   "home": {
@@ -137,6 +145,10 @@
     "time": "9 分钟前",
     "body": "✅ Done · iOS 和 Android 构建都通过了。"
    }
-  ]
+  ],
+  "calltree": {
+   "title": "Agent 把任务<br><em>交给 Agent</em>",
+   "sub": "调用树一目了然：谁调用了谁，实时可见"
+  }
  }
 }
