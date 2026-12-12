@@ -51,7 +51,7 @@ function pushFailure(error, remote) {
 }
 
 async function assertOnlyProjectStaged(context, run) {
-  const out = (await run(['-C', context.repoRoot, 'diff', '--cached', '--name-only', '-z']))
+  const out = (await run(['-C', context.repoRoot, 'diff', '--cached', '--name-only', '--no-renames', '-z']))
     .stdout.toString('utf8').split('\0').filter(Boolean);
   if (out.some((file) => !file.startsWith(context.prefix))) {
     throw operationError('outside_staged', 'Files outside this project are staged. Commit them from the repository root.');
@@ -112,7 +112,21 @@ async function pushTarget(context, repository, run) {
     if (!remote || remote === '.' || !merge.startsWith('refs/heads/')) {
       throw operationError('push_failed', 'The upstream of this branch is not a remote branch.');
     }
-    return { remote, ref: merge, published: false };
+    // `git push` rules: simple mode, or upstream mode when the user chose it.
+    const ref = `refs/heads/${repository.branch}`;
+    const pushRemote = await configValue(context, `branch.${repository.branch}.pushRemote`, run)
+      || await configValue(context, 'remote.pushDefault', run);
+    // The App confirms and counts against the upstream: a separate push remote is left to the computer.
+    if (pushRemote && pushRemote !== remote) {
+      throw operationError('push_failed', `${repository.branch} pushes to ${pushRemote}, not its upstream ${remote}. Push from the computer.`);
+    }
+    const mode = await configValue(context, 'push.default', run);
+    if (mode === 'upstream' || mode === 'tracking') return { remote, ref: merge, published: false };
+    if (merge !== ref) {
+      const upstream = merge.slice('refs/heads/'.length);
+      throw operationError('push_failed', `The upstream of ${repository.branch} is ${remote}/${upstream}, which has a different name. Push from the computer, or set the upstream to ${remote}/${repository.branch}.`);
+    }
+    return { remote, ref, published: false };
   }
   const remotes = (await run(gitIn(context, ['remote']))).stdout.toString('utf8').split('\n');
   if (!remotes.includes('origin')) throw operationError('no_remote', 'No origin remote is configured.');

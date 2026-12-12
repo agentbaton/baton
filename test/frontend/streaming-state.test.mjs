@@ -83,6 +83,22 @@ test('empty thinking starts immediately and commits without blocking the followi
     operation.type === 'createBlock' && operation.blockId === 3));
 });
 
+test('a stopped empty block queued behind revealing text is skipped', () => {
+  const coordinator = new StreamCoordinator();
+  coordinator.startTurn(event('stream_turn_start', 0));
+  frame(coordinator, 'stream_block_start', 1, { kind: 'text' });
+  frame(coordinator, 'stream_delta', 2, { chunk: 'first' });
+  frame(coordinator, 'stream_block_stop', 3);
+  frame(coordinator, 'stream_block_start', 4, { kind: 'redacted_thinking' });
+  frame(coordinator, 'stream_block_stop', 5);
+  frame(coordinator, 'stream_block_start', 6, { kind: 'text' });
+  frame(coordinator, 'stream_delta', 7, { chunk: 'second' });
+  coordinator.takeOperations();
+  coordinator.completeBlockReveal('turn-1', 1);
+  assert.ok(coordinator.takeOperations().some((operation) =>
+    operation.type === 'createBlock' && operation.blockId === 6));
+});
+
 test('authority matches ordered streamed blocks without wire block ids', () => {
   const coordinator = new StreamCoordinator();
   coordinator.startTurn(event('stream_turn_start', 0));

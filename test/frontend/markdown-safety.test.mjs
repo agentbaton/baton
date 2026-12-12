@@ -166,3 +166,11 @@ test('project Markdown keeps GitHub-allowed HTML and strips active content', asy
     window.close();
   }
 });
+
+test('a decoded file link target cannot break out of its attributes', () => {
+  const window = setupMarkdown();
+  const host = window.document.createElement('div');
+  host.innerHTML = window.renderMd('[notes](x%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E%27)');
+  assert.equal(host.querySelector('img'), null);
+  assert.equal(host.querySelector('.file-link').dataset.path, 'x"><img src=x onerror=alert(1)>\'');
+});

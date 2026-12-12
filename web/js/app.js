@@ -113,6 +113,10 @@ function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+// A quoted JS argument inside an inline handler: the attribute is decoded before the script runs.
+function jsArg(s) {
+  return esc(String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\n\r\u2028\u2029]/g, ' '));
+}
 
 function releaseNavPointer(pointer) {
   if (!pointer || _navPointer !== pointer) return;
@@ -157,7 +161,7 @@ function selectBox(id) {
 
 function sessionRenameButton(sessionId) {
   return '<button class="session-rename-button" type="button" title="Rename session" aria-label="Rename session"'
-    + ' onclick="event.stopPropagation();openSessionRename(' + (sessionId ? '\'' + esc(sessionId) + '\'' : '') + ')">'
+    + ' onclick="event.stopPropagation();openSessionRename(' + (sessionId ? '\'' + jsArg(sessionId) + '\'' : '') + ')">'
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
     + '<path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5"/></svg></button>';
 }
@@ -533,12 +537,12 @@ function updateBreadcrumb() {
     // On a Session, a grey dot marks its computer as offline (the page then shows only cached history).
     var offline = state.appState.session && (state.wsHistoryPhase === 'offline' || state.deviceOnlineMap[state.appState.device] === false);
     var deviceLabel = esc(displayDeviceName(state.appState.device));
-    parts.push('<a href="' + navHref('projects', {device: state.appState.device}) + '" onclick="loadProjects(\'' + esc(state.appState.device) + '\');return false;"'
+    parts.push('<a href="' + navHref('projects', {device: state.appState.device}) + '" onclick="loadProjects(\'' + jsArg(state.appState.device) + '\');return false;"'
       + (offline ? ' title="' + deviceLabel + ' is offline"' : '') + '>' + deviceLabel
       + (offline ? '<i class="crumb-offline-dot" aria-label="offline"></i>' : '') + '</a>');
   }
   if (state.appState.project) {
-    parts.push('<a href="' + navHref('sessions', {device: state.appState.device, projectHash: state.appState.project.hash}) + '" onclick="loadSessions(\'' + esc(state.appState.device) + '\',\'' + esc(state.appState.project.hash) + '\',\'' + esc(state.appState.project.name) + '\');return false;">' + esc(state.appState.project.name) + '</a>');
+    parts.push('<a href="' + navHref('sessions', {device: state.appState.device, projectHash: state.appState.project.hash}) + '" onclick="loadSessions(\'' + jsArg(state.appState.device) + '\',\'' + jsArg(state.appState.project.hash) + '\',\'' + jsArg(state.appState.project.name) + '\');return false;">' + esc(state.appState.project.name) + '</a>');
   }
   if (state.appState.session) {
     var label = state.appState.sessionPreview
@@ -572,7 +576,7 @@ function updateBreadcrumb() {
         + ' aria-label="Git changes" title="Git changes">' + GIT_BRANCH_ICON_SVG + '</button>'
       : '';
     topRight.innerHTML = runtimeMark + filesButton + gitButton + terminalButton
-      + '<button class="new-session-btn" onclick="startNewSession(\'' + esc(state.appState.project.hash) + '\')" title="New Session">' + _addSvg + '</button>';
+      + '<button class="new-session-btn" onclick="startNewSession(\'' + jsArg(state.appState.project.hash) + '\')" title="New Session">' + _addSvg + '</button>';
   } else if (state.appState.device && !state.appState.project) {
     var homeFilesButton = '<button class="project-files-entry" type="button" onclick="openHomeFilesPage(this)"'
       + ' aria-label="Home files" title="Home files">' + FOLDER_ICON_SVG + '</button>';
@@ -1754,7 +1758,7 @@ function projectsHtml(device, data, sel) {
     var rc = p.runningCount || 0, ic = p.needsInputCount || 0;
     var projHref = '#/' + encodeURIComponent(device) + '/' + encodeURIComponent(p.projectHash);
     // Nav onclick always baked; in select mode the capture click handler intercepts + toggles.
-    var onclick = 'loadSessions(\'' + esc(device) + '\',\'' + esc(p.projectHash) + '\',\'' + esc(p.projectName) + '\');return false;';
+    var onclick = 'loadSessions(\'' + jsArg(device) + '\',\'' + jsArg(p.projectHash) + '\',\'' + jsArg(p.projectName) + '\');return false;';
     return '<a class="item project-item" data-id="' + esc(p.projectHash) + '" href="' + projHref + '" onclick="' + onclick + '">'
       + (sel ? selectBox(p.projectHash) : '')
       + '<div class="item-main"><div class="item-top"><span class="title">' + esc(p.projectName) + '</span><span class="item-time">' + timeAgo(p.lastActive) + '</span></div>'
@@ -1798,7 +1802,7 @@ async function loadProjects(device) {
 function sessionsHtml(device, projectHash, data, sel) {
   if (!data.sessions.length) {
     return '<div class="empty">No sessions yet<br><br>'
-      + '<button class="modal-btn cancel" onclick="startNewSession(\'' + esc(projectHash) + '\')">Start a session</button></div>';
+      + '<button class="modal-btn cancel" onclick="startNewSession(\'' + jsArg(projectHash) + '\')">Start a session</button></div>';
   }
   return '<div class="list' + (sel ? ' select-mode' : '') + '">'
     + data.sessions.map(function (s) {
