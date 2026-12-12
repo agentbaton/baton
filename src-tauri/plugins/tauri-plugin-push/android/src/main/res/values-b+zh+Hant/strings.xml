@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">Baton 正在背景執行</string>
+  <string name="push_status_channel">背景</string>
+  <string name="push_alert_channel">工作階段更新</string>
+  <string name="push_placeholder">開啟 Baton 以查看此更新。</string>
+  <string name="push_done">已完成</string>
+  <string name="push_needs_input">等待輸入</string>
+</resources>

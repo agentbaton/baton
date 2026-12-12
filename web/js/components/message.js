@@ -4,6 +4,7 @@ import { copyButtonHtml } from '../copy.js';
 import { loadThinking } from '../tool-details.js';
 import { showToast } from './toast.js';
 import { runtimeInfo } from '../runtimes.js';
+import { getLocale, t } from '../i18n/index.js';
 
 // Message bubble components
 (function () {
@@ -13,7 +14,7 @@ import { runtimeInfo } from '../runtimes.js';
   function attr(str) { return esc(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
   function fmtTime(ts) {
-    return ts ? new Date(ts).toLocaleTimeString() : '';
+    return ts ? new Date(ts).toLocaleTimeString(getLocale()) : '';
   }
 
   function contentText(msg) {
@@ -27,7 +28,7 @@ import { runtimeInfo } from '../runtimes.js';
     + 'Use this to build on the work that has already been done and avoid duplicating work. '
     + 'Here is the summary produced by the other language model, use the information in this summary to assist with your own analysis:';
 
-  // Interrupt text mapping (same as Claude Code)
+  // Interrupt text mapping (same as Claude Code; markers stay English in every language)
   const INTERRUPT_MAP = {
     '[Request interrupted by user]': 'Interrupted',
     '[Request interrupted by user for tool use]': 'Tool interrupted',
@@ -192,9 +193,9 @@ import { runtimeInfo } from '../runtimes.js';
       const label = esc(runtimeInfo(runtime).short);
       const gist = window.agentThreadTitle?.(session) || reply.split('\n').map((line) => line.replace(/[`*_#>|]/g, '').trim()).find(Boolean) || '';
       displayHtml = `<div class="agent-wake-head"><span class="tool-detail-chevron" aria-hidden="true">&#8250;</span>`
-        + `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
+        + `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${t('message.agentFinished', { runtime: label })}</span>`
         + `<span class="agent-wake-gist" data-session="${attr(session)}">${esc(gist)}</span>`
-        + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="Open the ${label} session">Open ›</button></div>`
+        + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="${t('message.agentOpenTitle', { runtime: label })}">${t('message.agentOpen')}</button></div>`
         + `<div class="assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(reply) : esc(reply)}</div>`; // the other agent's reply: its Markdown
       extraClass = `${extraClass || ''} agent-wake`.trim();
       copyText = reply; // the other agent's own words, not the rendered card
@@ -224,7 +225,7 @@ import { runtimeInfo } from '../runtimes.js';
   // Render thinking block (collapsible). `ref` names text a history page left out (loaded on expand).
   window.renderThinking = function (block, ref = '') {
     const secs = Math.round((block.duration_ms || 0) / 1000);
-    const label = secs > 0 ? `Thought for ${secs}s` : 'Thinking';
+    const label = secs > 0 ? `Thought for ${secs}s` : 'Thinking'; // block name: English like tool names
     const duration = Number.isFinite(block.duration_ms)
       ? ` data-thinking-duration-ms="${Math.max(0, block.duration_ms)}"` : '';
     const remote = block.truncated && !block.thinking && ref ? ` data-thinking-ref="${esc(ref)}"` : '';
@@ -280,7 +281,7 @@ import { runtimeInfo } from '../runtimes.js';
     }
     if (!content) return '';
     return `<details class="summary-block">
-      <summary><span>Context compacted</span><span class="summary-chevron">&#8250;</span></summary>
+      <summary><span>${t('message.contextCompacted')}</span><span class="summary-chevron">&#8250;</span></summary>
       <div class="summary-body assistant-text">${renderAssistantText(content)}</div>
     </details>`;
   };
@@ -313,8 +314,8 @@ import { runtimeInfo } from '../runtimes.js';
     return `<div class="cmd-output"${msg.timestamp ? ` data-ts="${esc(msg.timestamp)}"` : ''}><pre>${esc(text)}</pre></div>`;
   };
 
-  var BTN = '<span class="clamp-btn" onclick="event.stopPropagation();toggleExpand(this.parentElement)">Show more</span>';
-  var BTN_MSG = '<span class="clamp-btn" onclick="event.stopPropagation();toggleExpand(this.closest(\'.msg-user\').querySelector(\'.msg-text\'))">Show more</span>';
+  var BTN = '<span class="clamp-btn" onclick="event.stopPropagation();toggleExpand(this.parentElement)">' + t('common.showMore') + '</span>';
+  var BTN_MSG = '<span class="clamp-btn" onclick="event.stopPropagation();toggleExpand(this.closest(\'.msg-user\').querySelector(\'.msg-text\'))">' + t('common.showMore') + '</span>';
 
   window.toggleExpand = function (el) {
     var sel = window.getSelection();
@@ -334,7 +335,7 @@ import { runtimeInfo } from '../runtimes.js';
     var btn = el.classList.contains('msg-text')
       ? (el.closest('.msg-user') || {}).querySelector && el.closest('.msg-user').querySelector('.msg-meta .clamp-btn')
       : el.querySelector('.clamp-btn');
-    if (btn) btn.textContent = (el.classList.contains('expanded') || el.classList.contains('open')) ? 'Show less' : 'Show more';
+    if (btn) btn.textContent = (el.classList.contains('expanded') || el.classList.contains('open')) ? t('common.showLess') : t('common.showMore');
   };
 
   window.clampOverflow = function (container) {

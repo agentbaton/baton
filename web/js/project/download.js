@@ -1,5 +1,6 @@
 import { harmonyBridge, harmonyCall, harmonySend } from '../harmony.js';
 import { mediaUrl } from '../media/serve.js';
+import { t } from '../i18n/index.js';
 
 export function nativeDownloads() {
   return !!window.__TAURI_INTERNALS__ || !!harmonyBridge();
@@ -87,5 +88,5 @@ export async function saveGeneratedFile(blob, name) {
 // Native plugins reject with a plain string; anything without readable text keeps just the summary.
 export function downloadFailure(error) {
   const reason = typeof error === 'string' ? error : error?.message;
-  return reason ? 'Download failed: ' + reason : 'Download failed.';
+  return reason ? t('viewer.downloadFailedReason', { reason }) : t('viewer.downloadFailed');
 }

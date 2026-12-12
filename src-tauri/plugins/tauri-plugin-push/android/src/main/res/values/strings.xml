@@ -3,4 +3,7 @@
   <string name="push_running">Baton is running in the background</string>
   <string name="push_status_channel">Background</string>
   <string name="push_alert_channel">Session updates</string>
+  <string name="push_placeholder">Open Baton to see this update.</string>
+  <string name="push_done">Done</string>
+  <string name="push_needs_input">Needs input</string>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">Baton s\'exécute en arrière-plan</string>
+  <string name="push_status_channel">Arrière-plan</string>
+  <string name="push_alert_channel">Mises à jour des sessions</string>
+  <string name="push_placeholder">Ouvrez Baton pour voir cette mise à jour.</string>
+  <string name="push_done">Terminé</string>
+  <string name="push_needs_input">En attente</string>
+</resources>

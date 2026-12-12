@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { t } from './i18n/index.js';
 import { request as requestBridge } from './v2/direct-transport.js';
 import { readToolDetail, toolDetailCacheAvailable, writeToolDetail } from './cache/tool-details-cache.js';
 
@@ -46,7 +47,7 @@ export function toolDetailsSource(toolId) {
 
 export async function loadToolDetails(toolId) {
   const entry = currentEntries().get(toolId);
-  if (!entry) throw new Error('Tool details are no longer available.');
+  if (!entry) throw new Error(t('chat.toolDetailsGone'));
   if (entry.full) return entry.full;
   if (entry.pending) return entry.pending;
   const requestedSession = sessionId;
@@ -59,9 +60,9 @@ export async function loadToolDetails(toolId) {
     toolUseIds: [toolId],
   }).then((response) => {
     const full = response.details?.find((item) => item.toolUse?.id === toolId);
-    if (!full) throw new Error('Incomplete tool details response.');
+    if (!full) throw new Error(t('chat.toolDetailsIncomplete'));
     if (entry.toolResult && !full.toolResult) {
-      throw new Error('Tool output is not available yet. Click to retry.');
+      throw new Error(t('chat.toolOutputPending'));
     }
     if (finished(full)) writeToolDetail(cacheKey, full);
     return full;
@@ -70,7 +71,7 @@ export async function loadToolDetails(toolId) {
     ? readToolDetail(cacheKey).then((cached) => (finished(cached) ? cached : fetchFull()))
     : fetchFull()).then((full) => {
     if (state.wsSessionId === requestedSession && state.appState.device === requestedDevice) {
-      if (entries.get(toolId) !== entry) throw new Error('Tool changed while loading. Click to retry.');
+      if (entries.get(toolId) !== entry) throw new Error(t('chat.toolChanged'));
       entry.full = full;
     }
     return full;

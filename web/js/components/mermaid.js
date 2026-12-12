@@ -1,4 +1,5 @@
 // Streaming Mermaid: renderMd/renderStreamMd emit a .mermaid-block placeholder; renderMermaidBlocks fills the SVG async, only when the source changed (tagged via data-mcode), swapping just that block's SVG.
+var t = function (key, params) { return window.__i18n ? window.__i18n.t(key, params) : key; }; // classic script: no import
 (function () {
   // Single knob: swap version/CDN here (pinned exact so the cache key is stable). Browser/WebView HTTP cache handles disk caching.
   var MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.esm.min.mjs';
@@ -122,7 +123,7 @@
       if (block.querySelector('.mermaid-svg > svg')) return; // rendered in the meantime
       block.classList.add('show-code', 'mermaid-failed');
       var tabs = block.querySelectorAll('.mermaid-tab');
-      tabs.forEach(function (t) { t.classList.toggle('active', /code/i.test(t.textContent)); });
+      tabs.forEach(function (t) { t.classList.toggle('active', t.dataset.mode === 'code'); });
     }, 600);
   }
 
@@ -285,10 +286,10 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         try {
-          canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('Could not create the image')); }, 'image/png');
+          canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error(t('mermaid.imageFailed'))); }, 'image/png');
         } catch (e) { reject(e); }
       };
-      img.onerror = function () { reject(new Error('Could not create the image')); };
+      img.onerror = function () { reject(new Error(t('mermaid.imageFailed'))); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
     });
   }
@@ -576,10 +577,10 @@
     var overlay = document.createElement('div');
     overlay.className = 'mermaid-fs-overlay';
     overlay.innerHTML =
-      '<button class="mermaid-fs-close" aria-label="Close">'
+      '<button class="mermaid-fs-close" aria-label="' + t('common.close') + '">'
       + '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
       + '</button>'
-      + '<button type="button" class="file-download-action mermaid-fs-download" title="Download image" aria-label="Download image"></button>'
+      + '<button type="button" class="file-download-action mermaid-fs-download" title="' + t('common.downloadImage') + '" aria-label="' + t('common.downloadImage') + '"></button>'
       + '<div class="mermaid-fs-stage">' + svgHtml + '</div>';
     document.body.appendChild(overlay);
     _fsEdgeBack.activate();

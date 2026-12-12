@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Baton 需要使用相机扫描二维码以完成设置。";
+"NSMicrophoneUsageDescription" = "Baton 使用麦克风进行语音输入。";
+"NSSpeechRecognitionUsageDescription" = "Baton 使用语音识别将你的语音转换为文字。";
+"NSPhotoLibraryAddUsageDescription" = "当你在分享菜单中选择存储时，Baton 可以保存下载的图片或视频。";

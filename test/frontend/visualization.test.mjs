@@ -4,6 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { Marked } from 'marked';
 import hljs from 'highlight.js';
+import { t as translate } from '../../web/js/i18n/index.js';
 import { createVisualizationIconRuntime } from '../../web/js/components/visualization-icons.js';
 
 const iconRuntime = createVisualizationIconRuntime(fs.readFileSync(
@@ -81,6 +82,7 @@ function setup(t, request = async () => ({ content: '<style>body{color:red}</sty
   window.TextEncoder = TextEncoder;
   window.marked = new Marked();
   window.hljs = hljs;
+  window.__i18n = { t: translate };
   window.state = {
     appState: { device: 'Mac', project: { hash: 'project', name: 'Project' }, session: 'codex:root' },
     activeThreadId: `codex:${sessionId}`,

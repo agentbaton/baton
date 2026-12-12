@@ -2,6 +2,7 @@ import { state, threadProject } from '../state.js';
 import { requestWsRpc } from '../ws-rpc.js';
 import { showCenteredModal, hideCenteredModal } from './modal-viewport.js';
 import { setButtonLoading } from './loading.js';
+import { t } from '../i18n/index.js';
 
 export function openSessionRename(sessionId) {
   sessionId = sessionId || state.rootSessionId || state.appState.session;
@@ -17,11 +18,11 @@ export function openSessionRename(sessionId) {
   overlay.id = 'sessionRenameModal';
   overlay.className = 'modal-overlay';
   overlay.innerHTML = '<form class="modal-box" role="dialog" aria-modal="true" aria-labelledby="sessionRenameTitle">'
-    + '<h2 class="modal-title" id="sessionRenameTitle">Rename session</h2>'
-    + '<input id="sessionRenameInput" class="modal-input" type="text" maxlength="200" autocomplete="off" aria-label="New session name" placeholder="Enter a new name">'
+    + '<h2 class="modal-title" id="sessionRenameTitle">' + t('session.rename') + '</h2>'
+    + '<input id="sessionRenameInput" class="modal-input" type="text" maxlength="200" autocomplete="off" aria-label="' + t('rename.inputLabel') + '" placeholder="' + t('rename.placeholder') + '">'
     + '<div class="modal-error" role="alert"></div>'
-    + '<div class="modal-actions"><button type="button" class="modal-btn cancel">Cancel</button>'
-    + '<button type="submit" class="modal-btn confirm" disabled>Save</button></div></form>';
+    + '<div class="modal-actions"><button type="button" class="modal-btn cancel">' + t('common.cancel') + '</button>'
+    + '<button type="submit" class="modal-btn confirm" disabled>' + t('rename.save') + '</button></div></form>';
   const input = overlay.querySelector('input');
   const confirm = overlay.querySelector('.confirm');
   const cancel = overlay.querySelector('.cancel');
@@ -56,12 +57,12 @@ export function openSessionRename(sessionId) {
     const name = input.value.trim();
     if (busy || !name) return;
     if (/[\r\n\x00-\x1f\x7f]/.test(name)) {
-      error.textContent = 'Enter a name on one line.';
+      error.textContent = t('rename.oneLine');
       return;
     }
     busy = true;
     input.disabled = cancel.disabled = confirm.disabled = true;
-    setButtonLoading(confirm, 'Saving');
+    setButtonLoading(confirm, t('rename.saving'));
     try {
       if (typeof window.bridgeRequest !== 'function') await window.loadViewerLibs();
       const result = await requestWsRpc({ action: 'rename_session', ...target, name }, { timeout: 30000 });
@@ -69,7 +70,7 @@ export function openSessionRename(sessionId) {
       busy = false;
       close();
     } catch (failure) {
-      error.textContent = failure.message || 'Could not rename session.';
+      error.textContent = failure.message || t('rename.failed');
     } finally {
       busy = false;
       input.disabled = cancel.disabled = confirm.disabled = false;

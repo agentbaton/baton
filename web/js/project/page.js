@@ -1,4 +1,5 @@
 import { createBreadcrumb } from '../components/breadcrumb.js';
+import { t } from '../i18n/index.js';
 
 var page = null;
 var content = null;
@@ -31,8 +32,8 @@ function toggleMenu(button) {
   menu = document.createElement('div');
   menu.className = 'project-files-menu';
   menu.setAttribute('role', 'menu');
-  [['Upload Files', UPLOAD_ICON_SVG, function () { picker.click(); }],
-    ['New Folder', NEW_FOLDER_ICON_SVG, function () { onNewFolder?.(); }]].forEach(function ([label, icon, run]) {
+  [[t('files.uploadFiles'), UPLOAD_ICON_SVG, function () { picker.click(); }],
+    [t('files.newFolder'), NEW_FOLDER_ICON_SVG, function () { onNewFolder?.(); }]].forEach(function ([label, icon, run]) {
     var item = document.createElement('button');
     item.type = 'button';
     item.className = 'project-files-menu-item';
@@ -58,7 +59,7 @@ function ensurePage() {
   page.id = 'projectFilesPage';
   page.className = 'project-files-page';
   page.hidden = true;
-  page.setAttribute('aria-label', 'Project files');
+  page.setAttribute('aria-label', t('app.projectFiles'));
   page.innerHTML = '<div class="path-breadcrumb project-files-page-breadcrumb"></div>'
     + '<div class="project-files-page-content"></div>';
   document.body.appendChild(page);
@@ -130,9 +131,9 @@ export function renderProjectFilesBreadcrumb(items) {
     var button = document.createElement('button');
     button.type = 'button';
     button.className = 'workspace-switch project-files-add';
-    button.setAttribute('aria-label', 'Add to this folder');
+    button.setAttribute('aria-label', t('files.addToFolder'));
     button.setAttribute('aria-haspopup', 'menu');
-    button.title = 'Upload files or create a folder';
+    button.title = t('files.addToFolderTitle');
     button.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
     button.addEventListener('click', function () { toggleMenu(button); });
     breadcrumb.appendChild(button);

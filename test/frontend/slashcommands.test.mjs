@@ -416,7 +416,7 @@ test('Codex slash popup preserves bridge order and opens the native-style skill 
   agent.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true }));
   assert.equal(sent.at(-1).action, 'list_command_options');
   assert.equal(sent.at(-1).commandName, 'agent');
-  assert.equal(dom.window.document.querySelector('.slash-command-name').textContent, 'Loading...');
+  assert.equal(dom.window.document.querySelector('.slash-command-name').textContent, 'Loading…');
 
   await sent.at(-1).reply({
     commandName: 'agent',

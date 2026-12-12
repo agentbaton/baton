@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private val appearance get() = getSharedPreferences("baton-appearance", Context.MODE_PRIVATE)
-  private val preference get() = appearance.getString("preference", null) ?: appearance.getString("mode", "dark") ?: "dark"
+  private val preference get() = appearance.getString("preference", null) ?: appearance.getString("mode", null) ?: "system"
   private val resourcesLight get() =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
 
@@ -118,6 +118,17 @@ class MainActivity : TauriActivity() {
       fun moveTaskToBack() { runOnUiThread { moveTaskToBack(true) } }
       @JavascriptInterface
       fun getTheme(): String = preference
+      @JavascriptInterface
+      fun setLaunchLabels(value: String) {
+        val next = try { JSONObject(value) } catch (_: Exception) { return }
+        val active = next.optString("active").take(80)
+        val recent = next.optString("recent").take(80)
+        if (active.isEmpty() || recent.isEmpty()) return
+        appearance.edit().putString("launchActive", active).putString("launchRecent", recent)
+          .putBoolean("launchExplicit", next.optString("preference", "system") != "system")
+          .putString("launchLocale", next.optString("locale").take(16))
+          .putString("launchSystem", resources.configuration.locales[0].toLanguageTag()).apply()
+      }
       @JavascriptInterface
       fun setTheme(value: String) {
         val next = try { JSONObject(value) } catch (_: Exception) { return }

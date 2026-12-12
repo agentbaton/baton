@@ -1,9 +1,10 @@
 import { showCenteredModal, hideCenteredModal } from './modal-viewport.js';
+import { t } from '../i18n/index.js';
 
 // In-page, because window.confirm returns false at once in the iOS app's WKWebView.
 // choices are [value, label, primary]; dismissing (Escape, backdrop) resolves `dismissed`, and
 // `dismissed: null` makes the dialog impossible to dismiss.
-export function confirmDialog(message, choices = [[false, 'Cancel'], [true, 'Confirm', true]], dismissed = false, detail = '') {
+export function confirmDialog(message, choices = [[false, t('common.cancel')], [true, t('dialog.confirm'), true]], dismissed = false, detail = '') {
   return new Promise(resolve => {
     const previousFocus = document.activeElement;
     const overlay = document.createElement('div');

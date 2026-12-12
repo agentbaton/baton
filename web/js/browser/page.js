@@ -2,6 +2,7 @@ import { registerEdgeBackLayer } from '../edge-back.js';
 import { normalizeBrowserAddress } from './address.js';
 import frameBridge from './frame-bridge.js?raw';
 import { createNativePreview, supportsNativePreview } from './native-view.js';
+import { t } from '../i18n/index.js';
 import '../../css/breadcrumb.css';
 import '../../css/workspace-header.css';
 import './browser.css';
@@ -37,28 +38,28 @@ export function openBrowserPage(options = {}) {
   const root = document.createElement('section');
   root.id = 'internalBrowserPage';
   root.className = 'browser-page is-loading';
-  root.setAttribute('aria-label', 'Web preview');
+  root.setAttribute('aria-label', t('browser.pageLabel'));
   root.setAttribute('aria-busy', 'true');
   root.innerHTML = `
     <header class="path-breadcrumb browser-toolbar">
       <div class="browser-navigation">
-        ${button('back', 'Back')}
-        ${button('forward', 'Forward')}
+        ${button('back', t('browser.back'))}
+        ${button('forward', t('browser.forward'))}
       </div>
       <form class="browser-address-form">
-        <input class="browser-address" aria-label="Address" placeholder="Enter address"
+        <input class="browser-address" aria-label="${t('browser.address')}" placeholder="${t('browser.enterAddress')}"
           type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
-        ${button('reload', 'Reload')}
+        ${button('reload', t('browser.reload'))}
         <span class="browser-load-progress" aria-hidden="true"></span>
       </form>
       <div class="browser-window-actions">
-        ${button('external', 'Open in browser')}
-        ${button('close', 'Close preview')}
+        ${button('external', t('common.openInBrowser'))}
+        ${button('close', t('preview.closePreview'))}
       </div>
     </header>
     <main class="browser-content">
       <p class="browser-message" role="alert" hidden></p>
-      <iframe class="browser-frame" title="Preview page"
+      <iframe class="browser-frame" title="${t('browser.pageFrame')}"
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
         allow="clipboard-read; clipboard-write" hidden></iframe>
       <div class="browser-focus-shield" hidden></div>
@@ -143,7 +144,7 @@ export function openBrowserPage(options = {}) {
     if (active === loading && !restart) return;
     loading = active;
     const action = active ? 'stop' : 'reload';
-    const label = active ? 'Stop loading' : 'Reload';
+    const label = active ? t('browser.stopLoading') : t('browser.reload');
     loadAction.dataset.browserAction = action;
     loadAction.setAttribute('aria-label', label);
     loadAction.title = label;
@@ -159,7 +160,7 @@ export function openBrowserPage(options = {}) {
       void progress.offsetWidth;
       progress.style.transition = 'transform 8s cubic-bezier(.1,.65,.15,1), opacity 150ms ease-out';
       progress.style.transform = 'scaleX(0.9)';
-      loadingTimer = setTimeout(() => setError('The page is taking too long to load. Try reloading.'), 30000);
+      loadingTimer = setTimeout(() => setError(t('browser.slowLoad')), 30000);
     } else if (completed) {
       progress.style.transition = 'transform 160ms ease-out, opacity 150ms ease-out';
       progress.style.transform = 'scaleX(1)';
@@ -173,7 +174,7 @@ export function openBrowserPage(options = {}) {
     if (destroyed) return;
     nativeView?.hide();
     setLoading(false, false);
-    message.textContent = 'Error: ' + error;
+    message.textContent = t('browser.error', { message: error });
     message.hidden = false;
   }
 

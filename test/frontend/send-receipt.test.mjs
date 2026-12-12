@@ -34,7 +34,7 @@ test('send reliability keeps receipt, retry, and failure states distinct', async
   assert.equal(receivedPending.delivered, undefined);
   assert.equal(
     h.document.querySelector('.sending-status').textContent,
-    'sending...',
+    'sending…',
   );
   await failPendingTurns();
 
@@ -184,7 +184,7 @@ test('send reliability keeps receipt, retry, and failure states distinct', async
   assert.equal(racedPending.turnEnded, true);
   assert.equal(
     h.document.querySelector('.sending-status').textContent,
-    'sending...',
+    'sending…',
   );
 
   const detail = 'Codex app-server exited (1): launch failed';

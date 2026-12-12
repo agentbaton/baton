@@ -1,4 +1,5 @@
 import { fileIconHtml } from '../components/file-icon.js';
+import { t } from '../i18n/index.js';
 
 const STATUS_CODE = {
   added: 'A',
@@ -56,26 +57,26 @@ export function gitFileRowHtml(entry, attrs, actions) {
 function rowHtml(entry, group, busy) {
   var name = splitPath(entry.path).name;
   var actions = group === 'staged'
-    ? iconButton(MINUS, 'Unstage ' + name, 'unstage', group, entry.path, busy)
+    ? iconButton(MINUS, t('git.unstageFile', { name }), 'unstage', group, entry.path, busy)
     : (group === 'conflicts'
-      ? iconButton(PLUS, 'Stage resolved ' + name, 'stage', group, entry.path, busy)
-      : iconButton(UNDO, 'Discard ' + name, 'discard', group, entry.path, busy)
-        + iconButton(PLUS, 'Stage ' + name, 'stage', group, entry.path, busy));
+      ? iconButton(PLUS, t('git.stageResolvedFile', { name }), 'stage', group, entry.path, busy)
+      : iconButton(UNDO, t('git.discardFile', { name }), 'discard', group, entry.path, busy)
+        + iconButton(PLUS, t('git.stageFile', { name }), 'stage', group, entry.path, busy));
   return gitFileRowHtml(entry, ' data-group="' + group + '"', actions);
 }
 
 function sectionHtml(group, title, entries, collapsed, busy, always) {
   if (!always && !entries.length) return '';
   var actions = !entries.length ? '' : (group === 'staged'
-    ? iconButton(MINUS, 'Unstage all', 'unstage', group, '', busy)
+    ? iconButton(MINUS, t('git.unstageAll'), 'unstage', group, '', busy)
     : (group === 'conflicts'
-      ? iconButton(PLUS, 'Stage all resolved', 'stage', group, '', busy)
-      : iconButton(UNDO, 'Discard all', 'discard', group, '', busy)
-        + iconButton(PLUS, 'Stage all', 'stage', group, '', busy)));
+      ? iconButton(PLUS, t('git.stageAllResolved'), 'stage', group, '', busy)
+      : iconButton(UNDO, t('git.discardAll'), 'discard', group, '', busy)
+        + iconButton(PLUS, t('git.stageAll'), 'stage', group, '', busy)));
   return '<section class="git-section' + (collapsed ? ' collapsed' : '') + '" data-group="' + group + '">'
     + '<div class="git-section-header"><button class="git-section-toggle" type="button"'
     + ' aria-expanded="' + String(!collapsed) + '">' + CHEVRON
-    + '<span>' + title + '</span>' + (entries.length ? '<span class="git-count">' + entries.length + '</span>' : '')
+    + '<span>' + esc(title) + '</span>' + (entries.length ? '<span class="git-count">' + entries.length + '</span>' : '')
     + '</button><span class="git-section-actions">' + actions + '</span></div>'
     + '<div class="git-section-files">' + entries.map(function (entry) {
       return rowHtml(entry, group, busy);
@@ -88,9 +89,9 @@ export function renderGitStatus(content, snapshot, options) {
   content.innerHTML = (options.error
     ? '<div class="git-error">' + esc(options.error) + '</div>'
     : '')
-    + sectionHtml('conflicts', 'Merge Changes', groups.conflicts || [], options.collapsed?.has('conflicts'), options.busy, false)
-    + sectionHtml('staged', 'Staged Changes', groups.staged || [], options.collapsed?.has('staged'), options.busy, false)
-    + sectionHtml('changes', 'Changes', groups.changes || [], options.collapsed?.has('changes'), options.busy, true);
+    + sectionHtml('conflicts', t('git.mergeChanges'), groups.conflicts || [], options.collapsed?.has('conflicts'), options.busy, false)
+    + sectionHtml('staged', t('git.stagedChanges'), groups.staged || [], options.collapsed?.has('staged'), options.busy, false)
+    + sectionHtml('changes', t('git.changes'), groups.changes || [], options.collapsed?.has('changes'), options.busy, true);
   content.onclick = function (event) {
     var action = event.target.closest('.git-action');
     if (action && !action.disabled) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">Baton이 백그라운드에서 실행 중입니다</string>
+  <string name="push_status_channel">백그라운드</string>
+  <string name="push_alert_channel">세션 업데이트</string>
+  <string name="push_placeholder">Baton을 열어 이 업데이트를 확인하세요.</string>
+  <string name="push_done">완료</string>
+  <string name="push_needs_input">입력 필요</string>
+</resources>

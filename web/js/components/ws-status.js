@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { loadingSpinner } from './loading.js';
 import { RETRY_ICON_SVG } from './icons.js';
+import { t } from '../i18n/index.js';
 
 // Top-bar status slot: a spinner while reconnecting or while a Session's history is slow (6–12 s),
 // a retry button once its load failed.
@@ -20,14 +21,14 @@ export function updateWsStatusIndicator() {
       indicator = document.createElement('button');
       indicator.type = 'button';
       indicator.className = 'project-files-entry';
-      indicator.title = 'Retry';
-      indicator.setAttribute('aria-label', 'Retry');
+      indicator.title = t('common.retry');
+      indicator.setAttribute('aria-label', t('common.retry'));
       indicator.innerHTML = RETRY_ICON_SVG;
       indicator.onclick = function () { window.retrySessionHistory?.(); };
     } else {
       indicator = document.createElement('span');
       indicator.className = 'ws-reconnect-indicator';
-      var label = phase === 'slow' ? 'Loading' : 'Reconnecting';
+      var label = phase === 'slow' ? t('common.loading') : t('component.reconnecting');
       indicator.title = label;
       indicator.innerHTML = loadingSpinner({ size: 'small', label: label });
     }

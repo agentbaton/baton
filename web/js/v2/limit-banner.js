@@ -1,8 +1,7 @@
 // A banner for an account limit the relay closed this page's socket for (4429), with a Reconnect button when allowed.
-const TEXT = {
-  too_many_apps: 'This window was disconnected (too many open windows)',
-  monthly_limit: "This month's usage limit has been reached; it resets on the 1st",
-};
+import { t } from '../i18n/index.js';
+
+const TEXT = { too_many_apps: 'limit.tooManyApps', monthly_limit: 'limit.monthly' };
 let banner;
 
 export function showLimit(reason, onReconnect) {
@@ -11,10 +10,10 @@ export function showLimit(reason, onReconnect) {
   banner ||= document.createElement('div');
   banner.className = 'limit-banner';
   banner.setAttribute('role', 'alert');
-  banner.textContent = TEXT[reason] || 'Disconnected by the server';
+  banner.textContent = t(TEXT[reason] || 'limit.disconnected');
   if (reason !== 'monthly_limit') {
     const button = document.createElement('button');
-    button.textContent = 'Reconnect';
+    button.textContent = t('limit.reconnect');
     button.onclick = onReconnect;
     banner.append(button);
   }

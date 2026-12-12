@@ -5,7 +5,7 @@ export function getTheme() {
 }
 
 export function getThemePreference() {
-  return window.batonTheme?.preference?.() || 'dark';
+  return window.batonTheme?.preference?.() || 'system';
 }
 
 export function themeColor(token) {

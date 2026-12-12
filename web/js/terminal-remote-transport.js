@@ -1,4 +1,5 @@
 import { openStream } from './v2/direct-transport.js';
+import { t } from './i18n/index.js';
 
 // A terminal page's stream to its Bridge, on the App's one direct socket. Input carries
 // `clientSeq` and is sent again until acknowledged; output carries `eventSeq` and is put back in
@@ -35,10 +36,10 @@ export class RemoteTerminalSocket extends EventTarget {
 
   connect() {
     if (this.readyState !== WebSocket.CONNECTING) return;
-    if (!this.device || !this.projectHash) return this.fail('Sign in on the main page and select an online device.');
+    if (!this.device || !this.projectHash) return this.fail(t('terminal.signInRequired'));
     this.stream = openStream(this.device, 'terminal', this.terminalId, message => this.receive(message));
     this.readyState = WebSocket.OPEN;
-    this.readyTimeout = setTimeout(() => this.fail('Remote terminal timed out. Check that Bridge is online and updated.'), 15000);
+    this.readyTimeout = setTimeout(() => this.fail(t('terminal.timedOut'), false), 15000);
     this.resendTimer = setInterval(() => this.resend(), 500);
     this.dispatchEvent(new Event('open'));
   }
@@ -50,7 +51,7 @@ export class RemoteTerminalSocket extends EventTarget {
     const out = { ...message, clientSeq, ...(clientSeq ? {} : { projectHash: this.projectHash }) };
     const size = JSON.stringify(out).length;
     if (this.bufferedAmount + size > MAX_UNACKED_BYTES) {
-      return this.fail('Input queue full. Session stopped; input will not be replayed.');
+      return this.fail(t('terminal.inputQueueFull'));
     }
     this.unacked.set(clientSeq, { message: out, size, sentAt: Date.now() });
     this.stream.send(out);
@@ -73,15 +74,15 @@ export class RemoteTerminalSocket extends EventTarget {
       // The Bridge sends input acknowledgements on its next message when it has one.
       if (Number.isSafeInteger(message.ack) && message.type !== 'ack') this.deliver({ type: 'ack', clientSeq: message.ack });
       if (message.type === 'ack' && message.eventSeq === 0) {
-        if (!Number.isSafeInteger(message.clientSeq) || message.clientSeq < 1) throw new Error('Invalid input acknowledgment');
+        if (!Number.isSafeInteger(message.clientSeq) || message.clientSeq < 1) throw Object.assign(new Error(t('terminal.invalidAck')), { retry: false });
         return this.deliver(message);
       }
       if (message.type === 'error' && message.eventSeq === 0) return this.deliver(message);
-      if (!Number.isSafeInteger(message.eventSeq) || message.eventSeq < 1) throw new Error('Invalid output sequence');
+      if (!Number.isSafeInteger(message.eventSeq) || message.eventSeq < 1) throw Object.assign(new Error(t('terminal.invalidOutputSequence')), { retry: false });
       if (message.eventSeq < this.eventSeq || this.pending.has(message.eventSeq)) return;
       this.pending.set(message.eventSeq, message);
       this.pendingBytes += message.data?.length || 0;
-      if (message.eventSeq - this.eventSeq > 256 || this.pendingBytes > 2 * 1024 * 1024) throw new Error('Output reorder queue full');
+      if (message.eventSeq - this.eventSeq > 256 || this.pendingBytes > 2 * 1024 * 1024) throw new Error(t('terminal.reorderQueueFull'));
       while (this.pending.has(this.eventSeq)) {
         const next = this.pending.get(this.eventSeq);
         this.pending.delete(this.eventSeq++);
@@ -89,9 +90,9 @@ export class RemoteTerminalSocket extends EventTarget {
         this.deliver(next);
       }
       if (!this.pending.size) { clearTimeout(this.gapTimeout); this.gapTimeout = null; }
-      else if (!this.gapTimeout) this.gapTimeout = setTimeout(() => this.fail('Output missing. Reconnecting.'), GAP_MS);
+      else if (!this.gapTimeout) this.gapTimeout = setTimeout(() => this.fail(t('terminal.outputMissing')), GAP_MS);
     } catch (error) {
-      this.fail(error.message);
+      this.fail(error.message, error.retry);
     }
   }
 
@@ -106,7 +107,7 @@ export class RemoteTerminalSocket extends EventTarget {
       clearInterval(this.heartbeat);
       this.lastAckAt = Date.now();
       this.heartbeat = setInterval(() => {
-        if (Date.now() - this.lastAckAt > SILENT_MS) return this.fail('Bridge is not responding. Session stopped.');
+        if (Date.now() - this.lastAckAt > SILENT_MS) return this.fail(t('terminal.bridgeNotResponding'));
         this.send(JSON.stringify({ type: 'heartbeat' }));
       }, HEARTBEAT_MS);
     }
@@ -124,9 +125,10 @@ export class RemoteTerminalSocket extends EventTarget {
     this.unacked.clear();
   }
 
-  fail(message) {
+  // `retry` false: reconnecting cannot help (the page shows Retry instead).
+  fail(message, retry = true) {
     if (this.readyState >= WebSocket.CLOSING) return;
-    this.dispatchEvent(new MessageEvent('error', { data: message }));
+    this.dispatchEvent(Object.assign(new MessageEvent('error', { data: message }), { retry }));
     this.close();
   }
 

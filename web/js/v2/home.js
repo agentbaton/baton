@@ -4,6 +4,28 @@ import { state } from '../state.js';
 import { showToast } from '../components/toast.js';
 import { confirmDialog } from '../components/confirm-dialog.js';
 import { cachedOnlineDevices, connect, devices, request } from './direct-transport.js';
+import { LOCALES, getLocale, getSystemLocale, t } from '../i18n/index.js';
+import en from '../i18n/locales/en.js';
+
+// index.html's inline home renderer runs before modules: it uses t() once this module is loaded, and
+// for the next start's first paint the home.* strings saved here with what chose the language.
+function saveInlineStrings() {
+  const locale = getLocale();
+  LOCALES.find((entry) => entry.id === locale).load().then(({ default: dictionary }) => {
+    if (locale !== getLocale()) return;
+    const strings = {};
+    for (const key of Object.keys(en)) if (/^(home|status|time|common)\./.test(key)) strings[key] = dictionary[key] ?? en[key];
+    // The language source index.html checks: iOS reports the device's languages itself.
+    // The language "System" resolves to (the inline check resolves its own tag the same way).
+    const nav = getSystemLocale();
+    const record = JSON.stringify({ locale, strings, pref: localStorage.getItem('baton-locale') || '', nav });
+    if (localStorage.getItem('baton-home-i18n') !== record) localStorage.setItem('baton-home-i18n', record);
+  }).catch(() => {});
+}
+if (typeof window !== 'undefined') {
+  saveInlineStrings();
+  window.addEventListener('localechange', saveInlineStrings);
+}
 
 const CACHE_KEY = 'apeek_v2_home_devices';
 const PROJECT_LIMIT = 15;
@@ -78,7 +100,9 @@ async function load(publish) {
   const reportSilent = () => {
     const silent = finished.list.filter((device) => device.online && timedOut.has(device.deviceName))
       .map((device) => device.deviceDisplayName || device.deviceName);
-    if (silent.length && !state.appState.session) showToast((silent.length > 2 ? silent.length + ' devices' : silent.join(', ')) + ' not responding');
+    if (!silent.length || state.appState.session) return;
+    showToast(silent.length > 2 ? t('home.devicesNotResponding', { count: silent.length })
+      : t('home.deviceNotResponding', { names: Intl.ListFormat ? new Intl.ListFormat(getLocale()).format(silent) : silent.join(', ') }));
   };
   const answerFor = (name) => (fresh.get(name) || cache[name])?.answer;
   const merge = (list, reachable) => ({ active: mergeActive(list, answerFor, reachable), devices: mergeDevices(list, answerFor, reachable) });
@@ -109,8 +133,8 @@ async function load(publish) {
     throw error;
   }
   if (response.protocol !== 2) {
-    outdated ||= confirmDialog('Server update required', [['settings', 'Settings'], ['retry', 'Retry', true]], null,
-      'Run the install command again to update your Baton stack.')
+    outdated ||= confirmDialog(t('home.serverUpdateTitle'), [['settings', t('settings.title')], ['retry', t('common.retry'), true]], null,
+      t('home.serverUpdateDetail'))
       .then((choice) => { if (choice === 'retry') location.reload(); else location.href = 'setup.html'; });
     throw new Error('server_outdated');
   }

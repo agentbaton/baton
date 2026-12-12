@@ -1,4 +1,5 @@
 // CSV/TSV preview: RFC 4180 table, first row as header (like GitHub), rows added 2000 at a time.
+import { t } from '../i18n/index.js';
 const BATCH = 2000;
 const NUMBER = /^[-+]?(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d+)?(?:e[-+]?\d+)?%?$/i;
 
@@ -31,7 +32,7 @@ export function parseCsv(text, path, truncated) {
         const q = text.indexOf('"', i);
         // A cut file may end inside a quoted cell: drop that last record.
         if (q < 0 && truncated) return { rows };
-        if (q < 0) return { error: 'Unclosed quote on line ' + text.slice(0, start).split('\n').length + '.' };
+        if (q < 0) return { error: t('csv.unclosedQuote', { line: text.slice(0, start).split('\n').length }) };
         cell += text.slice(i, q);
         i = q + 1;
         if (text.charCodeAt(i) !== 34) break;

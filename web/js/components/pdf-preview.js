@@ -1,4 +1,5 @@
 import { MAX_SCALE, MIN_SCALE, attachPinchZoom } from './pdf-pinch.js';
+import { t } from '../i18n/index.js';
 
 const PDF_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174';
 let pdfModulesPromise;
@@ -10,7 +11,7 @@ function loadScript(url) {
     script.async = true;
     script.crossOrigin = 'anonymous';
     script.onload = resolve;
-    script.onerror = () => reject(new Error('Failed to load PDF viewer'));
+    script.onerror = () => reject(new Error(t('pdf.viewerLoadFailed')));
     document.head.appendChild(script);
   });
 }
@@ -18,7 +19,7 @@ function loadScript(url) {
 function loadPdfModules() {
   if (!pdfModulesPromise) pdfModulesPromise = (async () => {
     const cssPromise = fetch(`${PDF_CDN}/web/pdf_viewer.css`).then(async response => {
-      if (!response.ok) throw new Error('Failed to load PDF styles');
+      if (!response.ok) throw new Error(t('pdf.stylesLoadFailed'));
       return (await response.text()).replace(
         /url\((["']?)images\//g,
         (_, quote) => `url(${quote}${PDF_CDN}/web/images/`,
@@ -27,7 +28,7 @@ function loadPdfModules() {
     const scriptsPromise = (async () => {
       await loadScript(`${PDF_CDN}/build/pdf.min.js`);
       const pdfjs = globalThis.pdfjsLib;
-      if (!pdfjs) throw new Error('PDF viewer is unavailable');
+      if (!pdfjs) throw new Error(t('pdf.viewerUnavailable'));
       pdfjs.GlobalWorkerOptions.workerSrc = `${PDF_CDN}/build/pdf.worker.min.js`;
       const worker = new pdfjs.PDFWorker({ name: 'baton-pdf' });
       await Promise.all([loadScript(`${PDF_CDN}/web/pdf_viewer.js`), worker.promise]);
@@ -36,7 +37,7 @@ function loadPdfModules() {
     const [css, worker] = await Promise.all([cssPromise, scriptsPromise]);
     const pdfjs = globalThis.pdfjsLib;
     const pdfjsViewer = globalThis.pdfjsViewer;
-    if (!pdfjs || !pdfjsViewer) throw new Error('PDF viewer is unavailable');
+    if (!pdfjs || !pdfjsViewer) throw new Error(t('pdf.viewerUnavailable'));
     return { pdfjs, pdfjsViewer, css, worker };
   })().catch(error => { pdfModulesPromise = null; throw error; });
   return pdfModulesPromise;
@@ -75,7 +76,7 @@ async function fetchPdfRange(url, begin, end, signal, cacheKey) {
     headers: { Range: `bytes=${begin}-${end - 1}` },
     signal,
   });
-  if (response && response.status !== 200 && response.status !== 206) throw new Error(`PDF download failed (${response.status})`);
+  if (response && response.status !== 200 && response.status !== 206) throw new Error(t('pdf.downloadFailed', { status: response.status }));
   const result = response ? { bytes: new Uint8Array(await response.arrayBuffer()), partial: response.status === 206 }
     : { bytes: await url(begin, end), partial: true };
   if (id && result.bytes.length <= RANGE_CACHE_LIMIT) {
@@ -129,12 +130,12 @@ export async function mountPdfPreview(body, url, size, signal, cacheKey, { data,
     .pdf-controls button:focus-visible { outline: 2px solid var(--accent); }
   </style>
   <div class="pdf-surface">
-    <div class="pdf-container" tabindex="0" aria-label="PDF pages. Press Enter to toggle zoom controls"><div class="pdfViewer"></div></div>
-    ${previousLoading ? '' : '<div class="pdf-loading" role="status" aria-label="Loading PDF page"><span class="pdf-loading-indicator">Loading PDF…</span></div>'}
-    <div class="pdf-controls" aria-label="PDF zoom" hidden>
-      <button type="button" data-action="out" aria-label="Zoom out">−</button>
-      <button type="button" data-action="fit" aria-label="Fit page width">Fit</button>
-      <button type="button" data-action="in" aria-label="Zoom in">+</button>
+    <div class="pdf-container" tabindex="0" aria-label="${t('pdf.pagesLabel')}"><div class="pdfViewer"></div></div>
+    ${previousLoading ? '' : '<div class="pdf-loading" role="status" aria-label="' + t('pdf.loadingPage') + '"><span class="pdf-loading-indicator">' + t('pdf.loading') + '</span></div>'}
+    <div class="pdf-controls" aria-label="${t('pdf.zoom')}" hidden>
+      <button type="button" data-action="out" aria-label="${t('pdf.zoomOut')}">−</button>
+      <button type="button" data-action="fit" aria-label="${t('pdf.fitWidth')}">${t('pdf.fit')}</button>
+      <button type="button" data-action="in" aria-label="${t('pdf.zoomIn')}">+</button>
     </div>
   </div>`;
   if (previousLoading) {

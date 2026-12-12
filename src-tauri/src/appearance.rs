@@ -17,7 +17,7 @@ impl Default for Appearance {
   fn default() -> Self {
     Self {
       mode: "dark".into(),
-      preference: "dark".into(),
+      preference: "system".into(),
       canvas: "#0d1117".into(),
       surface: "#161b22".into(),
       strip: "#010409".into(),

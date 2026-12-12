@@ -8,6 +8,7 @@ import {
   FOLDER_ICON_SVG,
   TERMINAL_ICON_SVG,
 } from '../../web/js/components/icons.js';
+import en from '../../web/js/i18n/locales/en.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -27,7 +28,8 @@ test('project icons use shared rounded outlines and consistent toolbar sizing', 
   assert.ok(html.includes('<g class="recent-folder-closed">' + FOLDER_ICON_SVG.match(/<path.*(?=<\/svg>)/)[0] + '</g>'));
   assert.match(html, /M3 18 6 10\.5Q6\.6 9 8 9h11q2 0 2 2/);
   assert.match(app, /FOLDER_ICON_SVG/);
-  assert.match(app, /title="Terminal">' \+ TERMINAL_ICON_SVG/);
+  assert.match(app, /title="' \+ esc\(t\('common\.terminal'\)\) \+ '">' \+ TERMINAL_ICON_SVG/);
+  assert.equal(en['common.terminal'], 'Terminal');
   assert.match(browser, /fileIconHtml\(entry\.name\)/);
   assert.match(
     app,

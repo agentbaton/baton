@@ -1,6 +1,7 @@
 import { backButtonHtml } from '../components/back-button.js';
 import { setBreadcrumbItemsLoading } from '../components/breadcrumb.js';
 import { GIT_BRANCH_ICON_SVG } from '../components/icons.js';
+import { t } from '../i18n/index.js';
 
 var page;
 var content;
@@ -43,7 +44,7 @@ function ensurePage() {
     + backButtonHtml({ className: 'git-status-back' })
     + '<div class="git-status-heading">'
     + '<button class="path-breadcrumb-item git-status-project" type="button"'
-    + ' aria-label="Refresh Git changes"></button>'
+    + ' aria-label="' + t('git.refreshChanges').replace(/"/g, '&quot;') + '"></button>'
     + '<span class="git-status-branch" hidden><span class="path-breadcrumb-separator">›</span>'
     + GIT_BRANCH_ICON_SVG + '<span class="git-status-branch-name"></span>'
     + '<span class="git-status-sync"></span></span></div></div>'
@@ -107,7 +108,7 @@ export function closeGitPage() {
 
 export function renderGitHeader(projectName, repository) {
   ensurePage();
-  projectLabel.textContent = projectName || 'Project';
+  projectLabel.textContent = projectName || t('project.defaultName');
   branchLabel.hidden = !repository;
   if (!repository) return;
   var name = repository.detached
