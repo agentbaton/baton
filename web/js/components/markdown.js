@@ -343,9 +343,9 @@
       if (!path) return m;
       var line = hash.replace(/L/g, '').replace(',', '-');
       if (/\/$/.test(path)) return localPathLink('span', label, path, '', 'dir');
-      var safe = path.replace(/'/g, "\\'");
-      var base = (path.split('/').pop() || path).replace(/'/g, "\\'");
-      return '<span class="file-link" onclick="openFile(\'' + safe + '\',\'' + base + '\',\'' + line + '\')">' + label + '</span>';
+      // Decoded paths may hold quotes or markup: they travel only as escaped data attributes.
+      return '<span class="file-link" data-path="' + attr(path) + '" data-name="' + attr(path.split('/').pop() || path)
+        + '" data-line="' + attr(line) + '" onclick="openFile(this.dataset.path,this.dataset.name,this.dataset.line)">' + label + '</span>';
     });
   }
 

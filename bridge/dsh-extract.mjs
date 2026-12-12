@@ -16,6 +16,15 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefin
 export function mapTool(name, args) {
   let a = args;
   if (typeof a !== 'object' || !a) try { a = JSON.parse(String(a || '{}')); } catch { a = { raw: String(a) }; }
+  const tool = mapArgs(name, a);
+  // Every tool keeps an escalation request (apply_patch takes one too): no session grant may answer it.
+  if (a.sandbox_permissions && a.sandbox_permissions !== 'use_default' && tool.input && !tool.input.sandbox_permissions) {
+    tool.input = { ...tool.input, sandbox_permissions: 'require_escalated', justification: a.justification || '' };
+  }
+  return tool;
+}
+
+function mapArgs(name, a) {
   const elevated = a.sandbox_permissions && a.sandbox_permissions !== 'use_default'
     ? { sandbox_permissions: 'require_escalated', justification: a.justification || '' } : {};
   switch (name) {

@@ -1792,3 +1792,12 @@ test('Codex realtime order keeps a streamed background Ran at its start', () => 
   assert.deepEqual(order(false), ['wait', 'run']);
   assert.deepEqual(order(true), ['run', 'wait']);
 });
+
+test('a tool file path stays inside its attributes', () => {
+  const host = document.createElement('div');
+  const path = '/tmp/a" onanimationstart="alert(1)\'\\';
+  host.innerHTML = window.renderToolNode({ type: 'tool_use', id: 'r1', name: 'Read', input: { file_path: path } }, null, 'claude');
+  const link = host.querySelector('.file-link');
+  assert.equal(link.getAttribute('onanimationstart'), null);
+  assert.equal(link.dataset.path, path);
+});

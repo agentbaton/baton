@@ -260,8 +260,10 @@ class DshInteraction {
   approval(s, method, params) {
     if (method !== 'session/request_permission') throw Object.assign(new Error(`${method} not supported`), { code: -32601 });
     const callId = params.toolCall?.toolCallId;
-    const t = s.tools.get(callId) || mapTool(params.toolCall?.title, params.toolCall?.rawInput || {});
-    const rule = sessionRule(t);
+    const asked = mapTool(params.toolCall?.title, params.toolCall?.rawInput || {});
+    const t = s.tools.get(callId) || asked;
+    // An escalated (out-of-sandbox) request is always asked: no session grant covers it.
+    const rule = t.input?.sandbox_permissions || asked.input?.sandbox_permissions ? null : sessionRule(t);
     const grant = rule && (rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName);
     const option = (allow) => ({ outcome: { outcome: 'selected', optionId: (params.options || [])
       .find((o) => String(o.kind || o.optionId).startsWith(allow ? 'allow' : 'reject'))?.optionId || (allow ? 'allow-once' : 'reject-once') } });

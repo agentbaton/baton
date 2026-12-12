@@ -10,6 +10,7 @@ import { runtimeInfo } from '../runtimes.js';
   function esc(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
+  function attr(str) { return esc(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
   function fmtTime(ts) {
     return ts ? new Date(ts).toLocaleTimeString() : '';
@@ -91,8 +92,7 @@ import { runtimeInfo } from '../runtimes.js';
       <span class="${iconClass}">${icon}</span><span class="file-badge-name">${esc(title)}</span>
     </div>`;
     if (filePath) {
-      const safe = filePath.replace(/'/g, "\\'");
-      return badge(`openFile('${safe}','${esc(title).replace(/'/g, "\\'")}')`);
+      return badge(`openFile(this.dataset.path,this.dataset.name)" data-path="${attr(filePath)}" data-name="${attr(title)}`);
     }
     const id = 'doc-' + Math.random().toString(36).slice(2, 8);
     return badge(`var b=document.getElementById('${id}');b.style.display=b.style.display==='block'?'none':'block'`)
@@ -166,15 +166,15 @@ import { runtimeInfo } from '../runtimes.js';
       badges.push(fileBadge(d.title, content));
     });
     images.forEach(b => {
-      badges.push(`<div class="img-placeholder" data-key="${esc(b.key)}"><svg class="img-spinner" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(var(--spinner-rgb), 0.15)" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--text-secondary)" stroke-width="3" stroke-dasharray="80" stroke-dashoffset="60" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="1s" repeatCount="indefinite"/></circle></svg></div>`);
+      badges.push(`<div class="img-placeholder" data-key="${attr(b.key)}"><svg class="img-spinner" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(var(--spinner-rgb), 0.15)" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--text-secondary)" stroke-width="3" stroke-dasharray="80" stroke-dashoffset="60" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="1s" repeatCount="indefinite"/></circle></svg></div>`);
     });
     mdImages.forEach(imgPath => {
       // Extract image key: from "baton-bridge:key" or filename from absolute path
       const cbMatch = imgPath.match(/baton-bridge:(.+)/);
       const key = cbMatch ? cbMatch[1] : imgPath.split(/[\\/]/).pop();
       if (key && key.match(/\.(jpg|png|jpeg)$/i)) {
-        const local = cbMatch ? '' : ` data-local="${esc(imgPath)}"`;
-        badges.push(`<div class="img-placeholder" data-key="${esc(key)}"${local}><svg class="img-spinner" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(var(--spinner-rgb), 0.15)" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--text-secondary)" stroke-width="3" stroke-dasharray="80" stroke-dashoffset="60" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="1s" repeatCount="indefinite"/></circle></svg></div>`);
+        const local = cbMatch ? '' : ` data-local="${attr(imgPath)}"`;
+        badges.push(`<div class="img-placeholder" data-key="${attr(key)}"${local}><svg class="img-spinner" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(var(--spinner-rgb), 0.15)" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--text-secondary)" stroke-width="3" stroke-dasharray="80" stroke-dashoffset="60" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="1s" repeatCount="indefinite"/></circle></svg></div>`);
       }
     });
     const attachHtml = badges.length ? `<div class="msg-attachments">${badges.join('')}</div>` : '';
@@ -193,7 +193,7 @@ import { runtimeInfo } from '../runtimes.js';
       const gist = window.agentThreadTitle?.(session) || reply.split('\n').map((line) => line.replace(/[`*_#>|]/g, '').trim()).find(Boolean) || '';
       displayHtml = `<div class="agent-wake-head"><span class="tool-detail-chevron" aria-hidden="true">&#8250;</span>`
         + `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${label} finished</span>`
-        + `<span class="agent-wake-gist" data-session="${esc(session)}">${esc(gist)}</span>`
+        + `<span class="agent-wake-gist" data-session="${attr(session)}">${esc(gist)}</span>`
         + `<button type="button" class="agent-call-open" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openLinkedSession(${esc(JSON.stringify(session)).replace(/"/g, '&quot;')})" title="Open the ${label} session">Open ›</button></div>`
         + `<div class="assistant-text agent-call-md">${window.renderAssistantText ? window.renderAssistantText(reply) : esc(reply)}</div>`; // the other agent's reply: its Markdown
       extraClass = `${extraClass || ''} agent-wake`.trim();

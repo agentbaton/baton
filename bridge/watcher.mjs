@@ -311,7 +311,12 @@ async function readClaudeFile(config, filename, sessionId, enqueue, ended) {
     const text = line(i);
     if (!text.trim()) { lastParsedLine = i + 1; continue; }
     let raw;
-    try { raw = JSON.parse(text); } catch { break; }
+    try { raw = JSON.parse(text); } catch {
+      // Only the last line may still be in progress; a bad line with lines after it is skipped.
+      if (i === count - 1) break;
+      lastParsedLine = i + 1;
+      continue;
+    }
     lastParsedLine = i + 1;
     enqueueEndedSubagent(raw, sessionId, path.join(path.dirname(filename), sessionId, 'subagents'), (...a) => ended.push(a));
 
@@ -412,7 +417,11 @@ async function readAndSendSubagent(config, filename, filePath, sessionId, enqueu
       continue;
     }
     let raw;
-    try { raw = JSON.parse(text); } catch { break; }
+    try { raw = JSON.parse(text); } catch {
+      if (i === count - 1) break;
+      lastParsedLine = i + 1;
+      continue;
+    }
     lastParsedLine = i + 1;
     if (rootId) enqueueEndedSubagent(raw, rootId, path.dirname(filename), enqueue);
     const status = statusFromEntry(raw);
