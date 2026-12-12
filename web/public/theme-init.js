@@ -28,8 +28,9 @@
   if (!valid(initial)) {
     var signedIn = false;
     try { signedIn = !!localStorage.getItem('_ak'); } catch (_) {}
+    // Saved either way: a new user who then signs in is not mistaken for one from before 2.0.4.
     initial = signedIn ? 'dark' : 'system';
-    if (signedIn) { try { localStorage.setItem(key, 'dark'); } catch (_) {} }
+    try { localStorage.setItem(key, initial); } catch (_) {}
   }
   window.batonTheme = {
     preference: function () { return preference; },
