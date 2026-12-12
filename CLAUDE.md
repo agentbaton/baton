@@ -411,6 +411,10 @@ Done:
   (stale-while-revalidate). Checkout / Stash & Switch / Pull are deferred. Details: `docs/git-history-design.md`.
 
 ### Mobile Notifications: COMPLETE
+- App Store review (iOS App only, `review-prompt.js` → `batonReview` → `SKStoreReviewController`): after the reply to the
+  30th, 40th and 50th message sent from the App (own counter in `baton-review`), 3 days apart, never within 3 days of
+  a star prompt, skipped while the composer has text or a prompt/star card shows; no pre-prompt (Apple forbids gating).
+  Web `index.html` / `landing.html` carry the Smart App Banner (`apple-itunes-app`, Apple ID 6801868004).
 - Finished runs and `needs_input` alert as **project · session** + summary; tapping opens the session.
   One Settings switch (default on). Local `tauri-plugin-push`: iOS registers with APNs;
   Android runs a foreground service ("Baton is running in the background") polling the event

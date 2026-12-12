@@ -16,6 +16,7 @@
 		7E6E0CECF1DAAE679DC11FA0 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 68FBBA7CC3D85010B6ED3AEE /* QuartzCore.framework */; };
 		A46E7509D17C4AA5E25F666D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BD620A7FB8555F7A97A5142D /* Metal.framework */; };
 		AFB766527AA32465A70713BE /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 16CF4C723507481915BCDA5D /* assets */; };
+		F645B8C77F87C294F1BBB3FA /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DAB29E403B9BA569D0987FF7 /* StoreKit.framework */; };
 		B11DF5EA4F8F5C9412836125 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CFE3EC88DB96407255D3AAF8 /* WebKit.framework */; };
 		C172291577067079A9E36E43 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1A597C571E5260F664FF14D /* CoreGraphics.framework */; };
 		D5CEFBC845B16311A1E6A004 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = FED35A802561E14F21EB20E9 /* LaunchScreen.storyboard */; };
@@ -65,6 +66,7 @@
 		C0CBF41BB32B0C5FAC111825 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		CD8ADAB5909C4A50162C8FB4 /* baton_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = baton_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CF0FF78280526A7689FDA40E /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		DAB29E403B9BA569D0987FF7 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		CFE3EC88DB96407255D3AAF8 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		D1A597C571E5260F664FF14D /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		7DDC4BE6BE6BE5E7E9E335C3 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -102,6 +104,7 @@
 				492A577608E751D7BE0262A5 /* MetalKit.framework in Frameworks */,
 				7E6E0CECF1DAAE679DC11FA0 /* QuartzCore.framework in Frameworks */,
 				1B99514504C31609CB090A98 /* Security.framework in Frameworks */,
+				F645B8C77F87C294F1BBB3FA /* StoreKit.framework in Frameworks */,
 				6D09734182D7BE758939890E /* UIKit.framework in Frameworks */,
 				B11DF5EA4F8F5C9412836125 /* WebKit.framework in Frameworks */,
 			);
@@ -133,6 +136,7 @@
 				A54811B2B6C308FA22B388F1 /* MetalKit.framework */,
 				68FBBA7CC3D85010B6ED3AEE /* QuartzCore.framework */,
 				053E2FAA128305166F1F9F7C /* Security.framework */,
+				DAB29E403B9BA569D0987FF7 /* StoreKit.framework */,
 				61378BA66E288276E8A10955 /* UIKit.framework */,
 				CFE3EC88DB96407255D3AAF8 /* WebKit.framework */,
 			);
