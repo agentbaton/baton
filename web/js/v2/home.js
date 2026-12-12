@@ -4,7 +4,7 @@ import { state } from '../state.js';
 import { showToast } from '../components/toast.js';
 import { confirmDialog } from '../components/confirm-dialog.js';
 import { cachedOnlineDevices, connect, devices, request } from './direct-transport.js';
-import { LOCALES, getLocale, t } from '../i18n/index.js';
+import { LOCALES, getLocale, getSystemLocale, t } from '../i18n/index.js';
 import en from '../i18n/locales/en.js';
 
 // index.html's inline home renderer runs before modules: it uses t() once this module is loaded, and
@@ -16,10 +16,8 @@ function saveInlineStrings() {
     const strings = {};
     for (const key of Object.keys(en)) if (/^(home|status|time|common)\./.test(key)) strings[key] = dictionary[key] ?? en[key];
     // The language source index.html checks: iOS reports the device's languages itself.
-    let answered = null;
-    try { answered = JSON.parse(sessionStorage.getItem('baton-system-languages') || 'null'); } catch (_) {}
-    const system = Array.isArray(answered) ? answered : window.__BATON_SYSTEM_LANGUAGES__;
-    const nav = system?.[0] || (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    // The language "System" resolves to (the inline check resolves its own tag the same way).
+    const nav = getSystemLocale();
     const record = JSON.stringify({ locale, strings, pref: localStorage.getItem('baton-locale') || '', nav });
     if (localStorage.getItem('baton-home-i18n') !== record) localStorage.setItem('baton-home-i18n', record);
   }).catch(() => {});

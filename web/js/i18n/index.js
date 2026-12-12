@@ -70,6 +70,7 @@ else { locale = 'en'; plurals = new Intl.PluralRules(locale); }
 if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = locale;
 
 export function getLocale() { return locale; }
+export function getSystemLocale() { return systemLocale(); }
 
 // For classic scripts (index.html's inline home renderer; markdown.js and mermaid.js, which tests load with eval).
 if (hasWindow) window.__i18n = { t: (key, params) => t(key, params), get locale() { return locale; } };
