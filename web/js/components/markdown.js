@@ -1,4 +1,5 @@
 // Markdown rendering via marked.js + highlight.js
+var t = function (key, params) { return window.__i18n ? window.__i18n.t(key, params) : key; }; // classic script: no import
 (function () {
   marked.setOptions({ breaks: true, gfm: true });
 
@@ -43,7 +44,7 @@
     return '<span class="img-placeholder markdown-image"'
       + (key ? ' data-key="' + attr(key[1]) : ' data-path="' + attr(filePath))
       + '" data-alt="' + (text || '') + '"' + (title ? ' title="' + title + '"' : '')
-      + '>' + (window.loadingSpinner?.({ label: 'Loading image' }) || '') + '</span>';
+      + '>' + (window.loadingSpinner?.({ label: t('image.loading') }) || '') + '</span>';
   }
 
   function standaloneJson(text) {
@@ -74,20 +75,20 @@
   function reviewMarkdown(review) {
     if (!review || Array.isArray(review) || !Array.isArray(review.findings)
       || !Object.prototype.hasOwnProperty.call(review, 'overall_correctness')) return '';
-    var lines = ['## Review result'];
-    if (review.overall_correctness) lines.push('**Result:** ' + review.overall_correctness);
+    var lines = ['## ' + t('markdown.reviewResult')];
+    if (review.overall_correctness) lines.push('**' + t('markdown.reviewResultLabel') + '** ' + review.overall_correctness);
     var overallConfidence = percent(review.overall_confidence_score);
-    if (overallConfidence) lines.push('**Confidence:** ' + overallConfidence);
+    if (overallConfidence) lines.push('**' + t('markdown.reviewConfidenceLabel') + '** ' + overallConfidence);
     if (review.overall_explanation) lines.push('', String(review.overall_explanation));
     review.findings.forEach(function (finding, index) {
-      lines.push('', '### ' + (finding.title || ('Finding ' + (index + 1))));
+      lines.push('', '### ' + (finding.title || t('markdown.reviewFinding', { n: index + 1 })));
       var details = [];
-      if (Number.isFinite(finding.priority)) details.push('Priority: P' + finding.priority);
+      if (Number.isFinite(finding.priority)) details.push(t('markdown.reviewPriority', { priority: finding.priority }));
       var findingConfidence = percent(finding.confidence_score);
-      if (findingConfidence) details.push('Confidence: ' + findingConfidence);
+      if (findingConfidence) details.push(t('markdown.reviewConfidence', { value: findingConfidence }));
       if (details.length) lines.push(details.join(' | '));
       var location = locationMarkdown(finding.code_location);
-      if (location) lines.push('**Location:** ' + location);
+      if (location) lines.push('**' + t('markdown.reviewLocationLabel') + '** ' + location);
       if (finding.body) lines.push('', String(finding.body));
     });
     return lines.join('\n');
@@ -123,15 +124,15 @@
   // Inner HTML of a .mermaid-block, shared by walkTokens + the streaming reconciler (identical structure).
   window.mermaidInnerHtml = function (code) {
     return '<div class="mermaid-head">'
-      + '<button class="mermaid-tab active" onclick="toggleMermaidView(this,\'diagram\')">diagram</button>'
-      + '<button class="mermaid-tab" onclick="toggleMermaidView(this,\'code\')">code</button>'
+      + '<button class="mermaid-tab active" data-mode="diagram" onclick="toggleMermaidView(this,\'diagram\')">' + t('mermaid.diagram') + '</button>'
+      + '<button class="mermaid-tab" data-mode="code" onclick="toggleMermaidView(this,\'code\')">' + t('mermaid.code') + '</button>'
       + (window.copyButtonHtml?.('mermaid') || '')
-      + '<button class="mermaid-zoom" title="Fullscreen" onclick="openMermaidFullscreen(this)" aria-label="Fullscreen">'
+      + '<button class="mermaid-zoom" title="' + t('mermaid.fullscreen') + '" onclick="openMermaidFullscreen(this)" aria-label="' + t('mermaid.fullscreen') + '">'
       + '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>'
       + '</button>'
       + '</div>'
       + '<div class="mermaid-src" hidden>' + escHtml(code) + '</div>'
-      + '<div class="mermaid-svg" role="button" tabindex="0" aria-label="Fullscreen diagram"'
+      + '<div class="mermaid-svg" role="button" tabindex="0" aria-label="' + t('mermaid.fullscreenDiagram') + '"'
       + ' onclick="openMermaidFullscreen(this)"'
       + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openMermaidFullscreen(this)}"></div>'
       + '<pre class="mermaid-code"><code class="hljs">' + mermaidCodeHtml(code) + '</code></pre>';
@@ -234,7 +235,7 @@
   window.visualizationHtml = function (filePath, inline) {
     var safePath = escHtml(filePath).replace(/"/g, '&quot;');
     return '<span class="codex-visualization" data-visualization-' + (inline ? 'html' : 'path') + '="' + safePath + '">'
-      + '<span class="visualization-status">' + (window.loadingSpinner?.({ label: 'Loading preview' }) || '') + '</span>'
+      + '<span class="visualization-status">' + (window.loadingSpinner?.({ label: t('viewer.loadingPreview') }) || '') + '</span>'
       + '</span>';
   };
 
@@ -439,7 +440,7 @@
 
   // Shared by chat and sanitized project documents.
   window.decorateMarkdown = function (root) {
-    var alerts = { NOTE: 'Note', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Warning', CAUTION: 'Caution' };
+    var alerts = { NOTE: t('markdown.alertNote'), TIP: t('markdown.alertTip'), IMPORTANT: t('markdown.alertImportant'), WARNING: t('markdown.alertWarning'), CAUTION: t('markdown.alertCaution') };
     root.querySelectorAll('blockquote').forEach(function (quote) {
       var first = quote.firstElementChild;
       var text = first?.tagName === 'P' ? first.firstChild : null;

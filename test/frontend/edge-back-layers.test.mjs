@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import en from '../../web/js/i18n/locales/en.js';
 
 test('file source and previews reuse the shared native edge-back layer', () => {
   const edgeBack = readFileSync(new URL('../../web/js/edge-back.js', import.meta.url), 'utf8');
@@ -16,7 +17,8 @@ test('file source and previews reuse the shared native edge-back layer', () => {
   assert.match(viewer, /function openFile[\s\S]*_edgeBack\.activate\(\)/);
   assert.match(viewer, /function closeFileViewer\(options\) \{[\s\S]*?_edgeBack\.deactivate\(\)/);
   assert.match(viewer, /function setFileViewMode\(mode\)/);
-  assert.match(viewer, /loadingSpinner\(\{ label: 'Loading file' \}\)/);
+  assert.match(viewer, /loadingSpinner\(\{ label: t\('viewer\.loadingFile'\) \}\)/);
+  assert.equal(en['viewer.loadingFile'], 'Loading file');
   assert.doesNotMatch(viewer, /file-loading[^]*class="spinner"/);
   assert.doesNotMatch(viewer, /_edgeBack\.deactivate\(\)[\s\S]*function setFileViewMode/);
 });

@@ -12,7 +12,7 @@ const CANVAS_LIGHT: string = '#FFFFFF';
 
 export class Appearance {
   mode: string = 'dark';
-  preference: string = 'dark';
+  preference: string = 'system';
   canvas: string = CANVAS_DARK;
 }
 
@@ -42,7 +42,7 @@ export class ThemeBridge {
       saved.preference = store.getSync('preference', saved.preference) as string;
       saved.canvas = store.getSync('canvas', saved.canvas) as string;
     } catch (e) {
-      // First launch, or unreadable: keep the dark default.
+      // First launch, or unreadable: follow the system.
     }
     return saved;
   }

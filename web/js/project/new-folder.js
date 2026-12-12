@@ -1,5 +1,10 @@
 import { showCenteredModal, hideCenteredModal } from '../components/modal-viewport.js';
 import { setButtonLoading } from '../components/loading.js';
+import { t } from '../i18n/index.js';
+
+function escapeHtml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 
 // Asks for a folder name; `create(name)` makes it and throws to show its error in the dialog.
 export function openNewFolderDialog(create) {
@@ -10,12 +15,12 @@ export function openNewFolderDialog(create) {
   overlay.className = 'modal-overlay';
   overlay.style.zIndex = '1500';
   overlay.innerHTML = '<form class="modal-box" role="dialog" aria-modal="true" aria-labelledby="newFolderTitle">'
-    + '<h2 class="modal-title" id="newFolderTitle">New Folder</h2>'
+    + '<h2 class="modal-title" id="newFolderTitle">' + escapeHtml(t('files.newFolder')) + '</h2>'
     + '<input class="modal-input" type="text" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false"'
-    + ' aria-label="Folder name" value="untitled folder">'
+    + ' aria-label="' + escapeHtml(t('files.folderName')) + '" value="' + escapeHtml(t('files.untitledFolder')) + '">'
     + '<div class="modal-error" role="alert"></div>'
-    + '<div class="modal-actions"><button type="button" class="modal-btn cancel">Cancel</button>'
-    + '<button type="submit" class="modal-btn confirm">Create</button></div></form>';
+    + '<div class="modal-actions"><button type="button" class="modal-btn cancel">' + escapeHtml(t('common.cancel')) + '</button>'
+    + '<button type="submit" class="modal-btn confirm">' + escapeHtml(t('common.create')) + '</button></div></form>';
   const input = overlay.querySelector('input');
   const confirm = overlay.querySelector('.confirm');
   const cancel = overlay.querySelector('.cancel');
@@ -42,13 +47,13 @@ export function openNewFolderDialog(create) {
     if (busy || !name) return;
     busy = true;
     input.disabled = cancel.disabled = confirm.disabled = true;
-    setButtonLoading(confirm, 'Creating');
+    setButtonLoading(confirm, t('common.creating'));
     try {
       await create(name);
       busy = false;
       close();
     } catch (failure) {
-      error.textContent = failure.message || 'Could not create the folder.';
+      error.textContent = failure.message || t('files.createFolderFailed');
     } finally {
       busy = false;
       input.disabled = cancel.disabled = false;

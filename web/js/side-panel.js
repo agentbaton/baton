@@ -2,6 +2,7 @@ import { EMBED, state } from './state.js';
 import { previewNativeAvailable } from './native-shell.js';
 import { nativeTabsPlatform } from './macos-tabs.js';
 import { layoutPixels } from './page-zoom.js';
+import { t } from './i18n/index.js';
 import '../css/side-panel.css';
 
 // Large windows dock the full-screen tool pages to the right of a device's pages
@@ -18,8 +19,7 @@ const PANELS = {
 const ENTRY_PANELS = [
   ['.project-terminal-entry', 'projectTerminalPage'],
   ['.git-status-entry', 'gitStatusPage'],
-  ['.project-files-entry[aria-label="Project files"]', 'projectFilesPage'],
-  ['.project-files-entry[aria-label="Home files"]', 'projectFilesPage'],
+  ['.project-files-entry[data-files-entry]', 'projectFilesPage'],
 ];
 const RATIO_KEY = 'baton-side-panel-ratio';
 const LAST_TOOL_KEY = 'baton-side-panel-tool:';
@@ -81,12 +81,12 @@ function openLinkedPanel(root, url) {
   if (!page) {
     page = document.createElement('section');
     page.id = 'linkedSessionPage';
-    page.setAttribute('aria-label', 'Agent Session');
+    page.setAttribute('aria-label', t('sidePanel.agentSession'));
   }
   page.dataset.root = root;
   // A new frame each time: changing only the hash would not reload it, and a navigation would add history entries.
   const frame = document.createElement('iframe');
-  frame.title = 'Agent Session';
+  frame.title = t('sidePanel.agentSession');
   frame.allow = 'clipboard-read; clipboard-write; fullscreen; microphone';
   frame.src = url;
   // Each document in the frame (it replaces itself per step) learns the maximize state and the insets.
@@ -153,7 +153,7 @@ function ensureToggle(el) {
     const close = header.querySelector('[data-browser-action="close"]');
     header.insertBefore(button, close || null);
   }
-  const label = maximized ? 'Restore side panel' : 'Expand panel';
+  const label = maximized ? t('sidePanel.restore') : t('sidePanel.expand');
   if (button.title !== label) {
     button.title = label;
     button.setAttribute('aria-label', label);

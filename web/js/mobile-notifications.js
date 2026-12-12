@@ -1,5 +1,6 @@
 import { EMBED, state } from './state.js';
 import { showToast } from './components/toast.js';
+import { t } from './i18n/index.js';
 import { dismissInAppNotifications, showInAppNotification } from './components/inapp-notification.js';
 import { devices, notifyKey, onPush, openAlert, request } from './v2/direct-transport.js';
 import { openSessionInTab, setNativeTabSession } from './macos-tabs.js';
@@ -63,7 +64,7 @@ async function openNotification(event) {
   if (!validTarget(event)) return;
   // In-app alerts carry no accountId: they came over this account's own socket.
   if (event.accountId && event.accountId !== config.accountId) {
-    showToast('This notification belongs to another account.');
+    showToast(t('notifications.otherAccount'));
   } else if (typeof window.openNotificationSession === 'function') {
     await window.openNotificationSession(event);
   } else {
@@ -77,7 +78,7 @@ function goToIndex(event) {
 }
 
 async function enableIos(prompt) {
-  if (!config.ios) return setStatus('iOS push is not configured on this server.');
+  if (!config.ios) return setStatus(t('notifications.iosUnconfigured'));
   // The notification extension reads these to fetch each alert's text.
   const result = await invoke('plugin:push|register', { server: state.SERVER, apiKey: state.KEY, notifyKey: await notifyKey(), prompt });
   if (!result.granted || !enabled() || !state.KEY) return result;
@@ -121,7 +122,7 @@ export async function unregisterMobileNotifications() {
     keepalive: true,
   });
   if (!response.ok && response.status !== 401 && response.status !== 403) {
-    throw new Error('Could not turn off push notifications. Please try again.');
+    throw new Error(t('notifications.offFailed'));
   }
   localStorage.removeItem(PUSH_DEVICE);
 }
@@ -160,7 +161,7 @@ async function initialize() {
   relay = body.rpc?.transport === 'relay' ? body.rpc.url : '';
   if (config) localStorage.setItem(CONFIG, JSON.stringify(config));
   else localStorage.removeItem(CONFIG);
-  if (!config) return setStatus('Update the Baton server to enable notifications.');
+  if (!config) return setStatus(t('notifications.updateServer'));
   if (pendingTarget) void openNotification(pendingTarget);
   // On each page load: refreshes the iOS token TTL, restarts the Android service. The first
   // load (also after updating) asks once; later only the switch asks.
@@ -195,7 +196,7 @@ export function mountNotificationSettings() {
       // The system no longer asks: only its Settings can allow Baton, which is checked on return.
       if (wanted && permission?.blocked) {
         const { opened } = await invoke('plugin:push|open_settings', {
-          message: 'Notifications are off for Baton. Open Settings to allow them?',
+          message: t('notifications.blocked'),
         });
         if (!opened) localStorage.setItem(ENABLED, '0');
       }

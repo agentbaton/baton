@@ -22,6 +22,7 @@
 		E1127E4D8D3A4B62A9F60101 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = E1127E4D8D3A4B62A9F60102 /* AppIcon.icon */; };
 		DA1ED7F4905242F6B0FC1DD6 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FBF9495BAEE277C7A8FEFCDC /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D4C041E17656FAEE57A0CF67 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6501D664E4DC8AA08B56DCC9 /* NotificationService.swift */; };
+		7857D001CED7AE91E73716D7 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0EC571E3DB3360B641684E2E /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,12 +67,28 @@
 		CF0FF78280526A7689FDA40E /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		CFE3EC88DB96407255D3AAF8 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		D1A597C571E5260F664FF14D /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
-		FED35A802561E14F21EB20E9 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		7DDC4BE6BE6BE5E7E9E335C3 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		A0114F1247653A3EA3D58A03 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/LaunchScreen.strings"; sourceTree = "<group>"; };
+		F02F173F372DEABDDFA4B26C /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/LaunchScreen.strings"; sourceTree = "<group>"; };
+		D99545BC0851BAA2319E8659 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
+		2C2573F5082DC144B74E0324 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
+		2122483814463F6D3E068EC0 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
+		90136C33F116AE479ABD813E /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/LaunchScreen.strings"; sourceTree = "<group>"; };
+		6F88B1A63DE09B19E0A50C2B /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
+		611CC0F3F18A8DEB0142F686 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
 		E1127E4D8D3A4B62A9F60102 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		6501D664E4DC8AA08B56DCC9 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		6DAB23564DE003D2ECA84C30 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		038A20411574336489D328B2 /* NotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationService.entitlements; sourceTree = "<group>"; };
 		FBF9495BAEE277C7A8FEFCDC /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C75734A954D9D6E6879C8AD3 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		A8F8528950773FE00A05CEA9 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		D4DD306322C6676560CAF3CD /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		2374E19BF1063956116C9CDC /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		3B305E345743557426046E17 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C35E1AF3A687534B46AF1498 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6509F0EC96AD1BAEC2935F19 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		E6048F4F102DC118F1FA443C /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,7 +145,6 @@
 				16CF4C723507481915BCDA5D /* assets */,
 				A2CEE11050869BE43BFC8E8C /* Assets.xcassets */,
 				E1127E4D8D3A4B62A9F60102 /* AppIcon.icon */,
-				FED35A802561E14F21EB20E9 /* LaunchScreen.storyboard */,
 				7EC96FC8D066FC5F8397973F /* baton_iOS */,
 				FAFBBA25E153F993055FFE97 /* NotificationService */,
 				1BD81BBB6066C732E0D400AE /* Externals */,
@@ -144,6 +160,8 @@
 			children = (
 				84A972D3462D1E60A55DDDF8 /* baton_iOS.entitlements */,
 				BAB74A7161237F019677FAC3 /* Info.plist */,
+				0EC571E3DB3360B641684E2E /* InfoPlist.strings */,
+				FED35A802561E14F21EB20E9 /* LaunchScreen.storyboard */,
 			);
 			path = baton_iOS;
 			sourceTree = "<group>";
@@ -268,6 +286,14 @@
 			knownRegions = (
 				Base,
 				en,
+				"zh-Hans",
+				"zh-Hant",
+				ja,
+				ko,
+				es,
+				"pt-BR",
+				de,
+				fr,
 			);
 			mainGroup = 610D26A75E2D6C22712DF442;
 			minimizedProjectReferenceProxies = 1;
@@ -291,6 +317,7 @@
 				E1127E4D8D3A4B62A9F60101 /* AppIcon.icon in Resources */,
 				D5CEFBC845B16311A1E6A004 /* LaunchScreen.storyboard in Resources */,
 				AFB766527AA32465A70713BE /* assets in Resources */,
+				7857D001CED7AE91E73716D7 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -365,6 +392,40 @@
 			targetProxy = 6A419CD059CFBBDF679C992E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		0EC571E3DB3360B641684E2E /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C75734A954D9D6E6879C8AD3 /* zh-Hans */,
+				A8F8528950773FE00A05CEA9 /* zh-Hant */,
+				D4DD306322C6676560CAF3CD /* ja */,
+				2374E19BF1063956116C9CDC /* ko */,
+				3B305E345743557426046E17 /* es */,
+				C35E1AF3A687534B46AF1498 /* pt-BR */,
+				6509F0EC96AD1BAEC2935F19 /* de */,
+				E6048F4F102DC118F1FA443C /* fr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		FED35A802561E14F21EB20E9 /* LaunchScreen.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				7DDC4BE6BE6BE5E7E9E335C3 /* Base */,
+				A0114F1247653A3EA3D58A03 /* zh-Hans */,
+				F02F173F372DEABDDFA4B26C /* zh-Hant */,
+				D99545BC0851BAA2319E8659 /* ja */,
+				2C2573F5082DC144B74E0324 /* ko */,
+				2122483814463F6D3E068EC0 /* es */,
+				90136C33F116AE479ABD813E /* pt-BR */,
+				6F88B1A63DE09B19E0A50C2B /* de */,
+				611CC0F3F18A8DEB0142F686 /* fr */,
+			);
+			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		08DC7902440A702BD4FADF12 /* debug */ = {

@@ -1,6 +1,7 @@
 import { hideCenteredModal, showCenteredModal } from '../components/modal-viewport.js';
 import { CHECK_ICON_SVG, CLOSE_ICON_SVG } from '../components/icons.js';
 import { loadingSpinner } from '../components/loading.js';
+import { t } from '../i18n/index.js';
 
 const FILTER_THRESHOLD = 10;
 
@@ -20,16 +21,16 @@ function listHtml(refs, repository, selected, filter) {
   var query = filter.trim().toLowerCase();
   var matches = refs.filter(function (ref) { return !query || ref.name.toLowerCase().includes(query); });
   var current = repository?.branch || 'HEAD';
-  var html = query ? '' : optionHtml('auto', 'Auto', current + (repository?.upstream ? ' + ' + repository.upstream : ''), selected === 'auto')
-    + optionHtml('all', 'All branches', '', selected === 'all');
-  [['local', 'Local branches'], ['remote', 'Remote branches']].forEach(function (group) {
+  var html = query ? '' : optionHtml('auto', t('git.scopeAuto'), current + (repository?.upstream ? ' + ' + repository.upstream : ''), selected === 'auto')
+    + optionHtml('all', t('git.allBranches'), '', selected === 'all');
+  [['local', t('git.localBranches')], ['remote', t('git.remoteBranches')]].forEach(function (group) {
     var items = matches.filter(function (ref) { return ref.kind === group[0]; });
     if (!items.length) return;
-    html += '<div class="git-ref-group">' + group[1] + '</div>' + items.map(function (ref) {
-      return optionHtml(ref.ref, ref.name, ref.kind === 'local' && ref.name === repository?.branch ? 'current' : '', selected === ref.ref);
+    html += '<div class="git-ref-group">' + esc(group[1]) + '</div>' + items.map(function (ref) {
+      return optionHtml(ref.ref, ref.name, ref.kind === 'local' && ref.name === repository?.branch ? t('git.currentBranch') : '', selected === ref.ref);
     }).join('');
   });
-  return html || '<div class="git-history-note">No matching branches.</div>';
+  return html || '<div class="git-history-note">' + esc(t('git.noMatchingBranches')) + '</div>';
 }
 
 // Resolves to 'auto' | 'all' | full ref name, or null; cached refs render at once and refresh in the background.
@@ -38,12 +39,12 @@ export function pickGitRef(options) {
     var overlay = document.createElement('div');
     overlay.className = 'modal-overlay agent-threads-overlay git-ref-overlay';
     overlay.innerHTML = '<div class="modal-box agent-threads-box git-ref-box" role="dialog" aria-modal="true">'
-      + '<div class="git-ref-dialog-head"><div class="modal-title">Show history'
-      + '<span class="git-ref-refreshing" hidden>' + loadingSpinner({ size: 'small', label: 'Refreshing branches' }) + '</span></div>'
-      + '<button class="file-modal-close git-ref-close" type="button" aria-label="Close" title="Close">'
+      + '<div class="git-ref-dialog-head"><div class="modal-title">' + esc(t('git.showHistory'))
+      + '<span class="git-ref-refreshing" hidden>' + loadingSpinner({ size: 'small', label: t('git.refreshingBranches') }) + '</span></div>'
+      + '<button class="file-modal-close git-ref-close" type="button" aria-label="' + esc(t('common.close')) + '" title="' + esc(t('common.close')) + '">'
       + CLOSE_ICON_SVG + '</button></div>'
-      + '<input class="git-ref-filter" type="search" placeholder="Filter branches" hidden>'
-      + '<div class="git-ref-list"><div class="git-history-loading">' + loadingSpinner({ label: 'Loading branches' }) + '</div></div></div>';
+      + '<input class="git-ref-filter" type="search" placeholder="' + esc(t('git.filterBranches')) + '" hidden>'
+      + '<div class="git-ref-list"><div class="git-history-loading">' + loadingSpinner({ label: t('git.loadingBranches') }) + '</div></div></div>';
     var list = overlay.querySelector('.git-ref-list');
     var filter = overlay.querySelector('.git-ref-filter');
     var refs = options.cachedRefs || null;

@@ -12,6 +12,7 @@ import { contentHash } from '../components/content-hash.js';
 import { confirmDialog } from '../components/confirm-dialog.js';
 import { progressRingHtml, setProgressRingPercent } from '../components/progress-ring.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
+import { t } from '../i18n/index.js';
 import { requestProjectFiles } from './rpc.js';
 import { openNewFolderDialog } from './new-folder.js';
 import {
@@ -79,7 +80,7 @@ function pageKey() {
 }
 
 function projectName() {
-  return filesProject()?.name || 'Project';
+  return filesProject()?.name || t('project.defaultName');
 }
 
 function directoryCacheKey(projectHash, path, device) {
@@ -200,7 +201,7 @@ function renderEntries(entries) {
   var uploading = uploads.filter(shownUpload);
   if (!entries.length && !uploading.length) {
     stopVisiblePreloads();
-    content.innerHTML = '<div class="empty">This folder is empty</div>';
+    content.innerHTML = '<div class="empty">' + t('files.emptyFolder') + '</div>';
     return;
   }
   content.innerHTML = '<div class="project-file-list">'
@@ -261,8 +262,8 @@ function updateUploadRow(upload, row) {
   progress.classList.toggle('has-progress', upload.progress >= 0);
   if (upload.progress >= 0) setProgressRingPercent(progress, upload.progress);
   row.querySelector('.project-upload-error').textContent = upload.error;
-  row.setAttribute('aria-label', upload.error ? upload.label + ': ' + upload.error + '. Dismiss'
-    : 'Uploading ' + upload.label + (upload.saving ? '' : '. Cancel'));
+  row.setAttribute('aria-label', upload.error ? t('files.uploadFailedLabel', { name: upload.label, error: upload.error })
+    : t(upload.saving ? 'attachment.uploadingName' : 'files.uploadingCancelLabel', { name: upload.label }));
 }
 
 // Many uploads starting or ending together redraw the listing once.
@@ -299,9 +300,10 @@ function removeUpload(upload) {
 // As Finder: one question for every name that is taken.
 function askConflict(names) {
   var title = names.length === 1
-    ? 'An item named “' + names[0] + '” already exists in this location. Do you want to replace it?'
-    : names.length + ' items with these names already exist in this location. Do you want to replace them?';
-  return confirmDialog(title, [['stop', 'Stop'], ['keep', 'Keep Both'], ['replace', 'Replace', true]], 'stop',
+    ? t('files.conflictOne', { name: names[0] })
+    : t('files.conflictMany', { count: names.length });
+  return confirmDialog(title, [['stop', t('files.conflictStop')], ['keep', t('files.conflictKeepBoth')],
+    ['replace', t('files.conflictReplace'), true]], 'stop',
     names.length > 1 ? names.join(', ') : '');
 }
 
@@ -316,8 +318,8 @@ async function uploadFiles(files, folders, into) {
   var device = state.appState.device || '';
   if (!projectHash) return;
   if (files.length > UPLOAD_MAX_FILES) {
-    await confirmDialog('You can upload up to ' + UPLOAD_MAX_FILES + ' files at a time.', [[true, 'OK', true]], true,
-      'Choose fewer files and try again.');
+    await confirmDialog(t('files.uploadLimit', { count: UPLOAD_MAX_FILES }), [[true, t('common.ok'), true]], true,
+      t('files.uploadLimitDetail'));
     return;
   }
   var view = currentPath;
@@ -474,7 +476,7 @@ async function uploadFile(file, device, projectHash, path, conflict, view, prefi
   else uploadSlots.free--;
   try {
     if (signal.aborted) return;
-    if (file.size > FILE_MAX_BYTES) throw new Error('File exceeds the 512 MB limit');
+    if (file.size > FILE_MAX_BYTES) throw new Error(t('attachment.tooLarge'));
     var hash = await contentHash(file, signal);
     var prepared = await transfer.prepareUpload({
       name: file.name, size: file.size, contentType: file.type || 'application/octet-stream', contentHash: hash,
@@ -500,7 +502,7 @@ async function uploadFile(file, device, projectHash, path, conflict, view, prefi
     if (shownUpload(upload) || shownUpload({ ...upload, view: path })) refreshAfterUpload();
   } catch (error) {
     if (signal.aborted || !uploads.includes(upload)) return;
-    upload.error = error.message || 'Upload failed';
+    upload.error = error.message || t('attachment.uploadFailed');
     renderUploads();
   } finally {
     var next = uploadSlots.waiting.shift();
@@ -694,7 +696,7 @@ export async function openProjectFilesPath(path) {
       return openProjectFilesPath('');
     }
     if (!cached) {
-      content.innerHTML = '<div class="empty">Unable to load files<br><br>'
+      content.innerHTML = '<div class="empty">' + t('files.loadFailed') + '<br><br>'
         + '<span class="project-files-error">' + escapeHtml(error.message) + '</span></div>';
     }
   } finally {

@@ -1,5 +1,6 @@
 import { hideCenteredModal, showCenteredModal } from '../components/modal-viewport.js';
 import { setButtonLoading } from '../components/loading.js';
+import { t } from '../i18n/index.js';
 import { requestGit } from './rpc.js';
 
 const WRITE_TIMEOUT = 120000;
@@ -19,10 +20,6 @@ var drafts = new Map();
 function esc(value) {
   return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function plural(count, word) {
-  return count + ' ' + word + (count === 1 ? '' : 's');
 }
 
 // hidden | commit | push | publish, derived only from the latest status snapshot.
@@ -60,14 +57,14 @@ function render() {
   var conflicts = snapshot?.groups?.conflicts?.length || 0;
   action.className = 'git-commit-action git-commit-action-' + mode;
   if (mode === 'commit') {
-    action.textContent = 'Commit ' + plural(staged, 'file');
+    action.textContent = t('git.commitFiles', { count: staged });
     action.disabled = conflicts > 0 || !input.value.trim();
-    input.placeholder = 'Message (commit to ' + (repository.branch || 'HEAD') + ')';
+    input.placeholder = t('git.messagePlaceholder', { branch: repository.branch || 'HEAD' });
   } else if (mode === 'push') {
-    action.textContent = '↑ Push ' + plural(repository.ahead, 'commit');
+    action.textContent = t('git.pushCommits', { count: repository.ahead });
     action.disabled = false;
   } else if (mode === 'publish') {
-    action.textContent = 'Publish ' + (repository.branch || 'branch');
+    action.textContent = repository.branch ? t('git.publishBranchName', { branch: repository.branch }) : t('git.publishBranch');
     action.disabled = false;
   }
 }
@@ -80,13 +77,13 @@ async function commit() {
   var message = input.value.trim();
   if (!message || busy) return;
   if (new TextEncoder().encode(message).length > MAX_MESSAGE_BYTES) {
-    setError('Commit message is too long (max 16 KB).');
+    setError(t('git.messageTooLong'));
     return;
   }
   busy = true;
   setError('');
   input.disabled = true;
-  setButtonLoading(action, 'Committing');
+  setButtonLoading(action, t('git.committing'));
   try {
     var result = await requestGit('commit', {
       projectHash: options.projectHash,
@@ -101,7 +98,7 @@ async function commit() {
   } catch (error) {
     busy = false;
     applyResult(error.response);
-    setError(error.message || 'Commit failed.');
+    setError(error.message || t('git.commitFailed'));
   } finally {
     input.disabled = false;
     setButtonLoading(action);
@@ -117,13 +114,13 @@ function confirmPush() {
     var overlay = document.createElement('div');
     overlay.className = 'modal-overlay git-push-overlay';
     overlay.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true">'
-      + '<div class="modal-title">' + (publish ? 'Publish branch?' : 'Push commits?') + '</div>'
+      + '<div class="modal-title">' + esc(t(publish ? 'git.publishTitle' : 'git.pushTitle')) + '</div>'
       + '<div class="modal-desc">' + (publish
-        ? 'Create <b>' + esc(target) + '</b> and push ' + esc(repository.branch) + ' to it.'
-        : 'Push ' + plural(repository.ahead, 'commit') + ' to <b>' + esc(target) + '</b>.') + '</div>'
+        ? t('git.publishDesc', { target: esc(target), branch: esc(repository.branch) })
+        : t('git.pushDesc', { count: repository.ahead, target: esc(target) })) + '</div>'
       + '<div class="modal-error" role="alert"></div><div class="modal-actions">'
-      + '<button class="modal-btn cancel" type="button">Cancel</button>'
-      + '<button class="modal-btn confirm" type="button">' + (publish ? 'Publish' : 'Push') + '</button>'
+      + '<button class="modal-btn cancel" type="button">' + esc(t('common.cancel')) + '</button>'
+      + '<button class="modal-btn confirm" type="button">' + esc(t(publish ? 'git.publish' : 'git.push')) + '</button>'
       + '</div></div>';
     var confirm = overlay.querySelector('.confirm');
     var cancel = overlay.querySelector('.cancel');
@@ -145,7 +142,7 @@ function confirmPush() {
       running = true;
       errorBox.textContent = '';
       cancel.disabled = true;
-      setButtonLoading(confirm, publish ? 'Publishing' : 'Pushing');
+      setButtonLoading(confirm, t(publish ? 'git.publishing' : 'git.pushing'));
       try {
         applyResult(await requestGit('push', { projectHash: options.projectHash }, { timeout: WRITE_TIMEOUT }));
         running = false;
@@ -153,7 +150,7 @@ function confirmPush() {
         finish(true);
       } catch (error) {
         applyResult(error.response);
-        errorBox.textContent = error.message || 'Push failed.';
+        errorBox.textContent = error.message || t('git.pushFailed');
       } finally {
         running = false;
         cancel.disabled = false;
@@ -170,7 +167,7 @@ function ensureBar(container) {
   if (bar === container) return;
   bar = container;
   bar.innerHTML = '<textarea class="git-commit-input" rows="1" enterkeyhint="enter"'
-    + ' aria-label="Commit message"></textarea>'
+    + ' aria-label="' + esc(t('git.commitMessage')) + '"></textarea>'
     + '<button class="git-commit-action" type="button"></button>'
     + '<div class="git-error git-commit-error" role="alert" hidden></div>';
   input = bar.querySelector('.git-commit-input');

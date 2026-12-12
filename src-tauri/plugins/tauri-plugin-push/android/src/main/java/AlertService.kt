@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.util.Base64
@@ -18,6 +19,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -215,7 +217,7 @@ class AlertService : Service() {
     val sealed = event.optString("e")
     if (sealed.isEmpty()) return event
     // Not openable here (no key yet): a placeholder; tapping opens it in the app.
-    event.put("body", "Open Baton to see this update.")
+    event.put("body", texts().getString(R.string.push_placeholder))
     val key = prefs(this).getString("notifyKey", null)
     if (key.isNullOrEmpty()) return event
     try {
@@ -229,6 +231,21 @@ class AlertService : Service() {
     } catch (_: Exception) {
     }
     return event
+  }
+
+  // The Bridge words alerts in English ("✅ Done · …", bridge/notify.mjs); only the status word is translated.
+  // Texts in the language picked in Baton (the app's MainActivity keeps it in "baton-appearance"), else the system's.
+  private fun texts(): Context {
+    val saved = getSharedPreferences("baton-appearance", Context.MODE_PRIVATE)
+    val tag = saved.getString("launchLocale", null)?.takeIf { saved.getBoolean("launchExplicit", false) } ?: return this
+    return createConfigurationContext(Configuration(resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) })
+  }
+
+  private fun localized(body: String): String {
+    for ((word, res) in arrayOf("✅ Done" to R.string.push_done, "🟡 Needs input" to R.string.push_needs_input)) {
+      if (body == word || body.startsWith("$word ·")) return word.substringBefore(' ') + " " + texts().getString(res) + body.substring(word.length)
+    }
+    return body
   }
 
   private fun show(event: JSONObject) {
@@ -253,9 +270,10 @@ class AlertService : Service() {
         .setAutoCancel(true)
         .setContentIntent(PendingIntent.getActivity(this, requestCode, tap, flags))
     }
+    val body = localized(event.optString("body"))
     val notification = builder(id)
-      .setContentText(event.optString("body"))
-      .setStyle(NotificationCompat.BigTextStyle().bigText(event.optString("body")))
+      .setContentText(body)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .build()
     // The summary only holds the stack; the alert comes from the new child.
@@ -275,7 +293,7 @@ class AlertService : Service() {
     val open = packageManager.getLaunchIntentForPackage(packageName)
     return NotificationCompat.Builder(this, STATUS_CHANNEL)
       .setSmallIcon(R.drawable.ic_push)
-      .setContentTitle(getString(R.string.push_running))
+      .setContentTitle(texts().getString(R.string.push_running))
       .setPriority(NotificationCompat.PRIORITY_MIN)
       .setOngoing(true)
       .setContentIntent(open?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) })
@@ -286,8 +304,8 @@ class AlertService : Service() {
     if (Build.VERSION.SDK_INT < 26) return
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(
-      STATUS_CHANNEL, getString(R.string.push_status_channel), NotificationManager.IMPORTANCE_MIN))
+      STATUS_CHANNEL, texts().getString(R.string.push_status_channel), NotificationManager.IMPORTANCE_MIN))
     manager.createNotificationChannel(NotificationChannel(
-      ALERT_CHANNEL, getString(R.string.push_alert_channel), NotificationManager.IMPORTANCE_HIGH))
+      ALERT_CHANNEL, texts().getString(R.string.push_alert_channel), NotificationManager.IMPORTANCE_HIGH))
   }
 }

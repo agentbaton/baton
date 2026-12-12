@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import en from '../../web/js/i18n/locales/en.js';
 
 const source = fs.readFileSync(
   new URL('../../web/js/project/browser.js', import.meta.url),
@@ -56,6 +57,7 @@ test('breadcrumb navigation shows cached parent contents before revalidation', (
     /if \(cached\) \{\s*renderEntries\(cached\.entries\);\s*content\.scrollTop = cached\.scrollTop;/,
   );
   assert.match(source, /deferRender: !!cached/);
-  assert.match(source, /if \(!cached\) \{[\s\S]*?Unable to load files/);
+  assert.match(source, /if \(!cached\) \{[\s\S]*?t\('files\.loadFailed'\)/);
+  assert.equal(en['files.loadFailed'], 'Unable to load files');
   assert.match(source, /if \(persisted\?\.data\?\.entries\)/);
 });

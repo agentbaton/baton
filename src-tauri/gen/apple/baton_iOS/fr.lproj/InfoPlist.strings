@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Baton a besoin d’accéder à l’appareil photo pour scanner les codes QR lors de la configuration.";
+"NSMicrophoneUsageDescription" = "Baton utilise le micro pour la saisie vocale.";
+"NSSpeechRecognitionUsageDescription" = "Baton utilise la reconnaissance vocale pour convertir votre voix en texte.";
+"NSPhotoLibraryAddUsageDescription" = "Baton peut enregistrer les images ou vidéos téléchargées lorsque vous choisissez Enregistrer dans la feuille de partage.";

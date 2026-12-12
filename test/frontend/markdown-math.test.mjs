@@ -4,6 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import hljs from 'highlight.js';
 import { Marked } from 'marked';
+import { t as translate } from '../../web/js/i18n/index.js';
 
 const source = fs.readFileSync(new URL('../../web/js/components/markdown.js', import.meta.url), 'utf8');
 
@@ -12,6 +13,7 @@ function setup(t) {
   t.after(() => window.close());
   window.marked = new Marked();
   window.hljs = hljs;
+  window.__i18n = { t: translate };
   window.katexHtml = (tex, display) => {
     const span = window.document.createElement('span');
     span.className = display ? 'katex-display' : 'katex';

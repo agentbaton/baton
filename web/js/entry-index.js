@@ -29,7 +29,11 @@ import { initPageZoomShortcuts } from './page-zoom.js';
 import { initMacosTabs } from './macos-tabs.js';
 import { initSystemBack } from './system-back.js';
 import { initMobileNotifications } from './mobile-notifications.js';
+import { applyI18n, getLocale, t } from './i18n/index.js';
 
+applyI18n();
+// The language this page is drawn in, for the home snapshot taken when Settings opens (index.html restores it).
+try { sessionStorage.setItem('baton-page-preview-locale', getLocale()); } catch {}
 initMacosZoom();
 initPageZoomShortcuts();
 initMacosTabs();
@@ -60,7 +64,7 @@ addEventListener('pageshow', (event) => {
   window.__connecting = label; // home says so until the computer is online
   const home = () => (window.loadDevices ? window.loadDevices() : setTimeout(home, 100));
   home();
-  showToast('Added ' + label);
+  showToast(t('device.added', { name: label }));
   // Only while home is still shown: a user who moved on is not pulled back.
   onDeviceOnline((device) => {
     if (device !== added) return;
@@ -71,14 +75,14 @@ addEventListener('pageshow', (event) => {
 
 // A device card's Update (index.html): a Bridge update that has waited a day for idle, applied now on confirmation.
 async function confirmBridgeUpdate(pill) {
-  const detail = 'Running sessions will stop. Send "continue" afterwards to resume them.';
-  if (!await confirmDialog(`Update Bridge on ${pill.dataset.label}?`, [[false, 'Cancel'], [true, 'Update', true]], false, detail)) return;
+  const detail = t('device.updateDetail');
+  if (!await confirmDialog(t('device.updateTitle', { name: pill.dataset.label }), [[false, t('common.cancel')], [true, t('common.update'), true]], false, detail)) return;
   try {
     await request(pill.dataset.update, 'update_now');
-    showToast(`Updating ${pill.dataset.label}…`);
+    showToast(t('device.updating', { name: pill.dataset.label }));
     pill.remove();
   } catch (error) {
-    showToast(`Update failed: ${error.message}`);
+    showToast(t('device.updateFailed', { error: error.message }));
   }
 }
 const updatePill = (event) => event.target.closest?.('.update-pill[data-update]');

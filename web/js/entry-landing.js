@@ -7,7 +7,9 @@ import { initPageZoomShortcuts } from './page-zoom.js';
 import { exchangeToken, isNativeApp, mountStartUrlForm, routeAfterLogin } from './v2/start-url-form.js';
 import { routeExternalLinks } from './native-shell.js';
 import { startEntry } from './v2/entry.js';
+import { applyI18n, t } from './i18n/index.js';
 
+applyI18n();
 initMacosTabs();
 initPageZoomShortcuts();
 routeExternalLinks();
@@ -37,7 +39,7 @@ setNativeTabTitle('Baton');
     releaseNativeSkeleton();
     // Signed in, an App link signs this browser in again once confirmed; a computer's code is added.
     var replace = !!state.KEY && pageLink.kind === 'c';
-    if (replace && !confirm('Sign in with this link? This browser\'s current login is replaced.')) {
+    if (replace && !confirm(t('signin.replaceLogin'))) {
       location.replace('index.html');
       return;
     }

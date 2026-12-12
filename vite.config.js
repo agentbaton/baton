@@ -21,6 +21,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   build: {
+    // Top-level await (i18n/index.js waits for its dictionary): Safari 15 = the iOS 15 deployment target.
+    target: ['chrome89', 'edge89', 'firefox89', 'safari15'],
     outDir: '../dist',
     emptyOutDir: true,
     rollupOptions: {

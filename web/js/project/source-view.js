@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 const HIGHLIGHT_MAX = 300 * 1024;
 
 function esc(value) {
@@ -78,11 +80,11 @@ export function renderSourceView(container, options) {
     var currentRange = ranges[rangeIndex];
     var highlighted = currentRange && line >= currentRange.from && line <= currentRange.to;
     return highlighted ? '<span class="file-line-hl"'
-      + (currentRange.deletion ? ' title="Deleted content at this position"' : '')
+      + (currentRange.deletion ? ' title="' + esc(t('viewer.deletedHere')) + '"' : '')
       + '>' + line + '</span>' : String(line);
   }).join('\n');
   var warning = options.truncated
-    ? '<div class="file-truncated">⚠ Download to view full content</div>'
+    ? '<div class="file-truncated">⚠ ' + esc(t('viewer.downloadForFullContent')) + '</div>'
     : '';
   container.innerHTML = '<div class="file-code"><pre class="file-lineno">'
     + lineNumbers + '</pre><pre class="file-content"><code'

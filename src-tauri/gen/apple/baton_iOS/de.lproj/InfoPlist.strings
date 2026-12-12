@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Baton benötigt Zugriff auf die Kamera, um QR-Codes für die Einrichtung zu scannen.";
+"NSMicrophoneUsageDescription" = "Baton verwendet das Mikrofon für die Spracheingabe.";
+"NSSpeechRecognitionUsageDescription" = "Baton verwendet die Spracherkennung, um deine Sprache in Text umzuwandeln.";
+"NSPhotoLibraryAddUsageDescription" = "Baton kann geladene Bilder oder Videos sichern, wenn du im Teilen-Menü „Sichern“ wählst.";

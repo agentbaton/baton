@@ -47,6 +47,7 @@ import {
   newProjectParentDirectory,
   onNewProjectPathInput,
 } from './project/directory-picker.js';
+import { getLocale, t } from './i18n/index.js';
 import {
   activateComposerDraft,
   deactivateComposerDraft,
@@ -74,7 +75,7 @@ if (typeof window.disconnectWs !== 'function') window.disconnectWs = function ()
 if (typeof window.updateSpinner !== 'function') window.updateSpinner = function () {};
 
 function osName(os) {
-  return { darwin: 'macOS', linux: 'Linux', win32: 'Windows' }[os] || os || 'unknown';
+  return { darwin: 'macOS', linux: 'Linux', win32: 'Windows' }[os] || os || t('common.unknown');
 }
 
 function openGitStatusPage(options) {
@@ -97,16 +98,22 @@ function openPreviewPortPrompt() {
 
 function timeAgo(iso) {
   var diff = Date.now() - new Date(iso).getTime();
-  if (diff < 60000) return 'just now';
-  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
-  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
-  return Math.floor(diff / 86400000) + 'd ago';
+  if (diff < 60000) return t('time.justNow');
+  if (diff < 3600000) return t('time.minutesAgo', { count: Math.floor(diff / 60000) });
+  if (diff < 86400000) return t('time.hoursAgo', { count: Math.floor(diff / 3600000) });
+  return t('time.daysAgo', { count: Math.floor(diff / 86400000) });
 }
 
+var sizeFormats = {};
 function formatSize(bytes) {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / 1048576).toFixed(1) + ' MB';
+  var number = function (value, digits) {
+    var key = getLocale() + digits;
+    sizeFormats[key] = sizeFormats[key] || new Intl.NumberFormat(getLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return sizeFormats[key].format(value);
+  };
+  if (bytes < 1024) return t('app.sizeBytes', { size: number(bytes, 0) });
+  if (bytes < 1048576) return t('app.sizeKB', { size: number(bytes / 1024, 1) });
+  return t('app.sizeMB', { size: number(bytes / 1048576, 1) });
 }
 
 function esc(s) {
@@ -160,7 +167,7 @@ function selectBox(id) {
 }
 
 function sessionRenameButton(sessionId) {
-  return '<button class="session-rename-button" type="button" title="Rename session" aria-label="Rename session"'
+  return '<button class="session-rename-button" type="button" title="' + esc(t('session.rename')) + '" aria-label="' + esc(t('session.rename')) + '"'
     + ' onclick="event.stopPropagation();openSessionRename(' + (sessionId ? '\'' + jsArg(sessionId) + '\'' : '') + ')">'
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
     + '<path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5"/></svg></button>';
@@ -310,9 +317,9 @@ function attachLongPress(container, type, onLongPress) {
 
 // Three states (running / needs_input / completed); anything else reads as Done.
 function statusLabel(status) {
-  if (status === 'running') return 'Running';
-  if (status === 'needs_input') return 'Needs input';
-  return 'Done';
+  if (status === 'running') return t('status.running');
+  if (status === 'needs_input') return t('status.needsInput');
+  return t('status.done');
 }
 
 // needs_input reuses the amber .badge.idle style; Done reuses the grey .badge.stopped (quiet terminal state).
@@ -418,9 +425,9 @@ function sessionRuntimeControl(own) {
     return '<span class="badge session-runtime-label" title="' + label + '">' + text + '</span>';
   }
   return '<button class="badge session-runtime-label agent-thread-trigger" type="button"'
-    + ' onclick="event.stopPropagation();openAgentThreadsModal()" aria-label="' + label + ': show agent threads"'
+    + ' onclick="event.stopPropagation();openAgentThreadsModal()" aria-label="' + esc(t('session.showAgentThreads', { runtime: label })) + '"'
     + ' aria-haspopup="dialog" aria-controls="agentThreadsModal"'
-    + ' title="' + label + ' · Agent threads">' + text
+    + ' title="' + esc(t('session.agentThreadsTitle', { runtime: label })) + '">' + text
     + '<i class="agent-thread-dot ' + agentThreadStatus(state.sessionThreads)
     + '" aria-hidden="true"></i></button>';
 }
@@ -437,7 +444,7 @@ function newSessionRuntimeControl() {
   if (runtimes.length === 1) return mark;
   return '<button class="runtime-switch" type="button" onclick="openRuntimePicker()"'
     + ' aria-haspopup="menu" aria-controls="runtimePickerMenu"'
-    + ' aria-label="Choose coding runtime. Current: ' + runtimeLabel(current) + '"'
+    + ' aria-label="' + esc(t('newSession.chooseRuntime', { runtime: runtimeLabel(current) })) + '"'
     + ' title="' + runtimeLabel(current) + '">' + mark + '</button>';
 }
 
@@ -448,7 +455,7 @@ function openRuntimePicker() {
   var menu = document.getElementById('runtimePickerList');
   menu.innerHTML = state.newSessionRuntimes.map(function (runtime) {
     var current = runtime === state.appState.runtime;
-    var missing = state.newSessionUnavailable[runtime] ? '<span class="runtime-picker-hint">Not found</span>' : '';
+    var missing = state.newSessionUnavailable[runtime] ? '<span class="runtime-picker-hint">' + esc(t('newSession.runtimeNotFound')) + '</span>' : '';
     return '<button class="runtime-picker-row' + (missing ? ' unavailable' : '') + '" type="button" role="menuitemradio" aria-checked="' + current + '"'
       + ' onclick="pickNewSessionRuntime(\'' + runtime + '\')">' + runtimeIcon('', runtime)
       + '<span class="runtime-picker-label">' + runtimeLabel(runtime) + missing + '</span>' + (current ? '<span class="runtime-picker-check">' + CHECK_ICON_SVG + '</span>' : '')
@@ -512,7 +519,7 @@ function displayDeviceName(deviceName) {
 
 function nativeTabTitle() {
   var app = state.appState;
-  if (app.session === '__new__') return 'New Session';
+  if (app.session === '__new__') return t('newSession.title');
   if (app.session) {
     return attachmentPreviewText(state.rootSessionPreview || app.sessionPreview
       || shortSessionId(state.rootSessionId || app.session, '', app.runtime));
@@ -538,8 +545,8 @@ function updateBreadcrumb() {
     var offline = state.appState.session && (state.wsHistoryPhase === 'offline' || state.deviceOnlineMap[state.appState.device] === false);
     var deviceLabel = esc(displayDeviceName(state.appState.device));
     parts.push('<a href="' + navHref('projects', {device: state.appState.device}) + '" onclick="loadProjects(\'' + jsArg(state.appState.device) + '\');return false;"'
-      + (offline ? ' title="' + deviceLabel + ' is offline"' : '') + '>' + deviceLabel
-      + (offline ? '<i class="crumb-offline-dot" aria-label="offline"></i>' : '') + '</a>');
+      + (offline ? ' title="' + esc(t('app.deviceOffline', { name: displayDeviceName(state.appState.device) })) + '"' : '') + '>' + deviceLabel
+      + (offline ? '<i class="crumb-offline-dot" aria-label="' + esc(t('app.offline')) + '"></i>' : '') + '</a>');
   }
   if (state.appState.project) {
     parts.push('<a href="' + navHref('sessions', {device: state.appState.device, projectHash: state.appState.project.hash}) + '" onclick="loadSessions(\'' + jsArg(state.appState.device) + '\',\'' + jsArg(state.appState.project.hash) + '\',\'' + jsArg(state.appState.project.name) + '\');return false;">' + esc(state.appState.project.name) + '</a>');
@@ -550,44 +557,44 @@ function updateBreadcrumb() {
     parts.push('<span>' + esc(label) + '</span>');
   }
   var _addSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-  var _gearHtml = '<a href="setup.html" class="top-gear" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>';
+  var _gearHtml = '<a href="setup.html" class="top-gear" title="' + esc(t('settings.title')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>';
   var topRight = document.getElementById('top-right');
   topRight.classList.remove('syncing');
   topRight.classList.toggle('select-actions', state.selectMode);
   if (state.selectMode) {
     var n = state.selected.size;
-    topRight.innerHTML = '<button class="text-btn" onclick="exitSelectMode()">Cancel</button>'
-      + '<button class="text-btn danger" ' + (n ? '' : 'disabled') + ' onclick="openDeleteModal()">Delete' + (n ? '<span class="sel-count">' + n + '</span>' : '') + '</button>';
+    topRight.innerHTML = '<button class="text-btn" onclick="exitSelectMode()">' + esc(t('common.cancel')) + '</button>'
+      + '<button class="text-btn danger" ' + (n ? '' : 'disabled') + ' onclick="openDeleteModal()">' + esc(t('common.delete')) + (n ? '<span class="sel-count">' + n + '</span>' : '') + '</button>';
   } else if (state.appState.project) {
     var runtimeMark = state.appState.session === '__new__'
       ? newSessionRuntimeControl()
       : '';
     var hasFolder = state.appState.session !== '__new__' && !virtualProjectRuntimes(state.appState.project.hash);
     var filesButton = hasFolder
-      ? '<button class="project-files-entry" type="button" onclick="openProjectFiles()"'
-        + ' aria-label="Project files" title="Project files">' + FOLDER_ICON_SVG + '</button>'
+      ? '<button class="project-files-entry" type="button" data-files-entry="project" onclick="openProjectFiles()"'
+        + ' aria-label="' + esc(t('app.projectFiles')) + '" title="' + esc(t('app.projectFiles')) + '">' + FOLDER_ICON_SVG + '</button>'
       : '';
     var terminalButton = hasFolder
       ? '<button class="project-files-entry project-terminal-entry" type="button" onclick="openProjectTerminalPage()"'
-        + ' aria-label="Project terminal" title="Terminal">' + TERMINAL_ICON_SVG + '</button>'
+        + ' aria-label="' + esc(t('app.projectTerminal')) + '" title="' + esc(t('common.terminal')) + '">' + TERMINAL_ICON_SVG + '</button>'
       : '';
     var gitButton = hasFolder
       ? '<button class="project-files-entry git-status-entry" type="button" onclick="openGitStatusPage()"'
-        + ' aria-label="Git changes" title="Git changes">' + GIT_BRANCH_ICON_SVG + '</button>'
+        + ' aria-label="' + esc(t('app.gitChanges')) + '" title="' + esc(t('app.gitChanges')) + '">' + GIT_BRANCH_ICON_SVG + '</button>'
       : '';
     topRight.innerHTML = runtimeMark + filesButton + gitButton + terminalButton
-      + '<button class="new-session-btn" onclick="startNewSession(\'' + jsArg(state.appState.project.hash) + '\')" title="New Session">' + _addSvg + '</button>';
+      + '<button class="new-session-btn" onclick="startNewSession(\'' + jsArg(state.appState.project.hash) + '\')" title="' + esc(t('newSession.title')) + '">' + _addSvg + '</button>';
   } else if (state.appState.device && !state.appState.project) {
-    var homeFilesButton = '<button class="project-files-entry" type="button" onclick="openHomeFilesPage(this)"'
-      + ' aria-label="Home files" title="Home files">' + FOLDER_ICON_SVG + '</button>';
+    var homeFilesButton = '<button class="project-files-entry" type="button" data-files-entry="home" onclick="openHomeFilesPage(this)"'
+      + ' aria-label="' + esc(t('app.homeFiles')) + '" title="' + esc(t('app.homeFiles')) + '">' + FOLDER_ICON_SVG + '</button>';
     var homeTerminalButton = '<button class="project-files-entry project-terminal-entry" type="button" onclick="openHomeTerminalPage(this)"'
-      + ' aria-label="Home terminal" title="Terminal">' + TERMINAL_ICON_SVG + '</button>';
+      + ' aria-label="' + esc(t('app.homeTerminal')) + '" title="' + esc(t('common.terminal')) + '">' + TERMINAL_ICON_SVG + '</button>';
     var previewButton = '<button class="project-files-entry" type="button" onclick="openPreviewPortPrompt()"'
-      + ' aria-label="Remote preview" title="Remote preview">'
+      + ' aria-label="' + esc(t('app.remotePreview')) + '" title="' + esc(t('app.remotePreview')) + '">'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">'
       + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></button>';
     topRight.innerHTML = homeFilesButton + previewButton + homeTerminalButton
-      + '<button class="new-session-btn" onclick="createNewProject()" title="New Project">' + _addSvg + '</button>';
+      + '<button class="new-session-btn" onclick="createNewProject()" title="' + esc(t('app.newProject')) + '">' + _addSvg + '</button>';
   } else if (!topRight.querySelector('.top-gear')) {
     topRight.innerHTML = _gearHtml;
   }
@@ -607,7 +614,7 @@ function updateBreadcrumb() {
         '',
         state.appState.runtime,
       ) + '...'));
-    var agentMark = state.appState.isAgent ? '<span class="badge agent">Agent</span>' : '';
+    var agentMark = state.appState.isAgent ? '<span class="badge agent">' + esc(t('common.agent')) + '</span>' : '';
     titleHtml = '<span class="breadcrumb-sep">/</span><span class="breadcrumb-title">' + titleText + '</span>';
     if (state.appState.session !== '__new__') {
       titleMeta = '<div class="session-title-meta">' + sessionRuntimeControl(own) + agentMark
@@ -618,9 +625,9 @@ function updateBreadcrumb() {
   var oldNav = el.querySelector('.breadcrumb-nav');
   var expanded = oldNav?.dataset.sessionId === titleSession && oldNav.classList.contains('expanded');
   var embedButton = EMBED && state.appState.session
-    ? '<button class="workspace-switch embed-back" type="button" onclick="embedBack()" aria-label="' + (embedSteps().length ? 'Back">←' : 'Close">✕') + '</button>'
+    ? '<button class="workspace-switch embed-back" type="button" onclick="embedBack()" aria-label="' + esc(embedSteps().length ? t('common.back') : t('common.close')) + '">' + (embedSteps().length ? '←' : '✕') + '</button>'
     : '';
-  var maxLabel = _embedMax ? 'Restore side panel' : 'Expand panel';
+  var maxLabel = esc(_embedMax ? t('sidePanel.restore') : t('sidePanel.expand'));
   var maxButton = EMBED && _embedMax != null
     ? '<button class="workspace-switch embed-max" type="button" onclick="embedToggleMax()" title="' + maxLabel + '" aria-label="' + maxLabel + '">'
       + (window.sideDockIcon?.(_embedMax) || '') + '</button>'
@@ -669,7 +676,7 @@ function withHomeProject(open, button) {
   homeOpening = homeProject(device).then(project => {
     if (state.appState.device === device && !state.appState.project) return open(device, project);
   }).catch(error => showToast(error.message === 'project not found'
-    ? 'Update this device’s Bridge to browse files.' : `Home folder unavailable: ${error.message}`))
+    ? t('app.updateBridgeToBrowse') : t('app.homeFolderUnavailable', { error: error.message })))
     .finally(() => {
       homeOpening = null;
       button?.removeAttribute('aria-busy');
@@ -800,7 +807,7 @@ function agentThreadTitle(sessionId) {
 }
 function linkedChildText(sessionId) {
   var status = linkedChildState.get(sessionId);
-  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…';
+  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || t('common.working');
 }
 // A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets a running linked
 // child of that runtime under this Session that no other card has, the one titled by its task, else the least
@@ -829,7 +836,7 @@ function agentActivityHtml(sessionId, inList) {
   if (!text) return '';
   var needs = text === 'needs input';
   var cut = needs ? -1 : text.indexOf(' · ');
-  var body = needs ? '<span class="agent-activity-text needs">' + (inList ? 'Needs input' : 'Needs input · tap Open to answer') + '</span>'
+  var body = needs ? '<span class="agent-activity-text needs">' + esc(inList ? t('status.needsInput') : t('session.agentNeedsInputOpen')) + '</span>'
     : cut > 0 ? '<b>' + esc(text.slice(0, cut)) + '</b><code>' + esc(text.slice(cut + 3)) + '</code>'
     : '<span class="agent-activity-text">' + esc(text) + '</span>';
   // The card's line starts where its title's text does (an invisible copy of the runtime icon, at any icon size);
@@ -847,7 +854,9 @@ function syncAgentActivityClock() {
     var card = Date.parse(el.closest('.tl-item')?.dataset.ts || '');
     if (!start) agentActivityStart.set(el.dataset.session, start = card > 0 ? Math.min(card, Date.now()) : Date.now());
     var sec = Math.max(0, Math.floor((Date.now() - start) / 1000));
-    el.textContent = sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm' + (sec % 60 ? ' ' + (sec % 60) + 's' : '');
+    el.textContent = sec < 60 ? t('time.durationSeconds', { count: sec })
+      : sec % 60 ? t('time.durationMinutesSeconds', { minutes: Math.floor(sec / 60), seconds: sec % 60 })
+        : t('time.durationMinutes', { count: Math.floor(sec / 60) });
   });
   if (clocks.length && !agentActivityTimer) agentActivityTimer = setInterval(syncAgentActivityClock, 1000);
   if (!clocks.length && agentActivityTimer) { clearInterval(agentActivityTimer); agentActivityTimer = 0; }
@@ -918,13 +927,13 @@ function updateAgentThreadsMainButton() {
   if (!mainButton) return;
   var isMain = state.activeThreadId === state.rootSessionId;
   mainButton.dataset.sessionId = state.rootSessionId || '';
-  mainButton.textContent = 'Main Session';
+  mainButton.textContent = t('session.mainSession');
   mainButton.setAttribute('aria-current', isMain ? 'true' : 'false');
   mainButton.setAttribute(
     'aria-label',
-    isMain ? 'Close agent list; currently viewing main session' : 'Return to main session',
+    isMain ? t('session.closeAgentListCurrent') : t('session.returnToMain'),
   );
-  mainButton.title = isMain ? 'Close agent list' : 'Return to main session';
+  mainButton.title = isMain ? t('session.closeAgentList') : t('session.returnToMain');
 }
 
 // A running child refreshes the list often (session_threads_changed); a row replaced mid-tap gets no click on touch.
@@ -989,11 +998,11 @@ function renderAgentThreadsModal() {
     else if (role) identity = '[' + role + ']';
     // A Session `baton agent run` started is named by its runtime; the runtime's own subagent says so.
     var kind = thread.linked || (thread.runtime && thread.runtime !== byId.get(thread.parentSessionId || state.rootSessionId)?.runtime)
-      ? runtimeLabel(thread.runtime) : runtimeLabel(thread.runtime || 'claude') + ' subagent';
+      ? runtimeLabel(thread.runtime) : t('session.subagentKind', { runtime: runtimeLabel(thread.runtime || 'claude') });
     if (!identity) identity = kind;
     var pathName = String(thread.agentPath || '').split('/').filter(Boolean).pop() || '';
     pathName = pathName.replace(/[_-]+/g, ' ');
-    var name = thread.preview || state.rootSessionPreview || 'Main';
+    var name = thread.preview || state.rootSessionPreview || t('session.main');
     if (!isMain) {
       var inheritedPreview = thread.preview === state.rootSessionPreview;
       name = (!inheritedPreview && thread.preview) || pathName || identity;
@@ -1089,7 +1098,7 @@ async function openAgentThreadsModal() {
     if (rootSessionId !== state.rootSessionId) return;
     var list = document.getElementById('agentThreadsList');
     if (list && state.sessionThreads.length <= 1) {
-      list.innerHTML = '<div class="agent-thread-empty">Unable to load agents</div>';
+      list.innerHTML = '<div class="agent-thread-empty">' + esc(t('session.agentsLoadFailed')) + '</div>';
     }
     return;
   }
@@ -1241,7 +1250,7 @@ function applyThreadInputState() {
   bar.toggleAttribute('inert', blocked);
   bar.setAttribute('aria-disabled', String(blocked));
   input.readOnly = blocked;
-  input.placeholder = blocked ? 'This Session is read-only' : 'Send a message...';
+  input.placeholder = blocked ? t('session.readOnly') : t('chat.inputPlaceholder');
   if (blocked) {
     input.value = '';
     input.style.height = 'auto';
@@ -1468,7 +1477,7 @@ function setListLoading(loading) {
   }
   if (!existing && content.querySelector('.list')) {
     content.insertAdjacentHTML('beforeend', '<div class="loading-more">'
-      + loadingSpinner({ size: 'small', label: 'Loading more' }) + '</div>');
+      + loadingSpinner({ size: 'small', label: t('app.loadingMore') }) + '</div>');
   }
 }
 
@@ -1554,7 +1563,7 @@ async function loadPagedList(options, navVersion) {
     refreshed = true;
   } catch (e) {
     if (_navVersion === navVersion && _activeListKey === options.key && !entry.loaded) {
-      content.innerHTML = '<div class="empty">Error: ' + esc(e.message) + '</div>';
+      content.innerHTML = '<div class="empty">' + esc(t('app.errorMessage', { error: e.message })) + '</div>';
     }
   } finally {
     var stillCurrent = isCurrentList(options, navVersion, requestId);
@@ -1763,7 +1772,7 @@ function projectsHtml(device, data, sel) {
       + (sel ? selectBox(p.projectHash) : '')
       + '<div class="item-main"><div class="item-top"><span class="title">' + esc(p.projectName) + '</span><span class="item-time">' + timeAgo(p.lastActive) + '</span></div>'
       + '<div class="subtitle">' + esc(p.projectPath) + '</div>'
-      + '<div class="item-bottom"><span class="meta-left">' + p.sessionCount + ' sessions</span><span class="item-status">' + rc + ' running &middot; ' + ic + ' needs input</span></div></div>'
+      + '<div class="item-bottom"><span class="meta-left">' + esc(t('app.sessionCount', { count: p.sessionCount })) + '</span><span class="item-status">' + esc(t('status.runningCount', { count: rc })) + ' &middot; ' + esc(t('status.needsInputCount', { count: ic })) + '</span></div></div>'
       + '</a>';
   }).join('') + '</div>';
 }
@@ -1801,16 +1810,16 @@ async function loadProjects(device) {
 // ---- Sessions ----
 function sessionsHtml(device, projectHash, data, sel) {
   if (!data.sessions.length) {
-    return '<div class="empty">No sessions yet<br><br>'
-      + '<button class="modal-btn cancel" onclick="startNewSession(\'' + jsArg(projectHash) + '\')">Start a session</button></div>';
+    return '<div class="empty">' + esc(t('app.noSessions')) + '<br><br>'
+      + '<button class="modal-btn cancel" onclick="startNewSession(\'' + jsArg(projectHash) + '\')">' + esc(t('app.startSession')) + '</button></div>';
   }
   return '<div class="list' + (sel ? ' select-mode' : '') + '">'
     + data.sessions.map(function (s) {
     var sessionHref = '#/' + encodeURIComponent(device) + '/' + encodeURIComponent(projectHash) + '/' + s.sessionId;
     var agentCount = Math.max(0, Number(s.agentCount) || 0);
-    var agentBadge = s.isAgent && !agentCount ? '<span class="badge agent">Agent</span>' : '';
+    var agentBadge = s.isAgent && !agentCount ? '<span class="badge agent">' + esc(t('common.agent')) + '</span>' : '';
     var childAgentsBadge = agentCount
-      ? '<span class="badge agent">' + agentCount + ' agent' + (agentCount === 1 ? '' : 's') + '</span>'
+      ? '<span class="badge agent">' + esc(t('common.agentCount', { count: agentCount })) + '</span>'
       : '';
     var displayStatus = s.status;
     var sLabel = statusLabel(displayStatus);
@@ -1819,15 +1828,15 @@ function sessionsHtml(device, projectHash, data, sel) {
     var runtime = sessionRuntime(s.sessionId);
     var nativeId = nativeSessionId(s.sessionId, '', runtime);
     var shortId = shortSessionId(s.sessionId, '', runtime);
-    var title = attachmentPreviewText(s.preview || (s.isAgent && s.agentName) || 'No preview');
+    var title = attachmentPreviewText(s.preview || (s.isAgent && s.agentName) || t('common.noPreview'));
     var resumeCommand = (s.resumable !== false && runtimeInfo(runtime).resume?.(nativeId, s.projectPath)) || nativeId;
-    var sidLabel = '<span class="meta-sid-copy" title="Copy ' + esc(resumeCommand) + '"'
+    var sidLabel = '<span class="meta-sid-copy" title="' + esc(t('session.copyCommand', { command: resumeCommand })) + '"'
       + ' data-copy="' + esc(resumeCommand) + '">' + esc(shortId) + '</span>';
-    var metadata = '<span>' + esc(s.model || 'unknown model') + '</span>'
+    var metadata = '<span>' + esc(s.model || t('session.unknownModel')) + '</span>'
       + '<span class="meta-sid" title="' + esc(nativeId) + '"> &middot; ' + sidLabel + '</span>'
       + '<span> &middot; ' + formatSize(s.size) + '</span>';
     var secondary = s.status === 'needs_input' && s.agentDetail
-      ? '<span class="session-secondary-toggle" role="button" tabindex="0" aria-label="Show session metadata">'
+      ? '<span class="session-secondary-toggle" role="button" tabindex="0" aria-label="' + esc(t('session.showMetadata')) + '">'
         + '<span class="session-secondary-view session-detail-view">' + esc(s.agentDetail) + '</span>'
         + '<span class="session-secondary-view session-meta-view">' + metadata + '</span></span>'
       : '<span class="session-secondary-static">' + metadata + '</span>';
@@ -1869,7 +1878,7 @@ function attachSessionSecondaryToggles(container) {
       event.preventDefault();
       event.stopPropagation();
       var showingMetadata = target.classList.toggle('show-meta');
-      target.setAttribute('aria-label', showingMetadata ? 'Show pending request' : 'Show session metadata');
+      target.setAttribute('aria-label', showingMetadata ? t('session.showPendingRequest') : t('session.showMetadata'));
     }
 
     target.addEventListener('click', toggle);
@@ -1985,19 +1994,19 @@ async function submitNewProject() {
   var btn = document.querySelector('#newProjectModal .modal-btn.confirm');
   if (btn.disabled) return;
   var projectPath = input.value.trim();
-  if (!projectPath) { err.textContent = 'Path cannot be empty'; return; }
+  if (!projectPath) { err.textContent = t('app.pathEmpty'); return; }
   err.textContent = '';
   state._pendingCreatePath = projectPath;
   // Loading state: disable inputs, show spinner on button
   input.disabled = true;
-  setButtonLoading(btn, 'Creating');
+  setButtonLoading(btn, t('common.creating'));
   var result;
   try {
     await window.loadViewerLibs();
     if (state._pendingCreatePath !== projectPath) return;
     result = await window.bridgeRequest('create_project', { projectPath: projectPath });
   } catch (error) {
-    result = { ok: false, error: error.message === 'offline' ? 'The device is offline.' : error.message || 'Could not create project.' };
+    result = { ok: false, error: error.message === 'offline' ? t('app.deviceIsOffline') : error.message || t('app.createProjectFailed') };
   }
   if (state._pendingCreatePath !== projectPath) return;
   state._pendingCreatePath = null;
@@ -2012,7 +2021,7 @@ async function submitNewProject() {
   }
   input.disabled = false;
   setButtonLoading(btn);
-  err.textContent = result.error || 'Could not create project.';
+  err.textContent = result.error || t('app.createProjectFailed');
 }
 
 var _deleteCountdownTimer = null;
@@ -2024,11 +2033,8 @@ function openDeleteModal() {
   var modal = document.getElementById('deleteModal');
   var n = state.selected.size;
   var isProject = state.selectType === 'project';
-  var noun = (isProject ? 'project' : 'session') + (n > 1 ? 's' : '');
-  document.getElementById('deleteModalTitle').textContent = 'Delete ' + n + ' ' + noun + '?';
-  document.getElementById('deleteModalDesc').textContent = isProject
-    ? 'All ' + (n > 1 ? 'their' : 'its') + ' sessions will be permanently deleted from the device. Project folders are kept.'
-    : (n > 1 ? 'They' : 'It') + ' will be permanently deleted from the device.';
+  document.getElementById('deleteModalTitle').textContent = t(isProject ? 'app.deleteProjectsTitle' : 'app.deleteSessionsTitle', { count: n });
+  document.getElementById('deleteModalDesc').textContent = t(isProject ? 'app.deleteProjectsDesc' : 'app.deleteSessionsDesc', { count: n });
   var err = document.getElementById('deleteError'); if (err) err.textContent = '';
   resetDeleteBtn();
   showCenteredModal(modal);
@@ -2038,18 +2044,18 @@ function resetDeleteBtn() {
   if (_deleteCountdownTimer) { clearInterval(_deleteCountdownTimer); _deleteCountdownTimer = null; }
   var btn = document.getElementById('deleteConfirmBtn');
   setButtonLoading(btn);
-  btn.textContent = 'Delete';
+  btn.textContent = t('common.delete');
 }
 
 // Removing a device uninstalls its Bridge: a 5s countdown before the button is clickable (guards misfires).
 function armDeleteCountdown(label) {
   var btn = document.getElementById('deleteConfirmBtn');
   var left = 5;
-  btn.disabled = true; btn.textContent = label + ' (' + left + ')';
+  btn.disabled = true; btn.textContent = t('app.countdownLabel', { label: label, seconds: left });
   _deleteCountdownTimer = setInterval(function () {
     left--;
     if (left <= 0) { clearInterval(_deleteCountdownTimer); _deleteCountdownTimer = null; btn.disabled = false; btn.textContent = label; }
-    else btn.textContent = label + ' (' + left + ')';
+    else btn.textContent = t('app.countdownLabel', { label: label, seconds: left });
   }, 1000);
 }
 
@@ -2063,24 +2069,23 @@ function closeDeleteModal() {
 function openDeviceDeleteModal(device) {
   _deviceToDelete = device;
   var name = (window.__deviceDisplayNames || {})[device] || device;
-  document.getElementById('deleteModalTitle').textContent = 'Remove ' + name + '?';
-  document.getElementById('deleteModalDesc').textContent = 'This removes the device with all its project and session records. '
-    + 'Its Bridge stops and no longer starts automatically; files on the device are kept. To add it again, run a new install command from Setup.';
+  document.getElementById('deleteModalTitle').textContent = t('common.removeName', { name: name });
+  document.getElementById('deleteModalDesc').textContent = t('app.removeDeviceDesc');
   var err = document.getElementById('deleteError'); if (err) err.textContent = '';
   resetDeleteBtn();
-  armDeleteCountdown('Remove');
+  armDeleteCountdown(t('common.remove'));
   showCenteredModal(document.getElementById('deleteModal'));
 }
 
 async function submitDeviceDelete(btn) {
   var device = _deviceToDelete;
-  setButtonLoading(btn, 'Removing');
+  setButtonLoading(btn, t('app.removing'));
   try {
     await removeDevice('/api/bridge/delete-device', { deviceName: device });
   } catch (e) {
-    var err = document.getElementById('deleteError'); if (err) err.textContent = 'Remove failed: ' + e.message;
+    var err = document.getElementById('deleteError'); if (err) err.textContent = t('app.removeFailed', { error: e.message });
     setButtonLoading(btn);
-    btn.textContent = 'Remove';
+    btn.textContent = t('common.remove');
     return;
   }
   closeDeleteModal();
@@ -2101,12 +2106,12 @@ async function performDelete(device, isProject, ids) {
     var reply = await window.bridgeRequest('delete_files', isProject ? { projectHashes: ids } : { sessionIds: ids }, device);
     filesResult = (reply.frames || []).at(-1) || { ok: false };
   } catch (error) {
-    filesResult = { ok: false, timeout: error.message === 'timeout', error: error.message === 'offline' ? 'The device is offline.' : error.message };
+    filesResult = { ok: false, timeout: error.message === 'timeout', error: error.message === 'offline' ? t('app.deviceIsOffline') : error.message };
   }
   if (!filesResult.ok) {
     throw new Error(filesResult.timeout
-      ? 'The device stopped confirming file deletion. Check the connection and retry.'
-      : filesResult.error || 'Some original files could not be deleted.');
+      ? t('app.deleteTimeout')
+      : filesResult.error || t('app.deleteFilesFailed'));
   }
   return { files: filesResult };
 }
@@ -2119,11 +2124,11 @@ async function submitDelete() {
   if (!ids.length) return;
   var device = state.appState.device || '';
   var isProject = state.selectType === 'project';
-  setButtonLoading(btn, 'Deleting');
+  setButtonLoading(btn, t('app.deleting'));
   try {
     await performDelete(device, isProject, ids);
   } catch (e) {
-    var err = document.getElementById('deleteError'); if (err) err.textContent = 'Delete failed: ' + e.message;
+    var err = document.getElementById('deleteError'); if (err) err.textContent = t('app.deleteFailed', { error: e.message });
     setButtonLoading(btn);
     return;
   }
@@ -2215,7 +2220,7 @@ async function startNewSession(projectHash) {
   var runtime = preferredNewSessionRuntime(runtimes, savedNewSessionRuntime());
   // Clear a prior session's permission prompt so its disabled input doesn't carry over.
   if (typeof dismissPermissionPrompt === 'function') dismissPermissionPrompt();
-  state.appState.sessionPreview = 'New Session';
+  state.appState.sessionPreview = t('newSession.title');
   state.appState.runtime = runtime || 'claude';
   markCurrentRoute(state.appState);
   // Reset tier — else a prior session's ai-title tier (3) blocks this session's first-prompt fallback (tier 1).
@@ -2238,7 +2243,7 @@ async function startNewSession(projectHash) {
   var bar = document.getElementById('input-bar');
   if (bar && bar.parentElement !== document.body) document.body.appendChild(bar);
   if (!runtime) {
-    content.innerHTML = '<div class="empty">Session creation unavailable</div>';
+    content.innerHTML = '<div class="empty">' + esc(t('newSession.unavailable')) + '</div>';
     document.body.classList.remove('new-session');
     showInputBar(false);
     return;
@@ -2248,7 +2253,7 @@ async function startNewSession(projectHash) {
     '<div class="new-session-hero">'
       + '<img class="hero-logo" src="assets/baton-logo.svg" alt="">'
       + '<div class="hero-title">Baton</div>'
-      + '<label class="agent-toggle" id="newAgentToggle"' + (runtimeInfo(runtime).features.agentToggle ? '' : ' hidden') + '><input type="checkbox" id="newAsAgent" onchange="onNewAsAgentToggle(this.checked)">Claude Agents Run in background</label>'
+      + '<label class="agent-toggle" id="newAgentToggle"' + (runtimeInfo(runtime).features.agentToggle ? '' : ' hidden') + '><input type="checkbox" id="newAsAgent" onchange="onNewAsAgentToggle(this.checked)">' + esc(t('newSession.agentToggle')) + '</label>'
     + '</div>'
     + '<div class="messages runtime-' + runtime + '" hidden></div>';
   document.body.classList.add('new-session');
@@ -2375,7 +2380,7 @@ async function loadMessages(sessionId, preview, options) {
   try {
     await window.loadViewerLibs();
   } catch (e) {
-    if (_navVersion === myNav) content.innerHTML = '<div class="empty">Error: ' + esc(e.message) + '</div>';
+    if (_navVersion === myNav) content.innerHTML = '<div class="empty">' + esc(t('app.errorMessage', { error: e.message })) + '</div>';
     return;
   }
   if (_navVersion !== myNav) return;
@@ -2402,7 +2407,7 @@ async function loadMessages(sessionId, preview, options) {
     if (_navVersion !== myNav) return;
     if (result.ok === false && !result.handled && state.wsAllMessages.length === 0
       && !content.querySelector('.messages .assistant-turn, .messages .msg-user')) {
-      throw result.error || new Error('Unable to load messages');
+      throw result.error || new Error(t('app.loadMessagesFailed'));
     }
     var latency = Math.round(performance.now() - t0);
     requestAnimationFrame(function () {
@@ -2411,7 +2416,7 @@ async function loadMessages(sessionId, preview, options) {
     showStats(state.wsMessageCount + ' messages | ' + latency + 'ms');
   } catch (e) {
     if (_navVersion !== myNav) return;
-    content.innerHTML = '<div class="empty">Error: ' + esc(e.message) + '</div>';
+    content.innerHTML = '<div class="empty">' + esc(t('app.errorMessage', { error: e.message })) + '</div>';
   }
   saveNav();
 }
@@ -2747,7 +2752,7 @@ function openNativeLink(href) {
 // All shared state lives in state.js, not on window.
 Object.assign(window, {
   displayDeviceName,
-  osName, timeAgo, formatSize, esc,
+  osName, timeAgo, formatSize, esc, statusLabel,
   showStats, navHref, updateBreadcrumb, toggleBreadcrumbExpand,
   openSessionRename, applySessionTitle,
   openPreviewPortPrompt,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
+import { t } from '../../web/js/i18n/index.js';
 
 const source = fs.readFileSync(new URL('../../web/js/app.js', import.meta.url), 'utf8');
 const start = source.indexOf('async function performDelete(');
@@ -17,6 +18,7 @@ function harness(answer) {
     },
     apiPost: async (...args) => { writes.push(args); },
     _deviceToDelete: null,
+    t,
   };
   vm.runInNewContext(source.slice(start, end), context);
   return { context, writes, requests };

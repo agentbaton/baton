@@ -1,4 +1,5 @@
 import { state } from '../state.js';
+import { t } from '../i18n/index.js';
 import { requestProjectFiles } from './rpc.js';
 
 const homes = new Map();
@@ -10,7 +11,7 @@ export function homeProject(device = state.appState.device) {
     homes.set(key, (async () => {
       await window.loadViewerLibs();
       const response = await requestProjectFiles('browse', { path: '~', device }, { timeout: 10000 });
-      if (!response.path) throw new Error('Home folder not found');
+      if (!response.path) throw new Error(t('files.homeNotFound'));
       return { hash: response.path.replace(/[^a-zA-Z0-9-]/g, '-'), name: '~' };
     })().catch(error => {
       homes.delete(key);

@@ -8,6 +8,7 @@ import { clearTerminalView } from './terminal-view-state.js';
 import { attachTerminalKeybar } from './terminal-keybar.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { setButtonLoading } from './components/loading.js';
+import { t } from './i18n/index.js';
 
 let view = null;
 let retained = null;
@@ -161,29 +162,29 @@ export function openProjectTerminal({ device, projectHash, projectName }) {
   const page = document.createElement('section');
   page.id = 'projectTerminalPage';
   page.className = 'project-terminal-page';
-  page.setAttribute('aria-label', 'Project terminal');
-  page.innerHTML = '<header class="path-breadcrumb project-terminal-header">' + backButtonHtml({ label: 'Back' })
+  page.setAttribute('aria-label', t('app.projectTerminal'));
+  page.innerHTML = '<header class="path-breadcrumb project-terminal-header">' + backButtonHtml({ label: t('common.back') })
     + '<div class="project-terminal-heading"><span class="path-breadcrumb-item project-terminal-project"></span></div>'
-    + '<button class="project-terminal-action project-terminal-retry" type="button" hidden>Retry</button>'
-    + '<button class="project-terminal-action project-terminal-selector" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="terminalMenu" disabled><span class="project-terminal-selection">Terminals</span>'
+    + '<button class="project-terminal-action project-terminal-retry" type="button" hidden>' + t('common.retry') + '</button>'
+    + '<button class="project-terminal-action project-terminal-selector" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="terminalMenu" disabled><span class="project-terminal-selection">' + t('terminal.terminals') + '</span>'
     + '<svg class="project-terminal-selector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header>'
     + '<div class="project-terminal-status" role="status" hidden></div>'
     + '<main class="project-terminal-screen"></main>'
     + '<div class="project-terminal-menu" id="terminalMenu" role="dialog" aria-modal="true" aria-labelledby="terminalMenuTitle" hidden>'
-    + '<div class="project-terminal-menu-panel"><div class="project-terminal-menu-heading"><span id="terminalMenuTitle">Terminals</span><span class="project-terminal-count"></span>'
-    + '<button class="project-terminal-add" type="button" aria-label="New terminal" title="New terminal">＋</button></div><div class="project-terminal-list"></div></div></div>'
+    + '<div class="project-terminal-menu-panel"><div class="project-terminal-menu-heading"><span id="terminalMenuTitle">' + t('terminal.terminals') + '</span><span class="project-terminal-count"></span>'
+    + '<button class="project-terminal-add" type="button" aria-label="' + t('terminal.newTerminal') + '" title="' + t('terminal.newTerminal') + '">＋</button></div><div class="project-terminal-list"></div></div></div>'
     + '<div class="modal-overlay project-terminal-confirm" style="display:none" role="dialog" aria-modal="true" aria-labelledby="terminalCloseTitle">'
-    + '<div class="modal-box"><div class="modal-title" id="terminalCloseTitle">Close terminal?</div>'
-    + '<div class="modal-desc">This stops the terminal and its running process for all connected devices.</div>'
+    + '<div class="modal-box"><div class="modal-title" id="terminalCloseTitle">' + t('terminal.closeQuestion') + '</div>'
+    + '<div class="modal-desc">' + t('terminal.closeDesc') + '</div>'
     + '<div class="modal-error" role="alert"></div>'
-    + '<div class="modal-actions"><button class="modal-btn cancel" type="button">Cancel</button>'
-    + '<button class="modal-btn confirm danger" type="button">Close terminal</button></div></div></div>';
+    + '<div class="modal-actions"><button class="modal-btn cancel" type="button">' + t('common.cancel') + '</button>'
+    + '<button class="modal-btn confirm danger" type="button">' + t('terminal.closeTerminal') + '</button></div></div></div>';
   const returnFocus = document.activeElement;
   document.body.appendChild(page);
   window.syncMobileViewport?.();
   const projectLabel = page.querySelector('.project-terminal-project');
-  projectLabel.textContent = projectName || 'Terminal';
-  projectLabel.title = projectName || 'Terminal';
+  projectLabel.textContent = projectName || t('common.terminal');
+  projectLabel.title = projectName || t('common.terminal');
   const selectionKey = `terminal-selection:${JSON.stringify([localStorage.getItem('_as'), device, projectHash])}`;
   let selection;
   try { selection = sessionStorage.getItem(selectionKey); } catch {}
@@ -228,7 +229,7 @@ async function loadTerminalRuntime(current) {
     setBreadcrumbItemsLoading([current.projectLabel], false);
     current.status.hidden = false;
     current.status.dataset.state = 'error';
-    current.status.textContent = 'Unable to load terminal. Check your connection and retry.';
+    current.status.textContent = t('terminal.loadFailed');
     current.retry.hidden = false;
     console.error('Terminal initialization failed', error);
   } finally {
@@ -383,11 +384,11 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
     const disabled = !current.ready || !!current.busy;
     const selected = current.sessions.find(session => session.id === current.sessionId);
     current.selector.disabled = disabled;
-    current.selector.title = 'Switch or manage terminals';
-    page.querySelector('.project-terminal-selection').textContent = selected?.name || current.sessionName || 'Terminals';
+    current.selector.title = t('terminal.switchTitle');
+    page.querySelector('.project-terminal-selection').textContent = selected?.name || current.sessionName || t('terminal.terminals');
     page.querySelector('.project-terminal-count').textContent = `${current.sessions.length}/${current.limit}`;
     current.add.disabled = disabled || current.sessions.length >= current.limit;
-    current.add.title = current.sessions.length >= current.limit ? 'Maximum 5 terminals' : 'New terminal';
+    current.add.title = current.sessions.length >= current.limit ? t('terminal.maxTerminals', { count: current.limit }) : t('terminal.newTerminal');
     terminal.options.disableStdin = !current.ready || !!current.busy || current.exited || !current.sessionId;
     current.mobileControls?.sync();
     const focused = document.activeElement;
@@ -414,7 +415,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       if (session.exited) {
         const exited = document.createElement('span');
         exited.className = 'project-terminal-exited';
-        exited.textContent = 'Exited';
+        exited.textContent = t('terminal.exited');
         select.append(exited);
       }
       const close = document.createElement('button');
@@ -423,8 +424,8 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       close.dataset.action = 'close';
       close.dataset.sessionId = session.id;
       close.disabled = disabled;
-      close.setAttribute('aria-label', `Close ${session.name}`);
-      close.title = `Close ${session.name}`;
+      close.setAttribute('aria-label', t('terminal.closeNamed', { name: session.name }));
+      close.title = t('terminal.closeNamed', { name: session.name });
       close.textContent = '×';
       row.append(select, close);
       current.list.appendChild(row);
@@ -437,8 +438,8 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
 
   function settledStatus() {
     if (!current.ready || current.busy) return;
-    const text = current.exited ? 'Shell exited · Close this terminal or create a new one'
-      : current.historyTruncated ? 'Recent history omitted' : '';
+    const text = current.exited ? t('terminal.shellExited')
+      : current.historyTruncated ? t('terminal.historyOmitted') : '';
     status(text, text ? 'warning' : 'connected');
     if (view === current && current.focusAfterSync && current.sessionId && !current.exited && matchMedia('(pointer: fine)').matches) terminal.focus();
     current.focusAfterSync = false;
@@ -463,13 +464,13 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
     current.busy = requestId;
     current.focusAfterSync = type !== 'close_session' || sessionId === current.sessionId;
     controls();
-    status('Updating terminals…', 'syncing');
+    status(t('terminal.updating'), 'syncing');
     if (!send({ type, requestId, ...(sessionId ? { sessionId } : {}), ...(type === 'create_session' ? proposedSize() : {}) })) {
-      fail('Terminal connection is unavailable', true);
+      fail(t('terminal.connectionUnavailable'), true);
       return;
     }
     current.operationTimer = setTimeout(() => {
-      fail('Terminal operation result unknown; reconnecting without repeating it', true);
+      fail(t('terminal.operationUnknown'), true);
       current.socket?.close();
     }, 15000);
   }
@@ -508,7 +509,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
 
   function input(bytes) {
     if (!current.ready || current.exited || !current.sessionId || current.busy || view !== current) return;
-    if (bytes.length > 64 * 1024) return status('Paste exceeds 64 KiB; nothing sent', 'error');
+    if (bytes.length > 64 * 1024) return status(t('terminal.pasteTooLarge'), 'error');
     clearResizeAnchor();
     useLocalSize();
     for (let offset = 0; offset < bytes.length; offset += 4096) {
@@ -564,7 +565,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
     if (!ownsRuntime(current) || generation !== current.generation || current.failure) return;
     if (message.type === 'sessions') {
       if (!Array.isArray(message.sessions) || message.sessions.length > 5 || message.limit !== 5
-        || message.sessions.some(session => typeof session.id !== 'string' || typeof session.name !== 'string')) throw new Error('Invalid terminal list');
+        || message.sessions.some(session => typeof session.id !== 'string' || typeof session.name !== 'string')) throw new Error(t('terminal.invalidList'));
       current.sessions = message.sessions;
       if (current.closingId && !current.busy && !current.sessions.some(session => session.id === current.closingId)) closeConfirmation();
       controls();
@@ -583,7 +584,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       if (message.error) { current.focusAfterSync = false; status(message.error, 'error'); }
       else settledStatus();
     } else if (message.type === 'ready') {
-      if (!current.sessions.some(session => session.id === message.sessionId)) throw new Error('Terminal list out of sync. Update Bridge and reconnect.');
+      if (!current.sessions.some(session => session.id === message.sessionId)) throw new Error(t('terminal.listOutOfSync'));
       clearTimeout(current.ackTimer);
       current.ackTimer = null;
       current.lastAck = 0;
@@ -611,21 +612,21 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       current.page.dataset.epoch = message.epoch;
       current.page.dataset.cwd = message.cwd;
       controls();
-      status('Syncing screen…', 'syncing');
+      status(t('terminal.syncing'), 'syncing');
       clearTimeout(current.syncTimer);
-      current.syncTimer = setTimeout(() => { fail('Screen sync timed out; reconnect to restore'); current.socket?.close(); }, 60000);
+      current.syncTimer = setTimeout(() => { fail(t('terminal.syncTimedOut')); current.socket?.close(); }, 60000);
     } else if (message.type === 'snapshot') {
-      if (message.snapshotId !== current.snapshotId || message.index !== current.snapshotIndex) throw new Error('Snapshot sequence mismatch');
+      if (message.snapshotId !== current.snapshotId || message.index !== current.snapshotIndex) throw new Error(t('terminal.snapshotMismatch'));
       const bytes = decode(message.data);
       current.snapshotBytes += bytes.length;
-      if (current.snapshotBytes > current.snapshotTotal || current.snapshotTotal > 4 * 1024 * 1024) throw new Error('Snapshot exceeds limit');
+      if (current.snapshotBytes > current.snapshotTotal || current.snapshotTotal > 4 * 1024 * 1024) throw new Error(t('terminal.snapshotTooLarge'));
       await write(bytes);
       if (!ownsRuntime(current) || generation !== current.generation) return;
       current.snapshotIndex++;
       send({ type: 'render_ack', eventSeq: message.eventSeq, snapshotId: message.snapshotId, index: message.index });
     } else if (message.type === 'synced') {
       if (message.snapshotId !== current.snapshotId
-        || current.snapshotBytes !== current.snapshotTotal || current.snapshotIndex !== current.snapshotChunks) throw new Error('Incomplete terminal snapshot');
+        || current.snapshotBytes !== current.snapshotTotal || current.snapshotIndex !== current.snapshotChunks) throw new Error(t('terminal.snapshotIncomplete'));
       clearTimeout(current.syncTimer);
       current.ready = true;
       current.reconnectCount = 0;
@@ -688,7 +689,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
     controls();
     current.retry.hidden = true;
     current.socket?.close();
-    status('Connecting…', 'connecting');
+    status(t('common.connecting'), 'connecting');
     const open = { type: 'open', sessionId: current.sessionId, ...proposedSize(), theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark' };
     const socket = current.socket = new RemoteTerminalSocket(device, { projectHash });
     socket.addEventListener('open', () => {
@@ -698,7 +699,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       if (!ownsRuntime(current) || generation !== current.generation) return;
       const message = JSON.parse(event.data);
       const size = message.data?.length || 0;
-      if (current.queuedBytes + size > 1024 * 1024) { fail('Terminal display is behind; reconnect to restore'); socket.close(); return; }
+      if (current.queuedBytes + size > 1024 * 1024) { fail(t('terminal.displayBehind')); socket.close(); return; }
       current.queuedBytes += size;
       const previousWrites = current.writes;
       let completion;
@@ -714,12 +715,12 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
     });
     socket.addEventListener('error', event => {
       if (ownsRuntime(current) && generation === current.generation) {
-        const message = event.data || 'Terminal connection failed';
-        fail(message, !/update|directory|maximum|invalid|permission|unsupported/i.test(message));
+        const message = event.data || t('terminal.connectionFailed');
+        fail(message, event.retry !== false);
       }
     });
     socket.addEventListener('close', () => {
-      if (ownsRuntime(current) && generation === current.generation && !current.failure) fail('Disconnected · reconnecting; background shell is retained', true);
+      if (ownsRuntime(current) && generation === current.generation && !current.failure) fail(t('terminal.disconnected'), true);
     });
   }
 
@@ -750,11 +751,11 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
       current.closingId = session.id;
       current.modal.querySelector('.modal-error').textContent = '';
       const restart = current.sessions.length === 1;
-      current.modal.querySelector('.modal-title').textContent = `${restart ? 'Restart' : 'Close'} ${session.name}?`;
+      current.modal.querySelector('.modal-title').textContent = t(restart ? 'terminal.restartNamedQuestion' : 'terminal.closeNamedQuestion', { name: session.name });
       current.modal.querySelector('.modal-desc').textContent = restart
-        ? 'This stops the current process and starts a new terminal for all connected devices.'
-        : 'This stops the terminal and its running process for all connected devices.';
-      current.modal.querySelector('.confirm').textContent = restart ? 'Restart terminal' : 'Close terminal';
+        ? t('terminal.restartDesc')
+        : t('terminal.closeDesc');
+      current.modal.querySelector('.confirm').textContent = restart ? t('terminal.restartTerminal') : t('terminal.closeTerminal');
       showCenteredModal(current.modal);
       current.modal.querySelector('.cancel').focus({ preventScroll: true });
     }
@@ -764,7 +765,7 @@ function initializeProjectTerminal(current, { Terminal, FitAddon, RemoteTerminal
   listen(current.modal.querySelector('.confirm'), 'click', () => {
     const sessionId = current.closingId;
     if (!sessionId || !current.ready || current.busy) return;
-    setButtonLoading(current.modal.querySelector('.confirm'), current.sessions.length === 1 ? 'Restarting' : 'Closing');
+    setButtonLoading(current.modal.querySelector('.confirm'), current.sessions.length === 1 ? t('terminal.restarting') : t('terminal.closing'));
     current.modal.querySelector('.cancel').disabled = true;
     current.modal.querySelector('.modal-error').textContent = '';
     operate('close_session', sessionId);

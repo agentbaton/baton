@@ -28,7 +28,7 @@ body:not(.side-dock) .side-dock-toggle { display: none; }
 button.side-dock-toggle svg { width: 16px; height: 16px; }
 body[data-side-panel="projectTerminalPage"] #top-right .project-terminal-entry,
 body[data-side-panel="gitStatusPage"] #top-right .git-status-entry,
-body[data-side-panel="projectFilesPage"] #top-right .project-files-entry:is([aria-label="Project files"], [aria-label="Home files"]) {
+body[data-side-panel="projectFilesPage"] #top-right .project-files-entry[data-files-entry] {
   color: var(--action-icon-hover-color); background: var(--surface-raised);
 }
 /* Book pose: the split sits on the fold, which neither side covers. */

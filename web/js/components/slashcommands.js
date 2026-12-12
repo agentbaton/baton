@@ -7,6 +7,7 @@ import {
 } from '../drafts/composer-draft.js';
 import { currentProjectHash } from '../project/project-hash.js';
 import { confirmDialog } from './confirm-dialog.js';
+import { t } from '../i18n/index.js';
 
 var CACHE_PREFIX = 'apeek_cmds:v6:';
 var CACHE_TTL_MS = 5 * 60 * 1000;
@@ -177,12 +178,12 @@ function renderPopup() {
   var title = popupEl() && popupEl().querySelector('.slash-popup-title');
   if (title) {
     var titleText = _mode === 'skills'
-      ? 'Skills'
+      ? t('slash.skills')
       : (_mode === 'options' && _parentCommand
         ? '/' + _parentCommand.name
-        : 'Slash Commands');
+        : t('slash.commands'));
     if (_parentCommand && _mode !== 'commands') {
-      title.innerHTML = '<button class="slash-back" type="button" aria-label="Back" title="Back">'
+      title.innerHTML = '<button class="slash-back" type="button" aria-label="' + t('common.back') + '" title="' + t('common.back') + '">'
         + '<svg viewBox="0 0 24 24" aria-hidden="true">'
         + '<path d="m15 18-6-6 6-6"></path></svg></button>'
         + '<span>' + esc(titleText) + '</span>';
@@ -327,8 +328,8 @@ function requestCommandOptions(item) {
   _selected = 0;
   _filtered = [{
     name: 'loading',
-    label: 'Loading...',
-    description: 'Fetching options for this session',
+    label: t('common.loading'),
+    description: t('slash.fetchingOptions'),
     disabled: true,
   }];
   renderPopup();
@@ -354,8 +355,8 @@ function handleCommandOptions(msg) {
     ? msg.options.slice()
     : [{
       name: 'unavailable',
-      label: 'No options available',
-      description: msg.error || 'No options were reported for this session.',
+      label: t('slash.noOptions'),
+      description: msg.error || t('slash.noOptionsReported'),
       disabled: true,
     }];
   _selected = 0;

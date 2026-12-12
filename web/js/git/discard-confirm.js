@@ -1,5 +1,6 @@
 import { showCenteredModal, hideCenteredModal } from '../components/modal-viewport.js';
 import { setButtonLoading } from '../components/loading.js';
+import { t } from '../i18n/index.js';
 
 export function confirmDiscard(options) {
   options = options || {};
@@ -9,13 +10,13 @@ export function confirmDiscard(options) {
     var count = options.count || 1;
     var all = !!options.all;
     overlay.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true">'
-      + '<div class="modal-title">' + (all ? 'Discard all changes?' : 'Discard changes?') + '</div>'
+      + '<div class="modal-title">' + escapeHtml(t(all ? 'git.discardAllTitle' : 'git.discardTitle')) + '</div>'
       + '<div class="modal-desc">'
-      + (all ? 'This will discard ' + count + ' working tree changes.' : 'This will discard changes to ' + escapeHtml(options.path) + '.')
-      + (options.untracked ? '<br><br>Untracked files will be permanently deleted.' : '')
+      + (all ? escapeHtml(t('git.discardAllDesc', { count })) : escapeHtml(t('git.discardDesc', { path: options.path })))
+      + (options.untracked ? '<br><br>' + escapeHtml(t('git.untrackedDeleted')) : '')
       + '</div><div class="modal-error" role="alert"></div><div class="modal-actions">'
-      + '<button class="modal-btn cancel" type="button">Cancel</button>'
-      + '<button class="modal-btn confirm danger" type="button">Discard</button>'
+      + '<button class="modal-btn cancel" type="button">' + escapeHtml(t('common.cancel')) + '</button>'
+      + '<button class="modal-btn confirm danger" type="button">' + escapeHtml(t('git.discard')) + '</button>'
       + '</div></div>';
     const confirm = overlay.querySelector('.confirm');
     const cancel = overlay.querySelector('.cancel');
@@ -39,13 +40,13 @@ export function confirmDiscard(options) {
       busy = true;
       error.textContent = '';
       cancel.disabled = true;
-      setButtonLoading(confirm, 'Discarding');
+      setButtonLoading(confirm, t('git.discarding'));
       try {
         await options.onConfirm();
         busy = false;
         finish(true);
       } catch (failure) {
-        error.textContent = failure.message || 'Could not discard changes.';
+        error.textContent = failure.message || t('git.discardFailed');
       } finally {
         busy = false;
         cancel.disabled = false;

@@ -1,3 +1,5 @@
+import { t } from './i18n/index.js';
+
 const CLOSE_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor"'
   + ' stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 
@@ -17,7 +19,7 @@ export function createTabStrip(doc, invoke) {
     el.setAttribute('role', 'tab');
     el.dataset.id = tab.id;
     el.innerHTML = '<span class="tab-title"></span>'
-      + '<button class="tab-close" type="button" tabindex="-1" aria-label="Close tab">' + CLOSE_SVG + '</button>';
+      + `<button class="tab-close" type="button" tabindex="-1" aria-label="${t('tabs.closeTab')}">` + CLOSE_SVG + '</button>';
     return el;
   }
 

@@ -18,6 +18,7 @@ import { imageMimeType } from '../components/image-type.js';
 import { previewType, transfer } from '../../../bridge/transfer-store.mjs';
 import { mediaUrl, releasePlayback } from '../media/serve.js';
 import '../components/path-links.js';
+import { t } from '../i18n/index.js';
 
 var FILE_REQ_TIMEOUT = 20000;
 // Code view draws at most this much; previews always get the whole file.
@@ -128,13 +129,14 @@ async function downloadViewedFile() {
     result = await downloadFile(file, onSaveProgress);
     outcome = result.status === 'cancelled' ? 'idle' : 'done';
   } catch (error) {
-    showToast((_downloadTarget === target ? '' : target.name + ': ') + downloadFailure(error));
+    showToast(_downloadTarget === target ? downloadFailure(error)
+      : t('viewer.fileMessage', { name: target.name, message: downloadFailure(error) }));
   } finally {
     target.busy = false;
     target.progress = null;
     if (_activeDownloads.get(id) === target) _activeDownloads.delete(id);
     if (_downloadTarget === target) updateDownloadButtons(outcome);
-    else if (result?.status === 'saved') showToast('Downloaded ' + target.name);
+    else if (result?.status === 'saved') showToast(t('viewer.downloaded', { name: target.name }));
   }
 }
 
@@ -195,12 +197,12 @@ function setBody(html) {
 }
 
 function updateTabs() {
-  var t = document.getElementById('fileOverlayTabs');
-  if (!t) return;
+  var tabs = document.getElementById('fileOverlayTabs');
+  if (!tabs) return;
   var hasDiff = !!_view?.options.loadDiff;
   var previewable = isPreviewable(_current?.path || _view?.path);
-  t.style.display = !_view?.options.diffOnly && (hasDiff || (_current && previewable)) ? '' : 'none';
-  t.querySelectorAll('.file-tab').forEach(function (button) {
+  tabs.style.display = !_view?.options.diffOnly && (hasDiff || (_current && previewable)) ? '' : 'none';
+  tabs.querySelectorAll('.file-tab').forEach(function (button) {
     var mode = button.dataset.mode;
     button.style.display = (mode === 'diff' && !hasDiff) || (mode === 'preview' && !previewable) ? 'none' : '';
     button.disabled = mode !== 'diff' && _view?.options.canRead === false;
@@ -221,7 +223,7 @@ function updateSiblingNav() {
   nav.style.display = list.length > 1 && index >= 0 ? '' : 'none';
   nav.parentElement.classList.toggle('has-siblings', !nav.style.display);
   if (nav.style.display) return;
-  nav.querySelector('.file-sibling-count').textContent = (index + 1) + ' / ' + list.length;
+  nav.querySelector('.file-sibling-count').textContent = t('viewer.siblingCount', { index: index + 1, total: list.length });
   var buttons = nav.querySelectorAll('button');
   buttons[0].disabled = index === 0;
   buttons[1].disabled = index === list.length - 1;
@@ -234,9 +236,9 @@ function stepFile(delta) {
 }
 
 function setActiveTab(mode) {
-  var t = document.getElementById('fileOverlayTabs');
-  if (!t) return;
-  t.querySelectorAll('.file-tab').forEach(function (b) {
+  var tabs = document.getElementById('fileOverlayTabs');
+  if (!tabs) return;
+  tabs.querySelectorAll('.file-tab').forEach(function (b) {
     b.classList.toggle('active', b.dataset.mode === mode);
   });
 }
@@ -327,7 +329,7 @@ function setFileViewMode(mode) {
     const viaAttachment = attachment || uploaded;
     setBody('<div class="file-loading' + (viaAttachment ? ' file-loading-delayed' : '') + '">'
       + (viaAttachment ? '<span class="file-loading-content">' : '')
-      + loadingSpinner({ label: 'Loading file' })
+      + loadingSpinner({ label: t('viewer.loadingFile') })
       + (viaAttachment ? '</span>' : '') + '</div>');
     if (attachment) return showAttachment(_view.path.slice('baton-file:'.length));
     if (uploaded) return showUploadedProjectFile(_downloadTarget);
@@ -337,7 +339,7 @@ function setFileViewMode(mode) {
     return renderSource(_current.path, _current.text, _current.truncated, _current.line, _current.snippet);
   }
   setBody('<div class="file-loading">'
-    + loadingSpinner({ label: 'Loading preview' }) + '</div>');
+    + loadingSpinner({ label: t('viewer.loadingPreview') }) + '</div>');
   // An attachment has no folder beside it, so its relative images, CSS and scripts are not loaded.
   var attachment = _view.path.startsWith('baton-file:');
   if (isCsv(_current.path)) {
@@ -353,7 +355,7 @@ function setFileViewMode(mode) {
       setBody('<div class="csv-preview"></div>');
       var body = document.getElementById('fileOverlayBody');
       module.renderCsv(body.firstChild, body, parsed.rows,
-        csv.truncated ? 'Showing the first 1 MB. Download the file for all rows.' : '');
+        csv.truncated ? t('viewer.csvTruncated') : '');
     }).catch(function (error) {
       if (token === _previewToken) setBody('<div class="file-error">' + esc(error.message) + '</div>');
     });
@@ -399,7 +401,7 @@ function setFileViewMode(mode) {
 
 async function showDiff(loadDiff, token) {
   setBody('<div class="file-loading">'
-    + loadingSpinner({ label: 'Loading diff' }) + '</div>');
+    + loadingSpinner({ label: t('viewer.loadingDiff') }) + '</div>');
   try {
     var results = await Promise.all([loadDiff(), window.loadDiffViewer?.()]);
     if (token !== _previewToken) return;
@@ -407,7 +409,7 @@ async function showDiff(loadDiff, token) {
     var diffPath = /^\+\+\+ b\/(.+)$/m.exec(result.content || '') || /^--- a\/(.+)$/m.exec(result.content || '');
     await window.loadHljsLanguage?.(window.detectLang?.(diffPath?.[1]));
     if (token !== _previewToken) return;
-    setBody(result.truncated ? '<div class="git-diff-warning">Showing the first 5 MB.</div>' : '');
+    setBody(result.truncated ? '<div class="git-diff-warning">' + esc(t('viewer.diffTruncated')) + '</div>' : '');
     var host = document.createElement('div');
     host.className = 'git-diff-render';
     document.getElementById('fileOverlayBody').appendChild(host);
@@ -792,7 +794,7 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
         if (token !== _fileRequestToken || cached) return;
         if (progress.video) {
           setBody('<div class="file-loading">'
-            + loadingSpinner({ label: 'Uploading video' }) + '</div>');
+            + loadingSpinner({ label: t('viewer.uploadingVideo') }) + '</div>');
         }
       },
     });
@@ -813,9 +815,9 @@ async function sendFileRequest(absPath, line, snippet, retriesLeft) {
       return;
     }
     var messages = {
-      'binary file': 'Cannot preview a binary file.',
-      'is a directory': 'That path is a directory.',
-      'image too large': 'Image is too large to preview (over 10 MB).',
+      'binary file': t('viewer.binaryFile'),
+      'is a directory': t('viewer.isDirectory'),
+      'image too large': t('viewer.imageTooLarge'),
     };
     var detail = error.response?.path || absPath;
     // Nothing of a remembered reply (its content, a Preview still building) may replace the error.
@@ -866,7 +868,7 @@ async function showAttachment(key, again, uncached) {
   let cachedPdf = false;
   let usedCache = false;
   try {
-    if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error('Invalid file key');
+    if (!/^[0-9a-f]{32}(?:\.[a-z0-9]{1,16})?$/.test(key)) throw new Error(t('viewer.invalidFileKey'));
     const office = officeKind(key);
     if (office) return await showOfficeAttachment(key, office, token);
     // Media plays from the stored copy as before.
@@ -891,13 +893,13 @@ async function showAttachment(key, again, uncached) {
         return;
       }
     }
-    let preview = '<div class="attachment-preview-note">No inline preview for this file type. Download to open it.</div>';
+    let preview = '<div class="attachment-preview-note">' + esc(t('viewer.noPreview')) + '</div>';
     const url = escapeAttachment(file.previewUrl || '');
     if (file.previewType === 'application/pdf') {
       pdfFallbackUrl = url;
       cachedPdf = !!file.blob || !!file.sealed; // no URL yet for the browser's own viewer
       // Without PDF.js support, the fallback below opens the browser's own viewer.
-      if (!window.ResizeObserver || !window.requestAnimationFrame) throw new Error('Could not preview this file. Download to open it.');
+      if (!window.ResizeObserver || !window.requestAnimationFrame) throw new Error(t('viewer.previewFailed'));
       const { mountPdfPreview, clearPdfRangeCache } = await import('../components/pdf-preview.js');
       if (token !== _fileRequestToken) return;
       _clearPdfRanges = clearPdfRangeCache;
@@ -905,7 +907,7 @@ async function showAttachment(key, again, uncached) {
       const body = document.getElementById('fileOverlayBody');
       if (!body.querySelector('.file-loading')) {
         setBody('<div class="file-loading file-loading-delayed"><span class="file-loading-content">'
-          + loadingSpinner({ label: 'Loading' }) + '</span></div>');
+          + loadingSpinner({ label: t('common.loading') }) + '</span></div>');
       }
       const controller = new AbortController();
       _pdfLoadController = controller;
@@ -962,7 +964,7 @@ async function showAttachment(key, again, uncached) {
       if (token !== _fileRequestToken) return;
     }
     if (pdfFallbackUrl) {
-      setBody('<iframe class="attachment-pdf" title="PDF preview" src="' + pdfFallbackUrl + '"></iframe>');
+      setBody('<iframe class="attachment-pdf" title="' + escapeAttachment(t('viewer.pdfPreview')) + '" src="' + pdfFallbackUrl + '"></iframe>');
     } else {
       setBody('<div class="file-error">' + escapeAttachment(error.message) + '</div>');
     }
@@ -970,9 +972,9 @@ async function showAttachment(key, again, uncached) {
 }
 
 async function downloadAttachment(key, file) {
-  if (!file.previewUrl) throw new Error('This file is too large to preview. Download it to open.');
+  if (!file.previewUrl) throw new Error(t('viewer.tooLargeToPreview'));
   const response = await fetch(file.previewUrl);
-  if (!response.ok) throw new Error('Download failed (' + response.status + ')');
+  if (!response.ok) throw new Error(t('viewer.downloadFailedStatus', { status: response.status }));
   const buffer = await response.arrayBuffer();
   cacheAttachment(key, file.name, buffer);
   return buffer;
@@ -1091,7 +1093,7 @@ async function showVideo(msg, token) {
     if (token !== _fileRequestToken) return;
     showVideoBody(esc(url));
   } catch (error) {
-    if (token === _fileRequestToken) setBody('<div class="file-error">' + esc(error.message || 'Failed to load video.') + '</div>');
+    if (token === _fileRequestToken) setBody('<div class="file-error">' + esc(error.message || t('viewer.videoFailed')) + '</div>');
   }
 }
 
@@ -1104,7 +1106,7 @@ function handleFileResponse(msg, line, snippet, token) {
       // The image shows in the viewer (docked or full page) and opens the full viewer on click.
       setBody('<img class="file-image-preview" alt="" src="' + esc(url) + '" onclick="viewImage(this.src)">');
     }).catch(function () {
-      if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download image.</div>');
+      if (token === _fileRequestToken) setBody('<div class="file-error">' + esc(t('viewer.imageDownloadFailed')) + '</div>');
     });
   }
 
@@ -1119,7 +1121,7 @@ function handleFileResponse(msg, line, snippet, token) {
     if (token !== _fileRequestToken) return;
     render(msg.path, text, msg.truncated && !whole, line, snippet, version);
   }).catch(function () {
-    if (token === _fileRequestToken) setBody('<div class="file-error">Failed to download file.</div>');
+    if (token === _fileRequestToken) setBody('<div class="file-error">' + esc(t('attachment.downloadFailed')) + '</div>');
   });
 }
 
