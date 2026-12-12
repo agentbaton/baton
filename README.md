@@ -2,7 +2,7 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="README.es-ES.md">Español</a></p>
 <p align="center">Pick up your coding-agent tasks on your phone, right where you left off on your computer.</p>
 
-https://github.com/user-attachments/assets/799579bb-53e5-468e-94ed-156d8e3b98af
+https://github.com/user-attachments/assets/2418882d-8b59-4455-bba6-e9c607889037
 
 Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
@@ -34,15 +34,8 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. Get the App and connect
 
-<p align="center">
-  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="13.5%" alt="iOS: App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios-beta-en.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios-beta-en.svg?v=a2e0562c" width="13.5%" alt="iOS Beta: TestFlight"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="13.5%" alt="Android: Baton.apk"></picture></a>
-  <a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-en.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/harmonyos-en.svg?v=a2e0562c" width="13.5%" alt="HarmonyOS: Build guide"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="13.5%" alt="macOS: Baton.dmg"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/windows.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/windows.svg?v=a2e0562c" width="13.5%" alt="Windows: Baton.exe"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/linux.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/linux.svg?v=a2e0562c" width="13.5%" alt="Linux: Baton.deb"></picture></a>
-</p>
+<!-- One line, no spaces: cards and gap images add up to the full width (first card at the left edge, last at the right). -->
+<p align="center"><a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="15%" alt="iOS: App Store"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="15%" alt="Android: Baton.apk"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="harmony/README.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-en.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/harmonyos-en.svg?v=a2e0562c" width="15%" alt="HarmonyOS: Build guide"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="0%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="15%" alt="macOS: Baton.dmg"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/windows.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/windows.svg?v=a2e0562c" width="15%" alt="Windows: Baton.exe"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/linux.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/linux.svg?v=a2e0562c" width="15%" alt="Linux: Baton.deb"></picture></a></p>
 
 Scan the QR code shown by Bridge, or paste its **Start URL**.
 

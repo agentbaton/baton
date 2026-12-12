@@ -2,7 +2,7 @@
 <p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="README.es-ES.md">Español</a></p>
 <p align="center">在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。</p>
 
-https://github.com/user-attachments/assets/cec36572-e787-4403-9033-68c61bb8edd7
+https://github.com/user-attachments/assets/8453ada1-8081-4404-9c34-65490015ef91
 
 Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 
@@ -34,15 +34,8 @@ irm https://agentbaton.app/install.ps1 | iex
 
 #### 2. 下载 App 并连接
 
-<p align="center">
-  <a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="13.5%" alt="iOS：App Store"></picture></a>
-  <a href="https://testflight.apple.com/join/2HqQHD22"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios-beta-zh.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/ios-beta-zh.svg?v=a2e0562c" width="13.5%" alt="iOS 测试版：TestFlight"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="13.5%" alt="Android：Baton.apk"></picture></a>
-  <a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="13.5%" alt="HarmonyOS：构建与安装"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="13.5%" alt="macOS：Baton.dmg"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/windows.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/windows.svg?v=a2e0562c" width="13.5%" alt="Windows：Baton.exe"></picture></a>
-  <a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/linux.svg?v=a2e0562c" width="23%"><img src="docs/assets/downloads/linux.svg?v=a2e0562c" width="13.5%" alt="Linux：Baton.deb"></picture></a>
-</p>
+<!-- One line, no spaces: cards and gap images add up to the full width (first card at the left edge, last at the right). -->
+<p align="center"><a href="https://apps.apple.com/app/id6801868004"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/ios.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/ios.svg?v=a2e0562c" width="15%" alt="iOS：App Store"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.apk"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/android.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/android.svg?v=a2e0562c" width="15%" alt="Android：Baton.apk"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="harmony/README.zh-CN.md"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/harmonyos-zh.svg?v=a2e0562c" width="15%" alt="HarmonyOS：构建与安装"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="0%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.dmg"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/macos.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/macos.svg?v=a2e0562c" width="15%" alt="macOS：Baton.dmg"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.exe"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/windows.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/windows.svg?v=a2e0562c" width="15%" alt="Windows：Baton.exe"></picture></a><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/gap.svg" width="3.45%"><img src="docs/assets/downloads/gap.svg" width="1.98%" alt=""></picture><a href="https://dl.agentbaton.app/Baton.deb"><picture><source media="(max-width: 600px)" srcset="docs/assets/downloads/linux.svg?v=a2e0562c" width="31%"><img src="docs/assets/downloads/linux.svg?v=a2e0562c" width="15%" alt="Linux：Baton.deb"></picture></a></p>
 
 扫描 Bridge 显示的二维码，或粘贴 **Start URL** 连接。
 

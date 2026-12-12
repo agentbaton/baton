@@ -37,7 +37,7 @@ not part of this flow.
    npm ci
    node server/cloudflare/deploy.mjs --name baton --bucket baton-files --api-domain api.agentbaton.app \
      --web-domain web.agentbaton.app --install-domain agentbaton.app --zone 387d3d961b05753a9bb536e6545f817b \
-     --secrets "$BATON_PROD_SECRETS" --rate-limit --usage-dataset baton_usage --zero-rtt \
+     --secrets "$BATON_PROD_SECRETS" --rate-limit --zero-rtt \
      --relay-domain api-jp.agentbaton.app --relay-ips <A>,<AAAA of api-jp.agentbaton.app>
    ```
 6. **Publish** through a draft, so Latest is never incomplete. First remove an
