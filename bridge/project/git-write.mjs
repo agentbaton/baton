@@ -112,7 +112,7 @@ async function pushTarget(context, repository, run) {
     if (!remote || remote === '.' || !merge.startsWith('refs/heads/')) {
       throw operationError('push_failed', 'The upstream of this branch is not a remote branch.');
     }
-    // Same rules as `git push` with push.default=simple.
+    // `git push` rules: simple mode, or upstream mode when the user chose it.
     const ref = `refs/heads/${repository.branch}`;
     const pushRemote = await configValue(context, `branch.${repository.branch}.pushRemote`, run)
       || await configValue(context, 'remote.pushDefault', run);
@@ -120,6 +120,8 @@ async function pushTarget(context, repository, run) {
     if (pushRemote && pushRemote !== remote) {
       throw operationError('push_failed', `${repository.branch} pushes to ${pushRemote}, not its upstream ${remote}. Push from the computer.`);
     }
+    const mode = await configValue(context, 'push.default', run);
+    if (mode === 'upstream' || mode === 'tracking') return { remote, ref: merge, published: false };
     if (merge !== ref) {
       const upstream = merge.slice('refs/heads/'.length);
       throw operationError('push_failed', `The upstream of ${repository.branch} is ${remote}/${upstream}, which has a different name. Push from the computer, or set the upstream to ${remote}/${repository.branch}.`);

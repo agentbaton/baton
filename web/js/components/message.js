@@ -88,11 +88,11 @@ import { runtimeInfo } from '../runtimes.js';
   function fileBadge(title, content, filePath) {
     const icon = isCodeFile(title) ? '&lt;/&gt;' : '&#128196;';
     const iconClass = isCodeFile(title) ? 'file-badge-icon code' : 'file-badge-icon doc';
-    const badge = (onclick) => `<div class="file-badge" onclick="${onclick}">
+    const badge = (onclick, attrs = '') => `<div class="file-badge"${attrs} onclick="${onclick}">
       <span class="${iconClass}">${icon}</span><span class="file-badge-name">${esc(title)}</span>
     </div>`;
     if (filePath) {
-      return badge(`openFile(this.dataset.path,this.dataset.name)" data-path="${attr(filePath)}" data-name="${attr(title)}`);
+      return badge('openFile(this.dataset.path,this.dataset.name)', ` data-path="${attr(filePath)}" data-name="${attr(title)}"`);
     }
     const id = 'doc-' + Math.random().toString(36).slice(2, 8);
     return badge(`var b=document.getElementById('${id}');b.style.display=b.style.display==='block'?'none':'block'`)

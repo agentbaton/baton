@@ -263,7 +263,8 @@ class DshInteraction {
     const asked = mapTool(params.toolCall?.title, params.toolCall?.rawInput || {});
     const t = s.tools.get(callId) || asked;
     // An escalated (out-of-sandbox) request is always asked: no session grant covers it.
-    const rule = t.input?.sandbox_permissions || asked.input?.sandbox_permissions ? null : sessionRule(t);
+    const escalated = [t, asked].some((tool) => tool.input?.sandbox_permissions === 'require_escalated');
+    const rule = escalated ? null : sessionRule(t);
     const grant = rule && (rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName);
     const option = (allow) => ({ outcome: { outcome: 'selected', optionId: (params.options || [])
       .find((o) => String(o.kind || o.optionId).startsWith(allow ? 'allow' : 'reject'))?.optionId || (allow ? 'allow-once' : 'reject-once') } });

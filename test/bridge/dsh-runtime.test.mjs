@@ -34,6 +34,7 @@ test('DSH model ids read as the names its profiles give them', () => {
 });
 
 test('DSH: a session grant never answers an escalated request, which offers no session grant', async () => {
+  const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-home-'));
   const { dshInteraction } = await import('../../bridge/dsh-interaction.mjs');
   const asks = [];
@@ -48,4 +49,6 @@ test('DSH: a session grant never answers an escalated request, which offers no s
   ask('c');
   assert.equal(asks.length, 3);
   assert.equal(asks[1].permission_suggestions, undefined);
+  dshInteraction.sessions.delete('S1');
+  process.env.HOME = home;
 });

@@ -18,23 +18,21 @@ export function mapTool(name, args) {
   if (typeof a !== 'object' || !a) try { a = JSON.parse(String(a || '{}')); } catch { a = { raw: String(a) }; }
   const tool = mapArgs(name, a);
   // Every tool keeps an escalation request (apply_patch takes one too): no session grant may answer it.
-  if (a.sandbox_permissions && a.sandbox_permissions !== 'use_default' && tool.input && !tool.input.sandbox_permissions) {
+  if (a.sandbox_permissions && a.sandbox_permissions !== 'use_default' && tool.input) {
     tool.input = { ...tool.input, sandbox_permissions: 'require_escalated', justification: a.justification || '' };
   }
   return tool;
 }
 
 function mapArgs(name, a) {
-  const elevated = a.sandbox_permissions && a.sandbox_permissions !== 'use_default'
-    ? { sandbox_permissions: 'require_escalated', justification: a.justification || '' } : {};
   switch (name) {
-    case 'bash': case 'pwsh': return { name: 'Bash', input: { ...pick(a, ['command', 'description']), ...elevated } };
+    case 'bash': case 'pwsh': return { name: 'Bash', input: pick(a, ['command', 'description']) };
     case 'cua_run_code': return { name: 'Bash', input: { command: a.code || '', description: a.description || '' } };
     case 'read': return { name: 'Read', input: pick(a, ['file_path', 'offset', 'limit']) };
     case 'read_image': return { name: 'ViewImage', input: { path: a.file_path } };
     case 'office_render': return { name: 'ViewImage', input: { path: a.input || '' } };
-    case 'edit': return { name: 'Edit', input: { ...pick(a, ['file_path', 'old_string', 'new_string', 'replace_all']), ...elevated } };
-    case 'write': return { name: 'Write', input: { ...pick(a, ['file_path', 'content']), ...elevated } };
+    case 'edit': return { name: 'Edit', input: pick(a, ['file_path', 'old_string', 'new_string', 'replace_all']) };
+    case 'write': return { name: 'Write', input: pick(a, ['file_path', 'content']) };
     case 'apply_patch': return { name: 'Edit', input: { patch: a.patch || a.input || a.raw || '' } };
     case 'grep': return { name: 'Grep', input: { ...pick(a, ['pattern', 'path']), ...(a.include ? { glob: a.include } : {}) } };
     case 'session_search': return { name: 'Grep', input: { pattern: a.query || '' } };

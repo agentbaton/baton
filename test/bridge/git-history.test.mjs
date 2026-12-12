@@ -201,6 +201,8 @@ test('push publishes, pushes to the upstream and reports a rejected remote witho
     commit(root, 'feature work');
     assert.equal((await call(root, 'push')).errorCode, 'push_failed');
     assert.equal(git(remote, ['log', '-1', '--format=%s', 'main']).trim(), 'remote only');
+    git(root, ['config', 'push.default', 'upstream']); // the user's own choice, as `git push` honours it
+    assert.equal((await call(root, 'push')).errorCode, 'push_rejected'); // tried main, which moved on
   } finally {
     [root, remote, other].forEach((dir) => fs.rmSync(dir, { recursive: true, force: true }));
   }
