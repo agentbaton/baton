@@ -196,7 +196,9 @@ export default {
   'tool.edited': 'Edited',
   'tool.elevated': 'Elevated request',
   'tool.explored': 'Explored',
+  'tool.in': 'IN',
   'tool.interruptedResult': '[Interrupted]',
+  'tool.out': 'OUT',
   'tool.planNote': 'Plan note',
   'tool.ranAgent': 'Ran Agent',
   'tool.readFrom': '(lines {from})',
@@ -284,6 +286,7 @@ export default {
   'attachment.uploadingName': 'Uploading {name}',
 
   'component.reconnecting': 'Reconnecting',
+  'component.spinnerVerbs': 'Baking,Brewing,Calculating,Churning,Clauding,Cogitating,Computing,Concocting,Considering,Contemplating,Cooking,Crafting,Creating,Crunching,Deliberating,Doing,Enchanting,Forging,Generating,Hatching,Imagining,Inferring,Manifesting,Marinating,Mulling,Musing,Noodling,Percolating,Pondering,Processing,Puzzling,Ruminating,Scheming,Simmering,Spinning,Synthesizing,Thinking,Tinkering,Vibing,Wandering,Working,Wrangling',
   'component.working': 'Working',
 
   'csv.unclosedQuote': 'Unclosed quote on line {line}.',

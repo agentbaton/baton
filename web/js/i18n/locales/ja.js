@@ -195,7 +195,9 @@ export default {
   'tool.edited': '編集',
   'tool.elevated': '昇格リクエスト',
   'tool.explored': '探索',
+  'tool.in': '入力',
   'tool.interruptedResult': '[中断しました]',
+  'tool.out': '出力',
   'tool.planNote': '計画メモ',
   'tool.ranAgent': 'エージェントを実行',
   'tool.readFrom': '（{from} 行目から）',
@@ -283,6 +285,7 @@ export default {
   'attachment.uploadingName': '{name} をアップロード中',
 
   'component.reconnecting': '再接続中',
+  'component.spinnerVerbs': '考え中,思案中,熟考中,計算中,処理中,解析中,推論中,検討中,構想中,調理中,煮込み中,醸造中,発酵中,錬成中,鍛造中,調合中,組み立て中,工作中,創作中,生成中,下ごしらえ中,ひらめき中,妄想中,模索中,奮闘中,作業中,試行錯誤中,もぐもぐ中,ぐるぐる中,ひねり中',
   'component.working': '作業中',
 
   'csv.unclosedQuote': '{line} 行目の引用符が閉じられていません。',

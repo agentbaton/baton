@@ -195,7 +195,9 @@ export default {
   'tool.edited': 'Editou',
   'tool.elevated': 'Solicitação elevada',
   'tool.explored': 'Explorou',
+  'tool.in': 'IN',
   'tool.interruptedResult': '[Interrompido]',
+  'tool.out': 'OUT',
   'tool.planNote': 'Nota do plano',
   'tool.ranAgent': 'Executou agente',
   'tool.readFrom': '(linhas {from}+)',
@@ -283,6 +285,7 @@ export default {
   'attachment.uploadingName': 'Enviando {name}',
 
   'component.reconnecting': 'Reconectando',
+  'component.spinnerVerbs': 'Assando,Fermentando,Calculando,Mexendo,Matutando,Computando,Tramando,Considerando,Contemplando,Cozinhando,Lapidando,Criando,Triturando,Deliberando,Fazendo,Encantando,Forjando,Gerando,Chocando,Imaginando,Deduzindo,Manifestando,Marinando,Refletindo,Divagando,Coando,Ponderando,Processando,Decifrando,Ruminando,Arquitetando,Fervilhando,Girando,Sintetizando,Pensando,Ajustando,Viajando,Trabalhando,Domando,Garimpando',
   'component.working': 'Trabalhando',
 
   'csv.unclosedQuote': 'Aspas não fechadas na linha {line}.',

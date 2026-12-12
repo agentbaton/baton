@@ -195,7 +195,9 @@ export default {
   'tool.edited': 'Bearbeitet',
   'tool.elevated': 'Erhöhte Rechte',
   'tool.explored': 'Erkundet',
+  'tool.in': 'IN',
   'tool.interruptedResult': '[Unterbrochen]',
+  'tool.out': 'OUT',
   'tool.planNote': 'Plan-Notiz',
   'tool.ranAgent': 'Agent ausgeführt',
   'tool.readFrom': '(ab Zeile {from})',
@@ -283,6 +285,7 @@ export default {
   'attachment.uploadingName': '{name} wird hochgeladen',
 
   'component.reconnecting': 'Verbindet neu',
+  'component.spinnerVerbs': 'Backen,Brauen,Berechnen,Brüten,Clauden,Sinnieren,Rechnen,Zusammenbrauen,Abwägen,Nachdenken,Kochen,Basteln,Erschaffen,Knobeln,Tüfteln,Schmieden,Ausbrüten,Fantasieren,Folgern,Marinieren,Köcheln,Grübeln,Philosophieren,Verarbeiten,Rätseln,Werkeln,Wirbeln,Zaubern,Synthetisieren,Denken,Schwingen,Wandern,Arbeiten,Bändigen,Ersinnen',
   'component.working': 'Arbeitet',
 
   'csv.unclosedQuote': 'Nicht geschlossenes Anführungszeichen in Zeile {line}.',

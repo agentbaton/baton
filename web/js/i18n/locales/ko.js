@@ -195,7 +195,9 @@ export default {
   'tool.edited': '편집함',
   'tool.elevated': '권한 상승 요청',
   'tool.explored': '탐색함',
+  'tool.in': '입력',
   'tool.interruptedResult': '[중단됨]',
+  'tool.out': '출력',
   'tool.planNote': '계획 메모',
   'tool.ranAgent': '에이전트 실행함',
   'tool.readFrom': '({from}번째 줄부터)',
@@ -283,6 +285,7 @@ export default {
   'attachment.uploadingName': '{name} 업로드 중',
 
   'component.reconnecting': '다시 연결하는 중',
+  'component.spinnerVerbs': '굽는 중,끓이는 중,계산하는 중,휘젓는 중,궁리하는 중,연산하는 중,조합하는 중,고민하는 중,숙고하는 중,요리하는 중,빚는 중,만드는 중,씹어 보는 중,따져 보는 중,마법 거는 중,담금질하는 중,생성하는 중,부화시키는 중,상상하는 중,추론하는 중,구현하는 중,재우는 중,곱씹는 중,떠올리는 중,우려내는 중,골똘히 생각하는 중,처리하는 중,퍼즐 푸는 중,되새기는 중,구상하는 중,뭉근히 끓이는 중,돌리는 중,합성하는 중,생각하는 중,만지작거리는 중,감 잡는 중,헤매는 중,작업하는 중,씨름하는 중',
   'component.working': '작업 중',
 
   'csv.unclosedQuote': '{line}번째 줄에 닫히지 않은 따옴표가 있습니다.',
