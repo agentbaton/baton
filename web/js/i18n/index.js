@@ -15,7 +15,7 @@ export const LOCALES = [
 ];
 const STORE = 'baton-locale';
 const byId = new Map(LOCALES.map(locale => [locale.id, locale]));
-const hasWindow = typeof window !== 'undefined';
+const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
 
 function systemLocale() {
   const nav = typeof navigator === 'undefined' ? {} : navigator;
@@ -29,6 +29,8 @@ function systemLocale() {
 
 function storedPreference() {
   try {
+    // iOS: a language picked in iOS Settings → Baton after Baton applied one is newer, so it becomes "System".
+    if (hasWindow && window.__BATON_APP_LANGUAGE_CHANGED__) localStorage.setItem(STORE, 'system');
     const value = localStorage.getItem(STORE);
     return byId.has(value) ? value : 'system';
   } catch (_) { return 'system'; }
@@ -40,17 +42,23 @@ let locale = resolve(preference);
 let messages = en;
 let plurals = new Intl.PluralRules(locale);
 
+// A dictionary that has not arrived in 4 s (stalled network) is given up: the page starts in English.
 async function load(id) {
-  try { return (await byId.get(id).load()).default; } catch (error) {
+  let timer;
+  try {
+    const stalled = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), 4000); });
+    return (await Promise.race([byId.get(id).load(), stalled])).default;
+  } catch (error) {
     console.warn('Could not load language', id, error);
     return null;
-  }
+  } finally { clearTimeout(timer); }
 }
 
 // Every module that imports t() waits for the dictionary, so nothing renders in the wrong language.
 const loaded = await load(locale);
-if (loaded) messages = loaded; else locale = 'en';
-if (typeof document !== 'undefined') document.documentElement.lang = locale;
+if (loaded) messages = loaded;
+else { locale = 'en'; plurals = new Intl.PluralRules(locale); }
+if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = locale;
 
 export function getLocale() { return locale; }
 
@@ -76,18 +84,21 @@ export function applyI18n(root = document) {
   });
 }
 
+// Kept only once its dictionary has loaded; returns whether the language changed.
 export async function setLocalePreference(value) {
-  preference = byId.has(value) ? value : 'system';
-  try { localStorage.setItem(STORE, preference); } catch (_) {}
-  const next = resolve(preference);
+  const chosen = byId.has(value) ? value : 'system';
+  const next = resolve(chosen);
   const dictionary = await load(next);
-  if (!dictionary || resolve(preference) !== next) return;
+  if (!dictionary) return false;
+  preference = chosen;
+  try { localStorage.setItem(STORE, preference); } catch (_) {}
   locale = next;
   messages = dictionary;
   plurals = new Intl.PluralRules(locale);
   document.documentElement.lang = locale;
   applyI18n();
   window.dispatchEvent(new CustomEvent('localechange', { detail: locale }));
+  return true;
 }
 
 // The native launch screens draw before any page: iOS applies the chosen language to the app, Android keeps the
@@ -99,6 +110,7 @@ function syncNative() {
         active: t('home.activeSessions').toLocaleUpperCase(locale),
         recent: t('home.recentProjects').toLocaleUpperCase(locale),
         preference,
+        locale,
       }));
     }
     window.webkit?.messageHandlers?.batonLocale?.postMessage({ preference });

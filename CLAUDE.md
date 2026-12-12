@@ -886,8 +886,9 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   has exactly en's keys and placeholders.
 - Choice: Settings → Language, `localStorage['baton-locale']` (`system` default). System = the first preferred
   language (iOS: `window.__BATON_SYSTEM_LANGUAGES__` from main.mm, since navigator.languages names the applied one):
-  zh-Hant/TW/HK/MO → 繁體中文, other zh → 简体中文, pt → pt-BR, a language without a dictionary → English. A change
-  re-renders Settings in place and reloads other pages/tabs (`storage` event).
+  zh-Hant/TW/HK/MO → 繁體中文, other zh → 简体中文, pt → pt-BR, a language without a dictionary → English. A choice
+  is kept only once its dictionary loaded (a dictionary not there in 4 s → English); Settings then reloads itself
+  and other pages/tabs reload (`storage` event).
 - Not translated: agent/Bridge/CLI output, tool and command names, product names (Baton, Bridge, Start URL, runtime
   names), protocol text the code matches. Logic never compares translated text (data attributes or keys instead).
   Shared words live in `common.*` (also `status.*`, `time.*`); specific messages keep their own keys.
@@ -895,13 +896,15 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   `window.__i18n`; the inline renderer's first paint uses the `home/status/time/common` strings saved in
   `localStorage['baton-home-i18n']` and skips a cached home frame drawn in another language.
 - Native: Android string resources (push notices/channels, `push_done`/`push_needs_input`, skeleton titles) and iOS
-  `InfoPlist.strings` / `LaunchScreen.strings` (`baton_iOS/<id>.lproj`, storyboard in `Base.lproj`) follow the system
-  language; push bodies are translated on display (only the leading Done / Needs input; the Bridge stays English).
-  So cold start matches the page: iOS writes the chosen language into the app's `AppleLanguages` (`batonLocale`
-  handler; `system` removes only the value Baton wrote, a language picked in iOS Settings stays), and a language
-  change drops launch snapshots drawn before it (and their saved copy) so iOS draws the next start in the new
-  language; Android draws the skeleton titles the page last reported (`BatonAndroid.setLaunchLabels`), unless they
-  followed a system language that has since changed. iOS and macOS declare `CFBundleLocalizations`.
+  `InfoPlist.strings` / `LaunchScreen.strings` (`baton_iOS/<id>.lproj`, storyboard in `Base.lproj`). Push bodies are
+  translated on display (only the leading Done / Needs input; the Bridge stays English) in the chosen language:
+  iOS's extension reads it from the shared keychain group (`com.batonai.push` / `language`), Android from
+  `baton-appearance` (`launchLocale` + `launchExplicit`). Cold start matches the page: iOS writes the chosen
+  language into the app's `AppleLanguages` (`batonLocale` handler; `system` removes only the value Baton wrote; a
+  language picked later in iOS Settings → Baton wins and the page becomes System, `__BATON_APP_LANGUAGE_CHANGED__`),
+  and a language change drops launch snapshots drawn before it (and their saved copy) so iOS draws the next start in
+  the new language; Android draws the skeleton titles the page last reported (`BatonAndroid.setLaunchLabels`),
+  unless they followed a system language that has since changed. iOS and macOS declare `CFBundleLocalizations`.
 
 ## Light / Dark Theme
 

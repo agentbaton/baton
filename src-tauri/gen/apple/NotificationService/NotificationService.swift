@@ -62,9 +62,10 @@ final class NotificationService: UNNotificationServiceExtension {
     "de": ("Fertig", "Wartet auf Eingabe"), "fr": ("Terminé", "En attente"),
   ]
 
-  // The Bridge words alerts in English ("✅ Done · …", bridge/notify.mjs); only the status word is translated.
+  // The Bridge words alerts in English ("✅ Done · …", bridge/notify.mjs); only the status word is translated, in
+  // the language picked in Baton (shared by main.mm through the keychain group), else the system's.
   private static func localized(_ body: String) -> String {
-    let parts = (Locale.preferredLanguages.first ?? "en").lowercased().split(separator: "-").map(String.init)
+    let parts = (chosenLanguage() ?? Locale.preferredLanguages.first ?? "en").lowercased().split(separator: "-").map(String.init)
     var language = parts.first ?? "en"
     if language == "zh" {
       language = parts.count > 1 && ["hant", "tw", "hk", "mo"].contains(parts[1]) ? "zh-Hant" : "zh-Hans"
@@ -101,6 +102,20 @@ final class NotificationService: UNNotificationServiceExtension {
           let fields = (try? JSONSerialization.jsonObject(with: plain.dropFirst(5))) as? [String: Any] else { return nil }
     event.merge(fields) { $1 }
     return event
+  }
+
+  private static func chosenLanguage() -> String? {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.batonai.push",
+      kSecAttrAccount as String: "language",
+      kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "BatonKeychainGroup") as? String ?? "",
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var result: AnyObject?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 
   private static func credentials() -> (String, String, String)? {

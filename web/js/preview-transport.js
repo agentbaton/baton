@@ -51,8 +51,9 @@ export class PreviewTunnel {
   }
 
   // `failure`: the reason alone, when `message` reports that the preview failed.
-  status(message, failure) {
-    this.onStatus?.(message, failure);
+  // `notListening`: the Bridge found nothing on the port (the UI marks the port unavailable).
+  status(message, failure, notListening = false) {
+    this.onStatus?.(message, failure, notListening);
   }
 
   // A tunnel is a stream on the App's direct socket: `start` until the Bridge answers `started`
@@ -300,9 +301,10 @@ export class PreviewTunnel {
     if (portCheck) {
       if (message.type === 'opened') portCheck();
       else if (message.type === 'error' || message.type === 'close' || message.type === 'fin') {
-        portCheck(new Error(message.code === 'connection_refused'
+        const refused = message.code === 'connection_refused';
+        portCheck(Object.assign(new Error(refused
           ? t('preview.portNotListening', { port: this.target.port, device: this.label })
-          : t('preview.connectFailed', { port: this.target.port, device: this.label })));
+          : t('preview.connectFailed', { port: this.target.port, device: this.label })), { notListening: refused }));
       }
       return;
     }
@@ -353,9 +355,10 @@ export class PreviewTunnel {
       stream.remoteFinSeq = message.seq;
       void this.flushIncoming(stream);
     } else if (message.type === 'error') {
-      this.status(message.code === 'connection_refused'
+      const refused = message.code === 'connection_refused';
+      this.status(refused
         ? t('preview.portNotListening', { port: this.target.port, device: this.label })
-        : t('preview.serviceFailed'));
+        : t('preview.serviceFailed'), undefined, refused);
       this.closeStream(stream.id, false);
     } else if (message.type === 'close') {
       this.closeStream(stream.id, false);

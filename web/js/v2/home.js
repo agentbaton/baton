@@ -15,8 +15,10 @@ function saveInlineStrings() {
     if (locale !== getLocale()) return;
     const strings = {};
     for (const key of Object.keys(en)) if (/^(home|status|time|common)\./.test(key)) strings[key] = dictionary[key] ?? en[key];
-    localStorage.setItem('baton-home-i18n', JSON.stringify({ locale, strings, pref: localStorage.getItem('baton-locale') || '',
-      nav: (navigator.languages && navigator.languages[0]) || navigator.language || '' }));
+    // The language source index.html checks: iOS reports the device's languages itself.
+    const nav = window.__BATON_SYSTEM_LANGUAGES__?.[0] || (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    const record = JSON.stringify({ locale, strings, pref: localStorage.getItem('baton-locale') || '', nav });
+    if (localStorage.getItem('baton-home-i18n') !== record) localStorage.setItem('baton-home-i18n', record);
   }).catch(() => {});
 }
 if (typeof window !== 'undefined') {

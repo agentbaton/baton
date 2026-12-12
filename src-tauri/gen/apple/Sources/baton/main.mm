@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <libkern/OSByteOrder.h>
+#import <Security/Security.h>
 
 static int _baton_swizzle_attempts = 0;
 static int _baton_cancel_swizzle_attempts = 0;
@@ -166,12 +167,35 @@ static void baton_sync_launch_snapshots(void) {
 @interface BatonLocaleHandler : NSObject <WKScriptMessageHandler>
 @end
 
+// The notification extension words pushes in the chosen language; it reads this through the shared keychain group.
+static void baton_share_push_language(NSString *language) {
+    NSString *group = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BatonKeychainGroup"] ?: @"";
+    NSDictionary *item = @{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.batonai.push", (__bridge id)kSecAttrAccount: @"language",
+        (__bridge id)kSecAttrAccessGroup: group};
+    NSMutableDictionary *read = [item mutableCopy];
+    read[(__bridge id)kSecReturnData] = @YES;
+    CFTypeRef found = NULL;
+    NSString *current = nil;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)read, &found) == errSecSuccess && found) {
+        current = [[NSString alloc] initWithData:(__bridge_transfer NSData *)found encoding:NSUTF8StringEncoding];
+    }
+    if ([(current ?: @"") isEqualToString:language]) return;
+    SecItemDelete((__bridge CFDictionaryRef)item);
+    if (!language.length) return;
+    NSMutableDictionary *add = [item mutableCopy];
+    add[(__bridge id)kSecValueData] = [language dataUsingEncoding:NSUTF8StringEncoding];
+    add[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleAfterFirstUnlock;
+    SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+}
+
 @implementation BatonLocaleHandler
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     if (!message.frameInfo.isMainFrame || ![message.body isKindOfClass:[NSDictionary class]]) return;
     NSString *preference = ((NSDictionary *)message.body)[@"preference"];
     NSArray *known = @[@"system", @"en", @"zh-Hans", @"zh-Hant", @"ja", @"ko", @"es", @"pt-BR", @"de", @"fr"];
     if (![preference isKindOfClass:[NSString class]] || ![known containsObject:preference]) return;
+    baton_share_push_language([preference isEqual:@"system"] ? @"" : preference);
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSArray *current = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
     NSArray *applied = [defaults arrayForKey:@"baton-applied-languages"];
@@ -191,16 +215,20 @@ static void baton_sync_launch_snapshots(void) {
 @end
 
 // What "System" means for the page: a language picked in iOS Settings → Baton, else the device's. The page's
-// navigator.languages would report the language Baton itself applied.
+// navigator.languages would report the language Baton itself applied. A change in iOS Settings after Baton applied
+// one is newer: the page then follows it as "System" (__BATON_APP_LANGUAGE_CHANGED__).
 static NSString *baton_system_languages_script(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSArray *languages = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
-    if (!languages || [languages isEqual:[defaults arrayForKey:@"baton-applied-languages"]])
+    NSArray *app = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    NSArray *applied = [defaults arrayForKey:@"baton-applied-languages"];
+    NSArray *languages = app;
+    if (!languages || [languages isEqual:applied])
         languages = [defaults persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
     if (![languages isKindOfClass:[NSArray class]]) languages = @[];
     NSData *json = [NSJSONSerialization dataWithJSONObject:languages options:0 error:nil];
-    return [NSString stringWithFormat:@"window.__BATON_SYSTEM_LANGUAGES__=%@;",
-        json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"[]"];
+    BOOL changed = applied && ![app isEqual:applied];
+    return [NSString stringWithFormat:@"window.__BATON_SYSTEM_LANGUAGES__=%@;window.__BATON_APP_LANGUAGE_CHANGED__=%@;",
+        json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"[]", changed ? @"true" : @"false"];
 }
 
 @interface BatonAppearanceHandler : NSObject <WKScriptMessageHandler>

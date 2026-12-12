@@ -23,10 +23,10 @@ import { getLocale, t } from '../i18n/index.js';
   function duration(value) {
     var milliseconds = Number(value) || 0;
     var seconds = Math.max(0, Math.round(milliseconds / 1000));
-    if (seconds < 60) return t('usage.durationSeconds', { s: seconds });
+    if (seconds < 60) return t('time.durationSeconds', { count: seconds });
     var minutes = Math.floor(seconds / 60);
     var remainder = seconds % 60;
-    if (minutes < 60) return remainder ? t('usage.durationMinutesSeconds', { m: minutes, s: remainder }) : t('usage.durationMinutes', { m: minutes });
+    if (minutes < 60) return remainder ? t('time.durationMinutesSeconds', { minutes, seconds: remainder }) : t('time.durationMinutes', { count: minutes });
     var hours = Math.floor(minutes / 60);
     minutes %= 60;
     return minutes ? t('usage.durationHoursMinutes', { h: hours, m: minutes }) : t('usage.durationHours', { h: hours });

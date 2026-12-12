@@ -33,12 +33,12 @@ let prewarmedEntry = null;
 let prewarmVersion = 0;
 
 // `failure` is the reason of a "Preview failed" status; `stopped` marks "Forwarding stopped".
-function setStatus(entry, status, failure = null, stopped = false) {
-  Object.assign(entry, { status, failure, stopped });
+function setStatus(entry, status, failure = null, stopped = false, notListening = false) {
+  Object.assign(entry, { status, failure, stopped, notListening });
 }
 
-function setFailed(entry, reason) {
-  setStatus(entry, t('preview.failed', { message: reason }), reason);
+function setFailed(entry, reason, notListening = false) {
+  setStatus(entry, t('preview.failed', { message: reason }), reason, false, notListening);
 }
 
 function adoptPrewarm(entry) {
@@ -121,9 +121,8 @@ function getConnection(target, device) {
   return entry;
 }
 
-function portNotListening(entry, status = entry.status) {
-  const message = t('preview.portNotListening', { port: entry.target.port, device: globalThis.__deviceDisplayNames?.[entry.device] || entry.device });
-  return status === message || status === t('preview.failed', { message });
+function portNotListening(entry) {
+  return !!entry.notListening;
 }
 
 function savedPorts() {
@@ -299,8 +298,8 @@ async function refreshConnection(entry) {
       await closing;
       if (entry.version === stoppedVersion && entry.listed) {
         const message = error.message || String(error);
-        if (portNotListening(entry, message)) {
-          setFailed(entry, message);
+        if (error.notListening) {
+          setFailed(entry, message, true);
           updateEntry(entry);
           return null;
         }
@@ -404,9 +403,9 @@ async function connect(entry, { speculative = false, mode } = {}) {
       if (entry.version !== version) return null;
       const tunnel = new PreviewTunnel({
         device: entry.device, target: entry.target, mode,
-        onStatus(message, failure) {
+        onStatus(message, failure, notListening) {
           if (entry.version !== version) return;
-          setStatus(entry, message, failure ?? null);
+          setStatus(entry, message, failure ?? null, false, notListening);
           queueMicrotask(() => {
             if (entry.version !== version) return;
             if (tunnel.closed) entry.origin = '';
@@ -436,7 +435,7 @@ async function connect(entry, { speculative = false, mode } = {}) {
         entry.origin = '';
         entry.portInUse = error.portInUse;
         entry.pid = error.pid;
-        setFailed(entry, error.message || String(error));
+        setFailed(entry, error.message || String(error), !!error.notListening);
         await entry.tunnel?.close();
         if (entry.version === version) {
           entry.tunnel = null;

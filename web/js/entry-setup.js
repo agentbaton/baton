@@ -27,7 +27,6 @@ initPageZoomShortcuts();
 routeExternalLinks();
 applyI18n();
 setNativeTabTitle(t('settings.title'));
-window.addEventListener('localechange', () => setNativeTabTitle(t('settings.title')));
 
 (function () {
   // Auth guard: handle ?key= URL param, redirect if missing key
@@ -367,8 +366,13 @@ window.addEventListener('localechange', () => setNativeTabTitle(t('settings.titl
       }));
       value.textContent = select.selectedOptions[0].textContent;
     };
-    select.addEventListener('change', function () { setLocalePreference(select.value); });
-    window.addEventListener('localechange', sync);
+    // The page reloads in the new language: text set from code (status, labels) is drawn again too.
+    select.addEventListener('change', function () {
+      setLocalePreference(select.value).then(function (changed) {
+        if (changed) setTimeout(function () { location.reload(); }, 50);
+        else sync();
+      });
+    });
     sync();
   }
 

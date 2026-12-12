@@ -97,7 +97,7 @@
   var homeI18n = null;
   try {
     homeI18n = JSON.parse(localStorage.getItem('baton-home-i18n') || 'null');
-    var navLanguage = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    var navLanguage = (window.__BATON_SYSTEM_LANGUAGES__ && window.__BATON_SYSTEM_LANGUAGES__[0]) || (navigator.languages && navigator.languages[0]) || navigator.language || '';
     if (!homeI18n || homeI18n.pref !== (localStorage.getItem('baton-locale') || '') || homeI18n.nav !== navLanguage) homeI18n = null;
   } catch (e) { homeI18n = null; }
   var HOME_EN = {
@@ -108,9 +108,9 @@
     'home.noRecentSessions': 'No recent sessions yet', 'home.projectCount': { one: '{count} project', other: '{count} projects' },
     'home.recentProjects': 'Recent Projects', 'common.showLess': 'Show less', 'common.showMore': 'Show more',
     'status.done': 'Done', 'status.needsInput': 'Needs input', 'status.running': 'Running',
-    'home.time.daysAgo': '{count}d ago', 'home.time.daysShort': '{count}d', 'home.time.hoursAgo': '{count}h ago',
-    'home.time.hoursShort': '{count}h', 'time.justNow': 'just now', 'home.time.minutesAgo': '{count}m ago',
-    'home.time.minutesShort': '{count}m', 'home.time.now': 'now', 'common.unknown': 'unknown', 'common.update': 'Update',
+    'time.daysAgo': '{count}d ago', 'time.daysShort': '{count}d', 'time.hoursAgo': '{count}h ago',
+    'time.hoursShort': '{count}h', 'time.justNow': 'just now', 'time.minutesAgo': '{count}m ago',
+    'time.minutesShort': '{count}m', 'home.time.now': 'now', 'common.unknown': 'unknown', 'common.update': 'Update',
     'home.viewAll': 'View all',
   };
   function T(key, params) {
@@ -204,9 +204,9 @@
   function timeAgo(iso, short) {
     var d = Date.now() - new Date(iso).getTime();
     if (d < 60000) return T(short ? 'home.time.now' : 'time.justNow');
-    if (d < 3600000) return T(short ? 'home.time.minutesShort' : 'home.time.minutesAgo', { count: Math.floor(d / 60000) });
-    if (d < 86400000) return T(short ? 'home.time.hoursShort' : 'home.time.hoursAgo', { count: Math.floor(d / 3600000) });
-    return T(short ? 'home.time.daysShort' : 'home.time.daysAgo', { count: Math.floor(d / 86400000) });
+    if (d < 3600000) return T(short ? 'time.minutesShort' : 'time.minutesAgo', { count: Math.floor(d / 60000) });
+    if (d < 86400000) return T(short ? 'time.hoursShort' : 'time.hoursAgo', { count: Math.floor(d / 3600000) });
+    return T(short ? 'time.daysShort' : 'time.daysAgo', { count: Math.floor(d / 86400000) });
   }
   function osName(os) { return { darwin: 'macOS', linux: 'Linux', win32: 'Windows' }[os] || os || T('common.unknown'); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }

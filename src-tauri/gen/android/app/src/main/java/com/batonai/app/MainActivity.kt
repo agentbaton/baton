@@ -126,6 +126,7 @@ class MainActivity : TauriActivity() {
         if (active.isEmpty() || recent.isEmpty()) return
         appearance.edit().putString("launchActive", active).putString("launchRecent", recent)
           .putBoolean("launchExplicit", next.optString("preference", "system") != "system")
+          .putString("launchLocale", next.optString("locale").take(16))
           .putString("launchSystem", resources.configuration.locales[0].toLanguageTag()).apply()
       }
       @JavascriptInterface

@@ -84,7 +84,7 @@ function formatClock(seconds) {
 function formatDate(seconds) {
   var date = new Date(seconds * 1000);
   var diff = Date.now() - date.getTime();
-  if (diff < 3600e3) return t('git.minutesShort', { count: Math.max(1, Math.round(diff / 60e3)) });
+  if (diff < 3600e3) return t('time.minutesShort', { count: Math.max(1, Math.round(diff / 60e3)) });
   if (diff < 86400e3) return t('git.hoursShort', { count: Math.round(diff / 3600e3) });
   if (diff < 7 * 86400e3) return t('git.daysShort', { count: Math.round(diff / 86400e3) });
   var month = String(date.getMonth() + 1).padStart(2, '0');
