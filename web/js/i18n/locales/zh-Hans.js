@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': '某个 {runtime} 终端',
   'chat.takingOver': '正在接管',
   'chat.takingOverRuntime': '正在接管 {runtime}…',
-  'chat.thinking': '思考',
-  'chat.thinkingFor': '思考中 {seconds} 秒',
-  'chat.thoughtFor': '思考了 {seconds} 秒',
   'chat.tool': '工具',
   'chat.toolChanged': '加载期间工具已变化，点击重试。',
   'chat.toolDetailsGone': '工具详情已不可用。',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': '无法创建会话',
 
   'session.agentNeedsInputOpen': '等待输入 · 点击“打开”回答',
-  'session.agentThinking': '思考中…',
   'session.agentThreadsTitle': '{runtime} · Agent 线程',
   'session.agentWriting': '撰写中…',
   'session.agentsLoadFailed': '无法加载 Agent',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': '正在上传 {name}',
 
   'component.reconnecting': '正在重新连接',
-  'component.spinnerVerbs': '思考中,琢磨中,酝酿中,盘算中,斟酌中,推敲中,构思中,推演中,演算中,计算中,推理中,冥想中,沉思中,寻思中,捣鼓中,折腾中,打磨中,雕琢中,编织中,锻造中,烘焙中,熬制中,炖煮中,调制中,孵化中,发酵中,施法中,变戏法中,脑暴中,开动脑筋中,绞尽脑汁中,神游中,搬砖中,码字中,生成中,处理中',
   'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行有未闭合的引号。',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': '打开 {runtime} 会话',
   'message.contextCompacted': '上下文已压缩',
   'message.interrupted': '已中断',
-  'message.thoughtFor': '思考了 {secs} 秒',
   'message.toolInterrupted': '工具已中断',
 
   'notify.clearAll': '全部清除',

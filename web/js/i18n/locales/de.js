@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': 'Ein {runtime}-Terminal',
   'chat.takingOver': 'Wird übernommen',
   'chat.takingOverRuntime': '{runtime} wird übernommen…',
-  'chat.thinking': 'Denkt nach',
-  'chat.thinkingFor': 'Denkt seit {seconds} s nach',
-  'chat.thoughtFor': '{seconds} s nachgedacht',
   'chat.tool': 'Tool',
   'chat.toolChanged': 'Das Tool hat sich beim Laden geändert. Zum Wiederholen klicken.',
   'chat.toolDetailsGone': 'Tool-Details sind nicht mehr verfügbar.',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': 'Sitzung kann nicht erstellt werden',
 
   'session.agentNeedsInputOpen': 'Wartet auf Eingabe · zum Antworten auf „Öffnen“ tippen',
-  'session.agentThinking': 'Denkt nach…',
   'session.agentThreadsTitle': '{runtime} · Agent-Threads',
   'session.agentWriting': 'Schreibt…',
   'session.agentsLoadFailed': 'Agents konnten nicht geladen werden',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': '{name} wird hochgeladen',
 
   'component.reconnecting': 'Verbinde neu…',
-  'component.spinnerVerbs': 'Backen,Brauen,Berechnen,Brüten,Clauden,Sinnieren,Rechnen,Zusammenbrauen,Abwägen,Nachdenken,Kochen,Basteln,Erschaffen,Knobeln,Tüfteln,Schmieden,Ausbrüten,Fantasieren,Folgern,Marinieren,Köcheln,Grübeln,Philosophieren,Verarbeiten,Rätseln,Werkeln,Wirbeln,Zaubern,Synthetisieren,Denken,Schwingen,Wandern,Arbeiten,Bändigen,Ersinnen',
   'component.working': 'Arbeitet',
 
   'csv.unclosedQuote': 'Nicht geschlossenes Anführungszeichen in Zeile {line}.',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': 'Die {runtime}-Sitzung öffnen',
   'message.contextCompacted': 'Kontext komprimiert',
   'message.interrupted': 'Unterbrochen',
-  'message.thoughtFor': '{secs} s nachgedacht',
   'message.toolInterrupted': 'Tool unterbrochen',
 
   'notify.clearAll': 'Alle entfernen',

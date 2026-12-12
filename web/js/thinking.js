@@ -1,4 +1,3 @@
-import { t } from './i18n/index.js';
 
 export function refreshThinkingGroups(container, now = Date.now()) {
   if (!container) return;
@@ -23,8 +22,8 @@ export function refreshThinkingGroups(container, now = Date.now()) {
     }
     const label = group[0].querySelector('.thinking-label');
     const seconds = Math.round(duration / 1000);
-    const text = running ? t('chat.thinkingFor', { seconds })
-      : timed ? t('chat.thoughtFor', { seconds }) : t('chat.thinking');
+    // A block name like the tool names beside it (Bash, Read): English in every language.
+    const text = running ? `Thinking ${seconds}s` : timed ? `Thought for ${seconds}s` : 'Thinking';
     if (label && label.textContent !== text) label.textContent = text;
     group = [];
   }

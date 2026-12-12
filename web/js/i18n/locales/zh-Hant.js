@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': '{runtime} 終端機',
   'chat.takingOver': '正在接管',
   'chat.takingOverRuntime': '正在接管 {runtime}…',
-  'chat.thinking': '思考',
-  'chat.thinkingFor': '思考中（{seconds} 秒）',
-  'chat.thoughtFor': '思考了 {seconds} 秒',
   'chat.tool': '工具',
   'chat.toolChanged': '載入期間工具已變更，按一下以重試。',
   'chat.toolDetailsGone': '工具詳細資訊已無法取得。',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': '無法建立工作階段',
 
   'session.agentNeedsInputOpen': '等待輸入 · 點一下「開啟」以回答',
-  'session.agentThinking': '思考中…',
   'session.agentThreadsTitle': '{runtime} · Agent 列表',
   'session.agentWriting': '撰寫中…',
   'session.agentsLoadFailed': '無法載入 Agent',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': '正在上傳 {name}',
 
   'component.reconnecting': '正在重新連線',
-  'component.spinnerVerbs': '思考中,醞釀中,琢磨中,推敲中,運算中,盤算中,烹調中,慢燉中,醃漬中,發酵中,烘焙中,沖泡中,打磨中,鍛造中,孵化中,沉思中,冥想中,編織中,調配中,煉製中,發想中,斟酌中,摸索中,拼湊中,揣摩中,構思中,施法中,腦力激盪中,神遊中,處理中,創作中,捏塑中,解謎中,整理中,攪拌中',
   'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行的引號未閉合。',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': '開啟 {runtime} 工作階段',
   'message.contextCompacted': '已壓縮上下文',
   'message.interrupted': '已中斷',
-  'message.thoughtFor': '思考了 {secs} 秒',
   'message.toolInterrupted': '工具已中斷',
 
   'notify.clearAll': '全部清除',

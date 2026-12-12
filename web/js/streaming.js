@@ -915,7 +915,7 @@ export class StreamingDomRenderer {
       label.className = 'thinking-toggle';
       var title = this.document.createElement('span');
       title.className = 'thinking-label';
-      title.textContent = t('chat.thinking');
+      title.textContent = 'Thinking';
       label.append(title, ' ');
       var chevron = this.document.createElement('span');
       chevron.className = 'thinking-chevron';

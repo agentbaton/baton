@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': '{runtime} のターミナル',
   'chat.takingOver': '引き継ぎ中',
   'chat.takingOverRuntime': '{runtime} を引き継ぎ中…',
-  'chat.thinking': '思考',
-  'chat.thinkingFor': '思考中 {seconds} 秒',
-  'chat.thoughtFor': '{seconds} 秒間思考',
   'chat.tool': 'ツール',
   'chat.toolChanged': '読み込み中にツールが変更されました。クリックして再試行してください。',
   'chat.toolDetailsGone': 'ツールの詳細はもう利用できません。',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': 'セッションを作成できません',
 
   'session.agentNeedsInputOpen': '入力待ち · 「開く」をタップして回答',
-  'session.agentThinking': '思考中…',
   'session.agentThreadsTitle': '{runtime} · エージェントのスレッド',
   'session.agentWriting': '書き込み中…',
   'session.agentsLoadFailed': 'エージェントを読み込めません',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': '{name} をアップロード中',
 
   'component.reconnecting': '再接続中',
-  'component.spinnerVerbs': '考え中,思案中,熟考中,計算中,処理中,解析中,推論中,検討中,構想中,調理中,煮込み中,醸造中,発酵中,錬成中,鍛造中,調合中,組み立て中,工作中,創作中,生成中,下ごしらえ中,ひらめき中,妄想中,模索中,奮闘中,作業中,試行錯誤中,もぐもぐ中,ぐるぐる中,頭をひねり中',
   'component.working': '作業中',
 
   'csv.unclosedQuote': '{line} 行目の引用符が閉じられていません。',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': '{runtime} のセッションを開く',
   'message.contextCompacted': 'コンテキストを圧縮しました',
   'message.interrupted': '中断しました',
-  'message.thoughtFor': '{secs} 秒間思考',
   'message.toolInterrupted': 'ツールを中断しました',
 
   'notify.clearAll': 'すべて消去',

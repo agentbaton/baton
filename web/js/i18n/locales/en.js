@@ -160,9 +160,6 @@ export default {
   'chat.takeoverTerminal': 'A {runtime} terminal',
   'chat.takingOver': 'Taking over',
   'chat.takingOverRuntime': 'Taking over {runtime}…',
-  'chat.thinking': 'Thinking',
-  'chat.thinkingFor': 'Thinking {seconds}s',
-  'chat.thoughtFor': 'Thought for {seconds}s',
   'chat.tool': 'Tool',
   'chat.toolChanged': 'Tool changed while loading. Click to retry.',
   'chat.toolDetailsGone': 'Tool details are no longer available.',
@@ -240,7 +237,6 @@ export default {
   'newSession.unavailable': 'Session creation unavailable',
 
   'session.agentNeedsInputOpen': 'Needs input · tap Open to answer',
-  'session.agentThinking': 'Thinking…',
   'session.agentThreadsTitle': '{runtime} · Agent threads',
   'session.agentWriting': 'Writing…',
   'session.agentsLoadFailed': 'Unable to load agents',
@@ -290,7 +286,6 @@ export default {
   'attachment.uploadingName': 'Uploading {name}',
 
   'component.reconnecting': 'Reconnecting',
-  'component.spinnerVerbs': 'Baking,Brewing,Calculating,Churning,Clauding,Cogitating,Computing,Concocting,Considering,Contemplating,Cooking,Crafting,Creating,Crunching,Deliberating,Doing,Enchanting,Forging,Generating,Hatching,Imagining,Inferring,Manifesting,Marinating,Mulling,Musing,Noodling,Percolating,Pondering,Processing,Puzzling,Ruminating,Scheming,Simmering,Spinning,Synthesizing,Thinking,Tinkering,Vibing,Wandering,Working,Wrangling',
   'component.working': 'Working',
 
   'csv.unclosedQuote': 'Unclosed quote on line {line}.',
@@ -323,7 +318,6 @@ export default {
   'message.agentOpenTitle': 'Open the {runtime} session',
   'message.contextCompacted': 'Context compacted',
   'message.interrupted': 'Interrupted',
-  'message.thoughtFor': 'Thought for {secs}s',
   'message.toolInterrupted': 'Tool interrupted',
 
   'notify.clearAll': 'Clear all',

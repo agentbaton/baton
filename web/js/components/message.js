@@ -225,7 +225,7 @@ import { getLocale, t } from '../i18n/index.js';
   // Render thinking block (collapsible). `ref` names text a history page left out (loaded on expand).
   window.renderThinking = function (block, ref = '') {
     const secs = Math.round((block.duration_ms || 0) / 1000);
-    const label = secs > 0 ? t('message.thoughtFor', { secs }) : t('chat.thinking');
+    const label = secs > 0 ? `Thought for ${secs}s` : 'Thinking'; // block name: English like tool names
     const duration = Number.isFinite(block.duration_ms)
       ? ` data-thinking-duration-ms="${Math.max(0, block.duration_ms)}"` : '';
     const remote = block.truncated && !block.thinking && ref ? ` data-thinking-ref="${esc(ref)}"` : '';

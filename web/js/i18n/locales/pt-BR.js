@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': 'Um terminal do {runtime}',
   'chat.takingOver': 'Assumindo',
   'chat.takingOverRuntime': 'Assumindo o {runtime}…',
-  'chat.thinking': 'Pensando',
-  'chat.thinkingFor': 'Pensando há {seconds}s',
-  'chat.thoughtFor': 'Pensou por {seconds}s',
   'chat.tool': 'Ferramenta',
   'chat.toolChanged': 'A ferramenta mudou durante o carregamento. Clique para tentar de novo.',
   'chat.toolDetailsGone': 'Os detalhes da ferramenta não estão mais disponíveis.',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': 'Não é possível criar sessões',
 
   'session.agentNeedsInputOpen': 'Aguardando resposta · toque em Abrir para responder',
-  'session.agentThinking': 'Pensando…',
   'session.agentThreadsTitle': '{runtime} · Threads de agentes',
   'session.agentWriting': 'Escrevendo…',
   'session.agentsLoadFailed': 'Não foi possível carregar os agentes',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': 'Enviando {name}',
 
   'component.reconnecting': 'Reconectando',
-  'component.spinnerVerbs': 'Assando,Fermentando,Calculando,Mexendo,Matutando,Computando,Tramando,Considerando,Contemplando,Cozinhando,Lapidando,Criando,Triturando,Deliberando,Fazendo,Encantando,Forjando,Gerando,Chocando,Imaginando,Deduzindo,Manifestando,Marinando,Refletindo,Divagando,Coando,Ponderando,Processando,Decifrando,Ruminando,Arquitetando,Fervilhando,Girando,Sintetizando,Pensando,Ajustando,Viajando,Trabalhando,Domando,Garimpando',
   'component.working': 'Trabalhando',
 
   'csv.unclosedQuote': 'Aspas não fechadas na linha {line}.',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': 'Abrir a sessão do {runtime}',
   'message.contextCompacted': 'Contexto compactado',
   'message.interrupted': 'Interrompido',
-  'message.thoughtFor': 'Pensou por {secs}s',
   'message.toolInterrupted': 'Ferramenta interrompida',
 
   'notify.clearAll': 'Limpar tudo',

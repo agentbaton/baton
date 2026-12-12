@@ -159,9 +159,6 @@ export default {
   'chat.takeoverTerminal': 'Un terminal {runtime}',
   'chat.takingOver': 'Reprise',
   'chat.takingOverRuntime': 'Reprise de {runtime}…',
-  'chat.thinking': 'Réflexion',
-  'chat.thinkingFor': 'Réflexion depuis {seconds} s',
-  'chat.thoughtFor': 'Réflexion de {seconds} s',
   'chat.tool': 'Outil',
   'chat.toolChanged': 'L’outil a changé pendant le chargement. Cliquez pour réessayer.',
   'chat.toolDetailsGone': 'Les détails de l’outil ne sont plus disponibles.',
@@ -239,7 +236,6 @@ export default {
   'newSession.unavailable': 'Création de session indisponible',
 
   'session.agentNeedsInputOpen': 'En attente · touchez Ouvrir pour répondre',
-  'session.agentThinking': 'Réflexion…',
   'session.agentThreadsTitle': '{runtime} · Fils d’agents',
   'session.agentWriting': 'Rédaction…',
   'session.agentsLoadFailed': 'Impossible de charger les agents',
@@ -289,7 +285,6 @@ export default {
   'attachment.uploadingName': 'Envoi de {name}',
 
   'component.reconnecting': 'Reconnexion',
-  'component.spinnerVerbs': 'Cogite,Mijote,Calcule,Concocte,Claudifie,Médite,Rumine,Pèse le pour et le contre,Cuisine,Façonne,Crée,Mouline,Délibère,Fabrique,Enchante,Forge,Génère,Couve,Imagine,Déduit,Fait mariner,Réfléchit,Songe,Bricole,Infuse,Turbine,Démêle,Manigance,Mitonne,Tourne,Synthétise,Pense,Vibre,Vagabonde,Travaille,Jongle,Peaufine,Distille',
   'component.working': 'Au travail',
 
   'csv.unclosedQuote': 'Guillemet non fermé à la ligne {line}.',
@@ -322,7 +317,6 @@ export default {
   'message.agentOpenTitle': 'Ouvrir la session {runtime}',
   'message.contextCompacted': 'Contexte compacté',
   'message.interrupted': 'Interrompu',
-  'message.thoughtFor': 'Réflexion de {secs} s',
   'message.toolInterrupted': 'Outil interrompu',
 
   'notify.clearAll': 'Tout effacer',
