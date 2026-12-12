@@ -195,9 +195,7 @@ export default {
   'tool.edited': '已编辑',
   'tool.elevated': '提权请求',
   'tool.explored': '已探索',
-  'tool.in': '输入',
   'tool.interruptedResult': '[已中断]',
-  'tool.out': '输出',
   'tool.planNote': '计划说明',
   'tool.ranAgent': '已运行 Agent',
   'tool.readFrom': '（从第 {from} 行起）',
@@ -285,7 +283,6 @@ export default {
   'attachment.uploadingName': '正在上传 {name}',
 
   'component.reconnecting': '正在重新连接',
-  'component.spinnerVerbs': '思考中,琢磨中,酝酿中,盘算中,斟酌中,推敲中,构思中,推演中,演算中,计算中,推理中,冥想中,沉思中,寻思中,捣鼓中,折腾中,打磨中,雕琢中,编织中,锻造中,烘焙中,熬制中,炖煮中,调制中,孵化中,发酵中,施法中,变戏法中,脑暴中,开动脑筋中,绞尽脑汁中,神游中,搬砖中,码字中,生成中,处理中',
   'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行有未闭合的引号。',

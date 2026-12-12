@@ -327,8 +327,8 @@ import { t } from '../i18n/index.js';
       body: (justification
         ? `<div class="tool-note"><span>${t('tool.requestReason')}</span>${esc(justification)}</div>`
         : '') + grid([
-          [t('tool.in'), `<code class="shell-command">${highlightShellCommand(cmd)}</code>`],
-          result != null ? [t('tool.out'), ansiHtml(resultText(result))] : null,
+          ['IN', `<code class="shell-command">${highlightShellCommand(cmd)}</code>`],
+          result != null ? ['OUT', ansiHtml(resultText(result))] : null,
         ]),
     };
   }
@@ -668,7 +668,7 @@ import { t } from '../i18n/index.js';
 
     if (result?.is_error) return {
       name: 'Edit', desc: file, fileLink: fullPath,
-      body: grid([[t('tool.out'), esc(resultText(result))]]),
+      body: grid([['OUT', esc(resultText(result))]]),
     };
     let diffHtml = '';
     if ((oldStr || newStr)
@@ -677,7 +677,7 @@ import { t } from '../i18n/index.js';
       diffHtml = `<div class="diff-container" data-diff-key="${diffKey}"></div>`;
     }
     // A deleted file has no text on either side: the result says what happened.
-    const outcome = !oldStr && !newStr && resultText(result).trim() ? grid([[t('tool.out'), esc(resultText(result))]]) : '';
+    const outcome = !oldStr && !newStr && resultText(result).trim() ? grid([['OUT', esc(resultText(result))]]) : '';
 
     return { name: 'Edit', desc: file, fileLink: fullPath, body: diffHtml || outcome,
       status: /^Created\b/i.test(resultText(result).trim()) ? t('tool.created') : '' };
@@ -829,8 +829,8 @@ import { t } from '../i18n/index.js';
       badge: mcp?.[1],
       desc: truncate(arg, 80),
       body: grid([
-        kv ? [t('tool.in'), `<div class="tool-kv">${kv}</div>`] : null,
-        out != null && (out || !resultImages(result)) ? [t('tool.out'), ansiHtml(out)] : null,
+        kv ? ['IN', `<div class="tool-kv">${kv}</div>`] : null,
+        out != null && (out || !resultImages(result)) ? ['OUT', ansiHtml(out)] : null,
       ]),
     };
   }

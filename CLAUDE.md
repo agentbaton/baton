@@ -889,8 +889,10 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   zh-Hant/TW/HK/MO → 繁體中文, other zh → 简体中文, pt → pt-BR, a language without a dictionary → English. A choice
   is kept only once its dictionary loaded (a dictionary not there in 4 s → English); Settings then reloads itself
   and other pages/tabs reload (`storage` event).
-- Not translated: agent/Bridge/CLI output, tool and command names, product names (Baton, Bridge, Start URL, runtime
-  names), protocol text the code matches. Logic never compares translated text (data attributes or keys instead).
+- Rule: text the user reads as a message is translated (including thinking and tool-card status lines); code-like
+  marks and style stay English. Not translated: agent/Bridge/CLI output, tool and command names, product names
+  (Baton, Bridge, Start URL, runtime names), the tool-card IN/OUT labels, the rotating spinner verbs (Claude Code's
+  own), protocol text the code matches. Logic never compares translated text (data attributes or keys instead).
   Shared words live in `common.*` (also `status.*`, `time.*`); specific messages keep their own keys.
 - Classic scripts (index.html's inline home renderer, markdown.js, mermaid.js, which tests `eval`) use
   `window.__i18n`; the inline renderer's first paint uses the `home/status/time/common` strings saved in

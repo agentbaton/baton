@@ -195,9 +195,7 @@ export default {
   'tool.edited': 'Modifié',
   'tool.elevated': 'Demande élevée',
   'tool.explored': 'Exploré',
-  'tool.in': 'IN',
   'tool.interruptedResult': '[Interrompu]',
-  'tool.out': 'OUT',
   'tool.planNote': 'Note du plan',
   'tool.ranAgent': 'Agent exécuté',
   'tool.readFrom': '(lignes {from})',
@@ -285,7 +283,6 @@ export default {
   'attachment.uploadingName': 'Envoi de {name}',
 
   'component.reconnecting': 'Reconnexion',
-  'component.spinnerVerbs': 'Cogite,Mijote,Calcule,Concocte,Claudifie,Médite,Rumine,Pèse le pour et le contre,Cuisine,Façonne,Crée,Mouline,Délibère,Fabrique,Enchante,Forge,Génère,Couve,Imagine,Déduit,Fait mariner,Réfléchit,Songe,Bricole,Infuse,Turbine,Démêle,Manigance,Mitonne,Tourne,Synthétise,Pense,Vibre,Vagabonde,Travaille,Jongle,Peaufine,Distille',
   'component.working': 'Au travail',
 
   'csv.unclosedQuote': 'Guillemet non fermé à la ligne {line}.',

@@ -9,7 +9,8 @@ import { t } from '../i18n/index.js';
   var PAUSE_MS = 1500;
   var CURSOR = '<span class="cc-cursor"></span>';
   // A comma-separated list in the dictionary, so each language picks its own words.
-  var VERBS = t('component.spinnerVerbs').split(',').map(function (verb) { return verb.trim(); }).filter(Boolean);
+  // Claude Code's own playful verbs: kept in English in every language (a style, not a message).
+  var VERBS = 'Baking,Brewing,Calculating,Churning,Clauding,Cogitating,Computing,Concocting,Considering,Contemplating,Cooking,Crafting,Creating,Crunching,Deliberating,Doing,Enchanting,Forging,Generating,Hatching,Imagining,Inferring,Manifesting,Marinating,Mulling,Musing,Noodling,Percolating,Pondering,Processing,Puzzling,Ruminating,Scheming,Simmering,Spinning,Synthesizing,Thinking,Tinkering,Vibing,Wandering,Working,Wrangling'.split(',');
 
   var _glyphIv = null, _typingIv = null, _pauseTimer = null;
   var _currentVerb = '';

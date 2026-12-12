@@ -195,9 +195,7 @@ export default {
   'tool.edited': '已編輯',
   'tool.elevated': '提升權限',
   'tool.explored': '已探索',
-  'tool.in': '輸入',
   'tool.interruptedResult': '[已中斷]',
-  'tool.out': '輸出',
   'tool.planNote': '計畫說明',
   'tool.ranAgent': '已執行 Agent',
   'tool.readFrom': '（第 {from} 行起）',
@@ -285,7 +283,6 @@ export default {
   'attachment.uploadingName': '正在上傳 {name}',
 
   'component.reconnecting': '正在重新連線',
-  'component.spinnerVerbs': '思考中,醞釀中,琢磨中,推敲中,運算中,盤算中,烹調中,慢燉中,醃漬中,發酵中,烘焙中,沖泡中,打磨中,鍛造中,孵化中,沉思中,冥想中,編織中,調配中,煉製中,發想中,斟酌中,摸索中,拼湊中,揣摩中,構思中,施法中,腦力激盪中,神遊中,處理中,創作中,捏塑中,解謎中,整理中,攪拌中',
   'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行的引號未閉合。',
