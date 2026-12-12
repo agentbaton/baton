@@ -16,7 +16,7 @@ const { privateKey } = generateKeyPairSync('ec', {
   publicKeyEncoding: { type: 'spki', format: 'pem' },
 });
 
-function dryRun(t, { configured = 40, uploaded = 40, cloud = 40, prepared = false, consumed = false } = {}) {
+function dryRun(t, { configured = 40, uploaded = 40, cloud = 40, prepared = false, consumed = false, storeState = '' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-ios-release-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const apple = path.join(root, 'src-tauri/gen/apple');
@@ -55,6 +55,7 @@ globalThis.fetch = async (input, options) => {
     data: [{ attributes: { version: '${uploaded}' }, relationships: { preReleaseVersion: { data: { id: 'version' } } } }],
     included: [{ id: 'version', attributes: { version: '1.0.0' } }]
   };
+  else if (url.pathname === '/v1/apps/app/appStoreVersions') response = { data: ${JSON.stringify(storeState ? [{ attributes: { appStoreState: storeState } }] : [])} };
   else if (url.pathname.endsWith('/buildRuns')) response = {
     data: [{ attributes: { number: ${cloud}, sourceCommit: { commitSha: '${consumed ? sha : 'c'.repeat(40)}' } } }]
   };
@@ -75,6 +76,7 @@ globalThis.fetch = async (input, options) => {
       APPSTORE_ISSUER_ID: 'test',
     },
   });
+  if (storeState) return result;
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.readFileSync(path.join(apple, 'project.yml'), 'utf8'), project);
   assert.equal(fs.readFileSync(path.join(apple, 'baton_iOS/Info.plist'), 'utf8'), plist);
@@ -104,4 +106,10 @@ test('a prepared number used by another branch cannot be reused', (t) => {
 test('a consumed prepared commit gets a fresh build number', (t) => {
   const output = dryRun(t, { configured: 41, cloud: 41, prepared: true, consumed: true });
   assert.match(output, /Next release: 1\.0\.0 \(42\) \(bump both Xcode files\)/);
+});
+
+test('a version already on the App Store stops before any bump or cloud run', (t) => {
+  const result = dryRun(t, { storeState: 'READY_FOR_SALE' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /iOS 1\.0\.0 is READY_FOR_SALE on the App Store and takes no more builds/);
 });
