@@ -31,6 +31,20 @@ otherwise, rerun the dry-run and resume the existing release. Reuse an unused
 prepared build number; avoid duplicate runs or unnecessary bumps.
 This resolved the build 55 start failure on 2026-10-29.
 
+**When the version is already on the App Store:** an approved or released App Store
+version (e.g. `READY_FOR_SALE`) takes no more builds. The cloud script's preflight
+(dry-run included) stops with `iOS <version> is <state> on the App Store ... bump the
+patch version first`. Then bump the last digit (2.0.3 → 2.0.4) in the same files as
+the release bump (`chore(release): <version>`, e.g. #401): `package.json`,
+`package-lock.json`, `bridge/package.json`, `bridge/package-lock.json`,
+`src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`,
+`src-tauri/gen/apple/project.yml` (both targets) and both `Info.plist`s. Commit it as
+`chore(release): <version>` on the release branch and continue the release. Without
+the preflight, Xcode Cloud archives and exports fine and then fails with only
+`Preparing build for App Store Connect failed` (runs 105 and 106, 2026-12-12); the
+export log's "Unable to authenticate with App Store Connect" also appears in
+successful runs and is not the cause.
+
 **On macOS:**
 
 Ship a new TestFlight build. Run the release script — it auto-bumps

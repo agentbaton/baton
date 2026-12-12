@@ -112,6 +112,14 @@ if (JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri/tauri.conf.json'), 'ut
 
 const apps = await api('GET', `/v1/apps?filter[bundleId]=${BUNDLE_ID}&fields[apps]=name`);
 const appId = apps.data[0]?.id ?? die(`No App Store Connect app for ${BUNDLE_ID}`);
+
+// An approved or released App Store version takes no more builds: Xcode Cloud still archives, then fails
+// with only "Preparing build for App Store Connect failed" (runs 105 and 106 on 2.0.3).
+const CLOSED_STATES = new Set(['PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE',
+  'READY_FOR_SALE', 'PREORDER_READY_FOR_SALE', 'REPLACED_WITH_NEW_VERSION', 'DEVELOPER_REMOVED_FROM_SALE', 'REMOVED_FROM_SALE']);
+const storeVersions = await api('GET', `/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[versionString]=${marketingVersion}&fields[appStoreVersions]=versionString,appStoreState`);
+const closed = storeVersions.data.find((v) => CLOSED_STATES.has(v.attributes.appStoreState));
+if (closed) die(`iOS ${marketingVersion} is ${closed.attributes.appStoreState} on the App Store and takes no more builds: bump the patch version first (see .claude/commands/testflight.md)`);
 const product = (await api('GET', `/v1/apps/${appId}/ciProduct`)).data;
 const repos = await api('GET', `/v1/ciProducts/${product.id}/primaryRepositories`);
 const repoId = repos.data[0]?.id ?? die('Xcode Cloud product has no repository');
