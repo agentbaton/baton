@@ -19,6 +19,7 @@ import {
   shouldRestoreGitStatus,
 } from '../../web/js/git/view-state.js';
 import { mockBridgeFrames } from './bridge-frames-mock.mjs';
+import en from '../../web/js/i18n/locales/en.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -169,7 +170,8 @@ test('Git page header shows the project refresh chip and the working branch', ()
   assert.doesNotMatch(page, /Git Changes<\/span>/);
   assert.match(page, /git-status-branch/);
   assert.match(page, /button class="path-breadcrumb-item git-status-project"/);
-  assert.match(page, /aria-label="Refresh Git changes"/);
+  assert.match(page, /aria-label="' \+ t\('git\.refreshChanges'\)/);
+  assert.equal(en['git.refreshChanges'], 'Refresh Git changes');
   assert.match(page, /setBreadcrumbItemsLoading\(\[projectLabel\]/);
   assert.doesNotMatch(page, /git-status-separator/);
   assert.doesNotMatch(page, /createBreadcrumb/);
@@ -298,8 +300,10 @@ test('Diff back consumes Escape before Git page can close', () => {
   assert.match(html, /id="fileOverlayTabs" class="file-tabs"/);
   assert.match(html, /class="file-tab" data-mode="diff"/);
   assert.match(viewer, /import \{ loadingSpinner \} from '\.\.\/components\/loading\.js'/);
-  assert.match(viewer, /loadingSpinner\(\{ label: 'Loading diff' \}\)/);
-  assert.match(viewer, /loadingSpinner\(\{ label: 'Loading file' \}\)/);
+  assert.match(viewer, /loadingSpinner\(\{ label: t\('viewer\.loadingDiff'\) \}\)/);
+  assert.match(viewer, /loadingSpinner\(\{ label: t\('viewer\.loadingFile'\) \}\)/);
+  assert.equal(en['viewer.loadingDiff'], 'Loading diff');
+  assert.equal(en['viewer.loadingFile'], 'Loading file');
   assert.match(viewer, /class="file-loading"/);
   assert.doesNotMatch(viewer, /clampHorizontalScroll|addEventListener\('scroll'/);
   assert.match(viewer, /body\.scrollLeft = 0;\s*body\.scrollTop = 0;/);

@@ -23,6 +23,9 @@ test('returning from settings restores the saved home frame during parsing', () 
     beforeParse(window) {
       window.localStorage.setItem('_ak', window.btoa('test_key'));
       window.sessionStorage.setItem('baton-returning-home', '1');
+      // What entry-index.js / v2/home.js save: the snapshot's language and the inline home strings for it.
+      window.sessionStorage.setItem('baton-page-preview-locale', 'en');
+      window.localStorage.setItem('baton-home-i18n', JSON.stringify({ locale: 'en', strings: {}, pref: '', nav: window.navigator.languages[0] }));
       window.sessionStorage.setItem('baton-page-preview', JSON.stringify(snapshot));
       window.fetch = () => new Promise(() => {});
     },
@@ -47,6 +50,9 @@ for (const fails of [false, true]) {
       beforeParse(window) {
         window.localStorage.setItem('_ak', window.btoa('test_key'));
         window.sessionStorage.setItem('baton-returning-home', '1');
+        // What entry-index.js / v2/home.js save: the snapshot's language and the inline home strings for it.
+        window.sessionStorage.setItem('baton-page-preview-locale', 'en');
+        window.localStorage.setItem('baton-home-i18n', JSON.stringify({ locale: 'en', strings: {}, pref: '', nav: window.navigator.languages[0] }));
         window.sessionStorage.setItem('baton-page-preview', JSON.stringify({
           topBarHtml: '<div id="top-right"><a class="top-gear"></a></div>',
           contentHtml: '<div id="saved-home-frame">Saved content</div>',

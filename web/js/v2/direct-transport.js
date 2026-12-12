@@ -13,6 +13,7 @@ import { chooseEntry, entryKnown, entryUrl, hasEntry, startEntry } from './entry
 import { vouched } from '../../../bridge/entry.mjs';
 import { setTransferAccess, setTransferKeys } from '../../../bridge/transfer-store.mjs';
 import { showLimit } from './limit-banner.js';
+import { t } from '../i18n/index.js';
 
 // At SLOW_MS the page is told (it shows its cache) and the request is resent once: all of it if no
 // chunk arrived, else only the missing chunks. At DEADLINE_MS it fails.
@@ -690,7 +691,7 @@ export async function storageAccess() {
   restore();
   const left = rpc?.credentials ? rpc.credentials.expiresAt * 1000 - Date.now() : 0;
   if (!rpc?.storage || left < RENEW_MS) await devices();
-  if (!rpc?.storage || !rpc.credentials) throw new Error('File storage is unavailable');
+  if (!rpc?.storage || !rpc.credentials) throw new Error(t('device.fileStorageUnavailable'));
   return { ...rpc.storage, credentials: rpc.credentials };
 }
 

@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 export function normalizeProjectPath(value) {
   var output = [];
   String(value || '').replaceAll('\\', '/').split('/').forEach(function (part) {
@@ -19,7 +21,7 @@ export function parentProjectPath(value) {
 }
 
 export function projectBreadcrumbItems(projectName, value) {
-  var items = [{ label: projectName || 'Project', value: '' }];
+  var items = [{ label: projectName || t('project.defaultName'), value: '' }];
   var current = '';
   normalizeProjectPath(value).split('/').filter(Boolean).forEach(function (part) {
     current = joinProjectPath(current, part);

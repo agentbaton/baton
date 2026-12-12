@@ -9,6 +9,7 @@ import { PreviewTunnel } from './preview-transport.js';
 import { confirmDialog } from './components/confirm-dialog.js';
 import { previewNativeAvailable } from './native-shell.js';
 import { previewOpenExternal } from './preview-native.js';
+import { t } from './i18n/index.js';
 import '../css/preview.css';
 import '../css/loading.css';
 
@@ -30,6 +31,15 @@ let previousFocus = null;
 let cancelClose = null;
 let prewarmedEntry = null;
 let prewarmVersion = 0;
+
+// `failure` is the reason of a "Preview failed" status; `stopped` marks "Forwarding stopped".
+function setStatus(entry, status, failure = null, stopped = false) {
+  Object.assign(entry, { status, failure, stopped });
+}
+
+function setFailed(entry, reason) {
+  setStatus(entry, t('preview.failed', { message: reason }), reason);
+}
 
 function adoptPrewarm(entry) {
   prewarmVersion++;
@@ -85,9 +95,9 @@ export async function prewarmPreviewLink(value, device) {
 
 function actionButtons() {
   return [
-    ['local', 'Open in app'],
-    ['browser', 'Open in browser'],
-    ['delete', 'Delete connection'],
+    ['local', t('preview.openInApp')],
+    ['browser', t('common.openInBrowser')],
+    ['delete', t('preview.deleteConnection')],
   ].map(([action, label]) => `<button type="button" data-preview-action="${action}"
     aria-label="${label}" title="${label}" ${action !== 'delete' && !previewNativeAvailable() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
@@ -102,7 +112,8 @@ function getConnection(target, device) {
   const key = JSON.stringify([device, target.port]);
   let entry = connections.get(key);
   if (!entry) {
-    entry = { device, target, version: 0, tunnel: null, pending: null, origin: '', listed: false, status: 'Not forwarded.' };
+    entry = { device, target, version: 0, tunnel: null, pending: null, origin: '', listed: false };
+    setStatus(entry, t('preview.notForwarded'));
     connections.set(key, entry);
   } else {
     entry.target = target;
@@ -111,8 +122,8 @@ function getConnection(target, device) {
 }
 
 function portNotListening(entry, status = entry.status) {
-  const message = `Port ${entry.target.port} is not listening on ${globalThis.__deviceDisplayNames?.[entry.device] || entry.device}`;
-  return status === message || status === `Preview failed: ${message}`;
+  const message = t('preview.portNotListening', { port: entry.target.port, device: globalThis.__deviceDisplayNames?.[entry.device] || entry.device });
+  return status === message || status === t('preview.failed', { message });
 }
 
 function savedPorts() {
@@ -155,31 +166,31 @@ function ensureOverlay(device) {
   overlay.id = 'previewOverlay';
   overlay.dataset.device = device;
   overlay.innerHTML = `
-    <section class="preview-panel" role="dialog" aria-modal="true" aria-label="Remote preview">
+    <section class="preview-panel" role="dialog" aria-modal="true" aria-label="${t('app.remotePreview')}">
       <header class="preview-heading">
         <div class="preview-heading-title">
-          <strong class="preview-title">Remote preview</strong>
-          <button type="button" class="path-breadcrumb-item preview-device" title="Refresh port connections"></button>
+          <strong class="preview-title">${t('app.remotePreview')}</strong>
+          <button type="button" class="path-breadcrumb-item preview-device" title="${t('preview.refresh')}"></button>
         </div>
-        <button class="preview-close file-modal-close" type="button" aria-label="Close preview" title="Close">
+        <button class="preview-close file-modal-close" type="button" aria-label="${t('preview.closePreview')}" title="${t('common.close')}">
           ${CLOSE_ICON_SVG}
         </button>
       </header>
       <div class="preview-manager bottom-sheet-scroll">
         <form class="preview-form">
-          <label for="previewAddress">Remote port</label>
+          <label for="previewAddress">${t('preview.remotePort')}</label>
           <div class="preview-input-row">
             <input id="previewAddress" class="modal-input" name="port" placeholder="3000" inputmode="numeric"
               pattern="[0-9]{1,5}" maxlength="5" autocomplete="off" required>
-            <button type="submit" class="preview-add" aria-label="Add port">
-              <span class="preview-add-label">Add</span>
-              <span class="preview-add-spinner">${loadingSpinner({ size: 'small', label: 'Connecting port' })}</span>
+            <button type="submit" class="preview-add" aria-label="${t('preview.addPort')}">
+              <span class="preview-add-label">${t('preview.add')}</span>
+              <span class="preview-add-spinner">${loadingSpinner({ size: 'small', label: t('preview.connectingPort') })}</span>
             </button>
           </div>
           <p class="preview-form-error" role="alert" hidden></p>
         </form>
         <div class="preview-port-list" hidden>
-          <div class="preview-list-labels"><span>Remote port</span><span>Local port</span></div>
+          <div class="preview-list-labels"><span>${t('preview.remotePort')}</span><span>${t('preview.localPort')}</span></div>
           <div class="preview-connections"></div>
         </div>
       </div>
@@ -210,7 +221,7 @@ function ensureOverlay(device) {
     const target = /^\d{1,5}$/.test(value) ? parsePreviewInput(value) : null;
     error.hidden = !!target;
     if (!target) {
-      error.textContent = 'Enter a port from 1 to 65535.';
+      error.textContent = t('preview.portRange');
       return;
     }
     const entry = getConnection(target, view.closest('#previewOverlay').dataset.device);
@@ -241,13 +252,13 @@ function updateEntry(entry) {
     const unavailable = portNotListening(entry);
     remote.textContent = String(entry.target.port);
     remote.classList.toggle('unavailable', unavailable);
-    remote.title = unavailable ? entry.status.replace(/^Preview failed: /, '') : '';
+    remote.title = unavailable ? entry.failure ?? entry.status : '';
     entry.row.querySelector('.preview-local').textContent = connected
       ? new URL(entry.origin).port || '80' : '—';
     entry.row.querySelector('.preview-local').title = connected ? entry.origin : '';
   }
   if (selected === entry && browserView && !connected && !entry.pending
-    && /^(Preview failed:|Forwarding stopped)/.test(entry.status)) browserView.setError(entry.status);
+    && (entry.failure != null || entry.stopped)) browserView.setError(entry.status);
 }
 
 function renderList() {
@@ -280,7 +291,7 @@ async function refreshConnection(entry) {
     const tunnel = entry.tunnel;
     try {
       await tunnel.checkPort();
-      if (entry.version === version) entry.status = 'Connected.';
+      if (entry.version === version) setStatus(entry, t('preview.connected'));
     } catch (error) {
       if (entry.version !== version || entry.tunnel !== tunnel) return null;
       const closing = disconnect(entry);
@@ -289,7 +300,7 @@ async function refreshConnection(entry) {
       if (entry.version === stoppedVersion && entry.listed) {
         const message = error.message || String(error);
         if (portNotListening(entry, message)) {
-          entry.status = `Preview failed: ${message}`;
+          setFailed(entry, message);
           updateEntry(entry);
           return null;
         }
@@ -366,9 +377,9 @@ function goBack() {
 
 function requirePreview() {
   if (!previewNativeAvailable()) {
-    throw new Error('Port forwarding requires the Baton desktop or mobile app.');
+    throw new Error(t('preview.requiresApp'));
   }
-  if (!state.KEY || !state.SERVER) throw new Error('Sign in before opening a preview.');
+  if (!state.KEY || !state.SERVER) throw new Error(t('preview.signInRequired'));
 }
 
 async function connect(entry, { speculative = false, mode } = {}) {
@@ -386,16 +397,16 @@ async function connect(entry, { speculative = false, mode } = {}) {
   const version = ++entry.version;
   entry.origin = '';
   entry.portInUse = undefined;
-  entry.status = 'Connecting…';
+  setStatus(entry, t('common.connecting'));
   entry.pending = (async () => {
     try {
       requirePreview();
       if (entry.version !== version) return null;
       const tunnel = new PreviewTunnel({
         device: entry.device, target: entry.target, mode,
-        onStatus(message) {
+        onStatus(message, failure) {
           if (entry.version !== version) return;
-          entry.status = message;
+          setStatus(entry, message, failure ?? null);
           queueMicrotask(() => {
             if (entry.version !== version) return;
             if (tunnel.closed) entry.origin = '';
@@ -404,7 +415,7 @@ async function connect(entry, { speculative = false, mode } = {}) {
         },
         onTraffic() {
           if (entry.version !== version) return;
-          entry.status = 'Connected.';
+          setStatus(entry, t('preview.connected'));
           updateEntry(entry);
         },
       });
@@ -416,7 +427,7 @@ async function connect(entry, { speculative = false, mode } = {}) {
       }
       entry.origin = new URL(url).origin;
       if (!entry.speculative) entry.listed = true;
-      entry.status = 'Connected.';
+      setStatus(entry, t('preview.connected'));
       savePorts();
       renderList();
       return entry.origin;
@@ -425,7 +436,7 @@ async function connect(entry, { speculative = false, mode } = {}) {
         entry.origin = '';
         entry.portInUse = error.portInUse;
         entry.pid = error.pid;
-        entry.status = `Preview failed: ${error.message || error}`;
+        setFailed(entry, error.message || String(error));
         await entry.tunnel?.close();
         if (entry.version === version) {
           entry.tunnel = null;
@@ -459,10 +470,10 @@ async function connectChoosing(entry, page) {
   if (origin || owner === undefined) return origin;
   page?.setError(entry.status);
   // A second click while the dialog is open shares its answer.
-  entry.choosing ??= confirmDialog(entry.status.replace(/^Preview failed: /, ''), owner === 'baton'
-    ? [['next', 'New port'], ['takeover', 'Take over', true]]
-    : [owner ? [`quit:${entry.pid}`, 'Take over'] : ['', 'Cancel'], ['next', 'New port', true]], '',
-  owner && owner !== 'baton' ? 'Take over stops it.' : '')
+  entry.choosing ??= confirmDialog(entry.failure ?? entry.status, owner === 'baton'
+    ? [['next', t('preview.newPort')], ['takeover', t('preview.takeOver'), true]]
+    : [owner ? [`quit:${entry.pid}`, t('preview.takeOver')] : ['', t('common.cancel')], ['next', t('preview.newPort'), true]], '',
+  owner && owner !== 'baton' ? t('preview.takeOverStops') : '')
     .finally(() => { entry.choosing = null; });
   const mode = await entry.choosing;
   return mode ? connect(entry, { mode }) : null;
@@ -564,7 +575,7 @@ async function openBrowser(entry) {
     await launchBrowser(localUrl(origin, target));
     if (overlay?.isConnected) overlay.querySelector('.preview-form-error').hidden = true;
   } catch (error) {
-    entry.status = `Could not open browser: ${error.message || error}`;
+    setStatus(entry, t('preview.openBrowserFailed', { message: error.message || String(error) }));
     updateEntry(entry);
     if (overlay?.isConnected) {
       const message = overlay.querySelector('.preview-form-error');
@@ -584,7 +595,7 @@ async function disconnect(entry) {
   entry.tunnel = null;
   entry.pending = null;
   entry.origin = '';
-  entry.status = 'Forwarding stopped.';
+  setStatus(entry, t('preview.forwardingStopped'), null, true);
   updateEntry(entry);
   await tunnel?.close();
 }
@@ -624,7 +635,7 @@ export function showPreviewInput(device) {
   view.classList.add('modal-overlay', 'bottom-sheet-overlay');
   view.querySelector('.preview-panel').classList.add('modal-box', 'bottom-sheet-panel');
   view.querySelector('.preview-device').textContent = deviceName(device);
-  view.querySelector('.preview-device').setAttribute('aria-label', `Refresh port connections for ${deviceName(device)}`);
+  view.querySelector('.preview-device').setAttribute('aria-label', t('preview.refreshFor', { device: deviceName(device) }));
   renderList();
   if (opening) {
     view.classList.remove('open');

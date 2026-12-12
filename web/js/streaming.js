@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 import { refreshThinkingGroups } from './thinking.js';
 import { attachTimelineTurn, turnTimeline } from './timeline.js';
 
@@ -901,7 +902,7 @@ export class StreamingDomRenderer {
       element.textContent = text;
     };
     this.renderTool = options.renderTool || function (element, block) {
-      element.textContent = block.name || 'Tool';
+      element.textContent = block.name || t('chat.tool');
     };
     this.renderThinking = options.renderThinking || ((element) => {
       var block = this.document.createElement('div');
@@ -910,7 +911,7 @@ export class StreamingDomRenderer {
       label.className = 'thinking-toggle';
       var title = this.document.createElement('span');
       title.className = 'thinking-label';
-      title.textContent = 'Thinking';
+      title.textContent = t('chat.thinking');
       label.append(title, ' ');
       var chevron = this.document.createElement('span');
       chevron.className = 'thinking-chevron';

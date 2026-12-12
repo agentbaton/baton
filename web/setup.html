@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <script src="/native-mobile.js"></script>
 <script src="/page-zoom.js"></script>
-<title>Baton Setup</title>
+<title data-i18n="settings.pageTitle">Baton Setup</title>
 <link rel="icon" type="image/svg+xml" href="assets/baton-app-icon.svg" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" href="assets/baton-app-icon-light.svg" media="(prefers-color-scheme: dark)">
 <style>
@@ -21,13 +21,15 @@
   ::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:3px}
 </style>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/text-size.css">
 <script type="module" src="js/entry-setup.js"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { color-scheme: inherit; }
   html, body { height: 100%; overflow: hidden; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
     background: var(--canvas); color: var(--text-primary);
     display: flex; flex-direction: column;
   }
@@ -38,16 +40,6 @@
   .setup-back-slot { width: 28px; height: 28px; flex: 0 0 28px; display: flex; }
   .setup-bar .title { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-primary); }
   .setup-bar .spacer { width: 28px; flex-shrink: 0; }
-  .section {
-    width: 100%; max-width: 610px; background: var(--surface-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-card);
-    border-radius: 10px; padding: 20px; margin-bottom: 20px;
-  }
-  .section h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-  .section h2 .num {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 50%; background: var(--success-solid);
-    font-size: 13px; font-weight: 700; flex-shrink: 0; color: var(--on-step);
-  }
   .platform-switch { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px; margin-bottom: 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; }
   .platform-option { min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
   .platform-option.active, .platform-option[aria-pressed="true"] { background: var(--border); color: var(--text-primary); }
@@ -70,11 +62,6 @@
   .qr-frame { max-width: 100%; background: var(--on-accent); padding: 12px; border-radius: 12px; display: inline-block; line-height: 0; visibility: hidden; }
   .qr-frame.ready { visibility: visible; }
   .qr-frame canvas { max-width: 100%; height: auto; border-radius: 4px; display: block; }
-  a.add-device { color: inherit; text-decoration: none; }
-  .add-device strong { display: flex; align-items: center; gap: 10px; }
-  .add-device .scan-icon { width: 20px; height: 20px; color: var(--accent); }
-  .add-device .scan-icon[hidden] { display: none; }
-  .add-device .chev { color: var(--text-muted); font-size: 22px; line-height: 1; }
   .connect-tabs { display: flex; width: 100%; }
   .connect-tabs .platform-option { flex: 1; white-space: nowrap; }
   .connect [hidden] { display: none !important; }
@@ -87,10 +74,6 @@
   .qr-loading { display: flex; align-items: center; justify-content: center; height: 224px; }
   .qr-wrap:has(.qr-frame.ready) .qr-loading { display: none; }
   .qr-wrap:not(:has(.qr-frame.ready)) .qr-frame { display: none; }
-  .account-actions .setting-row { color: inherit; text-decoration: none; }
-  .account-actions .setting-row[hidden] { display: none; }
-  .account-actions .setting-row:not([hidden]) ~ .setting-row { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; }
-  .account-actions .chev { color: var(--text-muted); font-size: 22px; line-height: 1; }
   .apps-list .agent-thread-row { cursor: default; display: flex; align-items: center; gap: 10px; }
   .apps-list .agent-thread-copy { flex: 1; }
   .phrase { position: relative; margin: 4px 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
@@ -106,13 +89,7 @@
     .apps-list:has(+ .apps-remove-others:not([hidden])) { padding-bottom: 0; }
     .apps-remove-others { --apps-gap: max(24px, calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 8px)); margin: var(--apps-gap) auto; }
   }
-  .version-value { color: var(--text-secondary); font-size: 13px; }
-  .website-value { display: flex; align-items: center; gap: 10px; }
-  .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
-  div.setting-row { cursor: default; }
-  .setting-row strong { font-size: 15px; font-weight: 600; }
   .hint:empty { display: none; }
-  .setting-row .platform-switch { margin: 0; }
   .switch { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: var(--switch-track); position: relative; cursor: pointer; transition: background .15s; }
   .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-knob); transition: transform .15s; }
   .switch:checked { background: var(--success-solid); }
@@ -128,101 +105,182 @@
   html.native-mobile .setup-bar .title { font-size: 17px; }
   html.native-mobile .setup-bar .spacer { width: 44px; }
   html.native-mobile .setup-content { padding: 20px 14px; padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 24px); }
-  html.native-mobile .section { padding: 18px 16px; margin-bottom: 16px; }
-  html.native-mobile .section h2 { font-size: 17px; }
-  html.native-mobile .section h2 .num { width: 26px; height: 26px; font-size: 14px; }
   html.native-mobile .platform-option { min-height: 34px; font-size: 14px; }
   html.native-mobile .code-block { padding: 14px 16px; font-size: 13px; line-height: 1.65; }
   html.native-mobile .code-btn { min-height: 30px; font-size: 12px; }
   html.native-mobile .hint { font-size: 14px; line-height: 1.55; }
-  html.native-mobile .app-version { font-size: 12px !important; }
 </style>
 </head>
 <body>
 <script>if(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2)document.body.classList.add('is-macos');</script>
 
+<svg class="settings-sprite" aria-hidden="true">
+  <symbol id="i-add" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.5h7M12 16.5v4M12 7.5v5.5M9.25 10.25h5.5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8 2.5 8h-17S6 15.5 6 9Z"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-appearance" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M3.5 19 8.5 6l5 13M5.4 14.5h6.2"/><path d="M15.5 11.5h5M18 9v10"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5s-1.2 6.2-3.5 8.5M12 3.5C9.7 5.8 8.5 8.7 8.5 12s1.2 6.2 3.5 8.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.75" width="12" height="18.5" rx="2.75"/><path d="M10.5 18h3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><path d="m10.9 12.6 8.6-8.6M16 7.5l2.5 2.5M13.8 9.7l2 2"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.75h.01"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 20.5H6.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2H10M15.5 16.5 20 12l-4.5-4.5M20 12H9.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4.5h6v2M6.5 6.5l.9 13a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-13M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M8 16 16.5 7.5M9.5 7.5h7v7"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/></symbol>
+</svg>
+
 <div class="setup-bar">
   <span id="setupBackButton" class="setup-back-slot"></span>
-  <span class="title">Settings</span>
+  <span class="title" data-i18n="settings.title">Settings</span>
   <span class="spacer"></span>
 </div>
 
 <div class="setup-content">
-<a class="section setting-row add-device" href="#add">
-  <strong><svg class="scan-icon" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg>Add device</strong>
-  <span class="chev" aria-hidden="true">›</span>
-</a>
+<div class="settings">
 
-<!-- One 15-minute token serves all three tabs; nothing is requested until one is shown. -->
-<div class="section connect">
-  <div class="platform-switch connect-tabs" role="tablist">
-    <button class="platform-option active" data-tab="install" onclick="selectConnectTab('install')">Install Bridge</button>
-    <button class="platform-option" data-tab="url" onclick="selectConnectTab('url')">Start URL</button>
-    <button class="platform-option" data-tab="qr" onclick="selectConnectTab('qr')">QR code</button>
-  </div>
-  <div class="code-block masked" data-panel="install"><span class="text" id="installCmdText">••••••••••••••••••••••••••••••••</span><button class="code-btn" onclick="copyConnect(this)" title="Copy"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div>
-  <div class="code-block masked" data-panel="url" hidden><span class="text" id="qrUrl">••••••••••••••••••••••••••••••••</span><button class="code-btn" onclick="copyConnect(this)" title="Copy"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div>
-  <div class="qr-wrap" data-panel="qr" hidden>
-    <div class="qr-loading"><span class="spinner"></span></div>
-    <div class="qr-frame"><canvas id="qrCanvas" width="200" height="200"></canvas></div>
-  </div>
-</div>
-
-<div id="notificationSettings" class="section" hidden>
-  <label class="setting-row">
-    <strong>Push notifications</strong>
-    <input id="notificationsEnabled" class="switch" type="checkbox" role="switch">
-  </label>
-  <p class="hint" id="notificationStatus" role="status"></p>
-</div>
-
-<div id="themeSettings" class="section">
-  <div class="setting-row">
-    <strong>Appearance</strong>
-    <div class="platform-switch" role="group" aria-label="Appearance">
-      <button class="platform-option" data-theme-option="system">System</button>
-      <button class="platform-option" data-theme-option="light">Light</button>
-      <button class="platform-option" data-theme-option="dark">Dark</button>
+<section class="settings-group">
+  <h2 class="settings-group-title" data-i18n="settings.group.computers">Computers</h2>
+  <div class="settings-card">
+    <a class="settings-item add-device" href="#add">
+      <span class="settings-icon"><svg class="add-icon"><use href="#i-add"/></svg><svg class="scan-icon" hidden><use href="#i-scan"/></svg></span>
+      <span class="settings-label" data-i18n="settings.addDevice">Add device</span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </a>
+    <!-- One 15-minute token serves all three tabs; nothing is requested until one is shown. -->
+    <div class="settings-block connect">
+      <div class="platform-switch connect-tabs" role="tablist">
+        <button class="platform-option active" data-tab="install" onclick="selectConnectTab('install')" data-i18n="settings.connect.install">Install Bridge</button>
+        <button class="platform-option" data-tab="url" onclick="selectConnectTab('url')" data-i18n="settings.connect.url">Start URL</button>
+        <button class="platform-option" data-tab="qr" onclick="selectConnectTab('qr')" data-i18n="settings.connect.qr">QR code</button>
+      </div>
+      <div class="code-block masked" data-panel="install"><span class="text" id="installCmdText">••••••••••••••••••••••••••••••••</span><button class="code-btn" onclick="copyConnect(this)" title="Copy" data-i18n-attr="title:common.copy"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div>
+      <div class="code-block masked" data-panel="url" hidden><span class="text" id="qrUrl">••••••••••••••••••••••••••••••••</span><button class="code-btn" onclick="copyConnect(this)" title="Copy" data-i18n-attr="title:common.copy"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button></div>
+      <div class="qr-wrap" data-panel="qr" hidden>
+        <div class="qr-loading"><span class="spinner"></span></div>
+        <div class="qr-frame"><canvas id="qrCanvas" width="200" height="200"></canvas></div>
+        <p class="hint qr-hint" data-i18n="settings.connect.qrHint">Scan with a new phone to sign in</p>
+      </div>
     </div>
   </div>
-</div>
-<section id="textSizeSettings" class="section text-size-setting" aria-labelledby="textSizeTitle" hidden>
-  <div class="text-size-heading">
-    <h2 id="textSizeTitle">Font size</h2>
-    <span class="text-size-value" aria-hidden="true">100%</span>
+</section>
+
+<section class="settings-group">
+  <h2 class="settings-group-title" data-i18n="settings.group.general">General</h2>
+  <div class="settings-card">
+    <div id="notificationSettings" class="settings-item settings-stack" hidden>
+      <label class="settings-line">
+        <span class="settings-icon"><svg><use href="#i-bell"/></svg></span>
+        <span class="settings-label" data-i18n="settings.notifications">Push notifications</span>
+        <input id="notificationsEnabled" class="switch" type="checkbox" role="switch">
+      </label>
+      <p class="hint" id="notificationStatus" role="status"></p>
+    </div>
+    <div id="themeSettings" class="settings-item">
+      <span class="settings-icon"><svg><use href="#i-appearance"/></svg></span>
+      <span class="settings-label" data-i18n="settings.appearance">Appearance</span>
+      <div class="platform-switch" role="group" aria-label="Appearance" data-i18n-attr="aria-label:settings.appearance">
+        <button class="platform-option" data-theme-option="system" data-i18n="common.system">System</button>
+        <button class="platform-option" data-theme-option="light" data-i18n="settings.appearance.light">Light</button>
+        <button class="platform-option" data-theme-option="dark" data-i18n="settings.appearance.dark">Dark</button>
+      </div>
+    </div>
+    <div id="textSizeSettings" class="settings-item settings-stack text-size-setting" hidden>
+      <div class="settings-line">
+        <span class="settings-icon"><svg><use href="#i-text"/></svg></span>
+        <span class="settings-label" id="textSizeTitle" data-i18n="settings.textSize">Font size</span>
+        <span class="settings-value text-size-value" aria-hidden="true">100%</span>
+      </div>
+      <div class="text-size-control">
+        <input id="textSizeSlider" class="text-size-slider" type="range" min="0" max="5" step="1" value="1" aria-labelledby="textSizeTitle">
+        <div class="text-size-stops" aria-hidden="true"></div>
+      </div>
+    </div>
+    <label class="settings-item language-setting">
+      <span class="settings-icon"><svg><use href="#i-globe"/></svg></span>
+      <span class="settings-label" data-i18n="settings.language">Language</span>
+      <span class="settings-value" id="languageValue"></span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-updown"/></svg>
+      <select id="languageSelect" aria-label="Language" data-i18n-attr="aria-label:settings.language"></select>
+    </label>
   </div>
-  <input id="textSizeSlider" class="text-size-slider" type="range" min="0" max="5" step="1" value="1" aria-labelledby="textSizeTitle">
-  <div class="text-size-stops" aria-hidden="true"></div>
 </section>
 
 <!-- Rows marked hosted-only show for an account made by pairing (not a self-hosted, API-key one). -->
-<div class="section account-actions">
-  <a class="setting-row hosted-only" hidden href="#" onclick="openAppsSheet(); return false"><strong>Phones &amp; browsers</strong><span class="chev" aria-hidden="true">›</span></a>
-  <a class="setting-row hosted-only" hidden href="#" onclick="showRecoveryPhrase(); return false"><strong>Recovery phrase</strong><span class="chev" aria-hidden="true">›</span></a>
-  <a class="setting-row" href="https://agentbaton.app" target="_blank" rel="noopener" data-external><strong>Website</strong><span class="website-value"><span class="version-value">agentbaton.app</span><span class="chev" aria-hidden="true">›</span></span></a>
-  <a class="setting-row" href="https://github.com/agentbaton/baton" target="_blank" rel="noopener" data-external><strong>GitHub</strong><span class="website-value"><span class="version-value">agentbaton/baton</span><span class="chev" aria-hidden="true">›</span></span></a>
-  <div class="setting-row"><strong>Version</strong><span id="appVersion" class="version-value app-version"></span></div>
-  <a class="setting-row hosted-only" hidden href="#" onclick="deleteAccount(); return false"><strong>Delete account</strong><span class="chev" aria-hidden="true">›</span></a>
-  <a class="setting-row" href="#" onclick="logout(); return false"><strong>Log out</strong><span class="chev" aria-hidden="true">›</span></a>
+<section class="settings-group">
+  <h2 class="settings-group-title" data-i18n="settings.group.account">Account</h2>
+  <div class="settings-card">
+    <a class="settings-item hosted-only" hidden href="#" onclick="openAppsSheet(); return false">
+      <span class="settings-icon"><svg><use href="#i-phone"/></svg></span>
+      <span class="settings-label" data-i18n="settings.apps">Phones &amp; browsers</span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </a>
+    <a class="settings-item hosted-only" hidden href="#" onclick="showRecoveryPhrase(); return false">
+      <span class="settings-icon"><svg><use href="#i-key"/></svg></span>
+      <span class="settings-label" data-i18n="settings.recoveryPhrase">Recovery phrase</span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </a>
+  </div>
+</section>
+
+<section class="settings-group">
+  <h2 class="settings-group-title" data-i18n="settings.group.about">About</h2>
+  <div class="settings-card">
+    <a class="settings-item" href="https://agentbaton.app" target="_blank" rel="noopener" data-external>
+      <span class="settings-icon"><svg><use href="#i-compass"/></svg></span>
+      <span class="settings-label" data-i18n="settings.website">Website</span>
+      <span class="settings-value">agentbaton.app</span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-external"/></svg>
+    </a>
+    <a class="settings-item" href="https://github.com/agentbaton/baton" target="_blank" rel="noopener" data-external>
+      <span class="settings-icon"><svg class="github-icon"><use href="#i-github"/></svg></span>
+      <span class="settings-label">GitHub</span>
+      <span class="settings-value">agentbaton/baton</span>
+      <svg class="settings-chev" aria-hidden="true"><use href="#i-external"/></svg>
+    </a>
+    <div class="settings-item">
+      <span class="settings-icon"><svg><use href="#i-info"/></svg></span>
+      <span class="settings-label" data-i18n="settings.version">Version</span>
+      <span id="appVersion" class="settings-value app-version"></span>
+    </div>
+  </div>
+</section>
+
+<section class="settings-group">
+  <div class="settings-card">
+    <a class="settings-item danger" href="#" onclick="logout(); return false">
+      <span class="settings-icon"><svg><use href="#i-logout"/></svg></span>
+      <span class="settings-label" data-i18n="settings.logout">Log out</span>
+    </a>
+    <a class="settings-item danger hosted-only" hidden href="#" onclick="deleteAccount(); return false">
+      <span class="settings-icon"><svg><use href="#i-trash"/></svg></span>
+      <span class="settings-label" data-i18n="settings.deleteAccount">Delete account</span>
+    </a>
+  </div>
+</section>
+
 </div>
 
 <!-- Phones, browsers and desktop Apps of the account (computers are on home); same sheet as the Subagents. -->
 <div id="appsSheet" class="modal-overlay agent-threads-overlay" style="display:none" onclick="if(event.target===this)closeAppsSheet()">
-  <div class="modal-box agent-threads-box" role="dialog" aria-modal="true" aria-label="Phones &amp; browsers">
-    <div class="agent-threads-header"><div class="modal-title">Phones &amp; browsers</div></div>
+  <div class="modal-box agent-threads-box" role="dialog" aria-modal="true" aria-label="Phones &amp; browsers" data-i18n-attr="aria-label:settings.apps">
+    <div class="agent-threads-header"><div class="modal-title" data-i18n="settings.apps">Phones &amp; browsers</div></div>
     <div id="appsList" class="agent-threads-list apps-list"></div>
-    <button id="appsRemoveOthers" class="app-remove apps-remove-others" type="button" hidden onclick="removeOtherApps(this)">Remove all others</button>
+    <button id="appsRemoveOthers" class="app-remove apps-remove-others" type="button" hidden onclick="removeOtherApps(this)" data-i18n="settings.apps.removeOthers">Remove all others</button>
   </div>
 </div>
 
 <div id="phraseDialog" class="modal-overlay" style="display:none" onclick="if(event.target===this)closePhrase()">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Recovery phrase" tabindex="-1">
-    <div class="modal-title">Recovery phrase</div>
-    <div class="modal-desc" id="phraseNote">Anyone with these 24 words can reach your computers. Keep them private; removing a device changes them.</div>
-    <div class="phrase" hidden><button class="code-btn" type="button" title="Copy" onclick="copyPhrase(this)"></button><p id="phraseWords"></p></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Recovery phrase" data-i18n-attr="aria-label:settings.recoveryPhrase" tabindex="-1">
+    <div class="modal-title" data-i18n="settings.recoveryPhrase">Recovery phrase</div>
+    <div class="modal-desc" id="phraseNote" data-i18n="settings.phrase.note">Anyone with these 24 words can reach your computers. Keep them private; removing a device changes them.</div>
+    <div class="phrase" hidden><button class="code-btn" type="button" title="Copy" data-i18n-attr="title:common.copy" onclick="copyPhrase(this)"></button><p id="phraseWords"></p></div>
     <div class="modal-actions">
-      <button class="modal-btn cancel" type="button" onclick="closePhrase()">Cancel</button>
-      <button class="modal-btn confirm" type="button" id="phraseShow" onclick="loadPhrase(this)">Show</button>
+      <button class="modal-btn cancel" type="button" onclick="closePhrase()" data-i18n="common.cancel">Cancel</button>
+      <button class="modal-btn confirm" type="button" id="phraseShow" onclick="loadPhrase(this)" data-i18n="settings.phrase.show">Show</button>
     </div>
   </div>
 </div>

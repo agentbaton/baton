@@ -3,29 +3,31 @@ import { layoutPixels } from '../page-zoom.js';
 import { loadingSpinner } from './loading.js';
 import { runtimeInfo } from '../runtimes.js';
 import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSource } from '../tool-details.js';
+import { t } from '../i18n/index.js';
 
 // Tool rendering: Bash, Read, Edit, Write, Grep, Glob, etc.
 (function () {
   // On cancel, the bridge denies the ask/plan with interrupt:true; CC overwrites the tool_result with this rejection text.
   var CANCEL_MARK = 'tool use was rejected';
+  // Codex's past-tense header labels (dictionary keys).
   const CODEX_TOOL_NAMES = {
-    Read: 'Explored',
-    Grep: 'Explored',
-    Glob: 'Explored',
-    Edit: 'Edited',
-    Write: 'Edited',
-    TodoWrite: 'Updated Plan',
-    ViewImage: 'Viewed Image',
-    ToolSearch: 'Searched Tools',
-    WebSearch: 'Searched the web',
-    get_goal: 'Checked Goal',
-    spawn_agent: 'Spawned Agent',
-    send_input: 'Sent Agent Input',
-    wait_agent: 'Waited for Agent',
-    close_agent: 'Closed Agent',
-    request_user_input: 'Requested Input',
-    Agent: 'Ran Agent',
-    WriteStdin: 'Ran',
+    Read: 'tool.explored',
+    Grep: 'tool.explored',
+    Glob: 'tool.explored',
+    Edit: 'tool.edited',
+    Write: 'tool.edited',
+    TodoWrite: 'tool.updatedPlan',
+    ViewImage: 'tool.viewedImage',
+    ToolSearch: 'tool.searchedTools',
+    WebSearch: 'tool.searchedWeb',
+    get_goal: 'tool.checkedGoal',
+    spawn_agent: 'tool.spawnedAgent',
+    send_input: 'tool.sentAgentInput',
+    wait_agent: 'tool.waitedAgent',
+    close_agent: 'tool.closedAgent',
+    request_user_input: 'tool.requestedInput',
+    Agent: 'tool.ranAgent',
+    WriteStdin: 'tool.ran',
   };
   function esc(str) {
     if (!str) return '';
@@ -233,15 +235,15 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const kind = actions[0]?.type;
     if (kind === 'read') {
       const names = actions.map((action) => action?.name || action?.path).filter(Boolean);
-      return names.length ? `Read ${names.join(', ')}` : '';
+      return names.length ? t('tool.summaryRead', { items: names.join(', ') }) : '';
     }
     if (kind === 'search') {
       const terms = actions.map((action) => action?.query || action?.path).filter(Boolean);
-      return terms.length ? `Search ${terms.join(', ')}` : '';
+      return terms.length ? t('tool.summarySearch', { items: terms.join(', ') }) : '';
     }
     if (kind === 'list_files') {
       const paths = actions.map((action) => action?.path).filter(Boolean);
-      return paths.length ? `List ${paths.join(', ')}` : 'List files';
+      return paths.length ? t('tool.summaryList', { items: paths.join(', ') }) : t('tool.summaryListFiles');
     }
     return '';
   }
@@ -276,12 +278,13 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     if (running && session) window.watchAgentCall?.(toolId, session); // its progress shows while the command runs
     const label = runtimeInfo(runtime).short;
     const status = out?.error || '';
-    const heading = verb === 'stop' ? `Stopped ${label}` : verb === 'wait' ? `Waiting for ${label}` : option('session') ? `Continued ${label}` : `Handed to ${label}`;
+    const heading = verb === 'stop' ? t('tool.agentStopped', { runtime: label }) : verb === 'wait' ? t('tool.agentWaiting', { runtime: label })
+      : option('session') ? t('tool.agentContinued', { runtime: label }) : t('tool.agentHanded', { runtime: label });
     // In the header, on the right: visible while the card is collapsed.
     // A history page leaves the output out: then the Session is read from the details when tapped.
     const target = session ? ` data-session="${esc(session)}"` : pending ? ` data-pending-runtime="${esc(runtime)}"` : '';
     const open = target || (verb === 'run' && result?.content == null && result != null)
-      ? `<button type="button" class="agent-call-open"${target} title="Open the ${esc(label)} session" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">Open ›</button>` : '';
+      ? `<button type="button" class="agent-call-open"${target} title="${esc(t('message.agentOpenTitle', { runtime: label }))}" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();openAgentCall(this)">${t('message.agentOpen')}</button>` : '';
     // Under the header while the child runs: what it is doing now (app.js agentActivityHtml).
     const live = target && verb !== 'stop' && running
       ? `<div class="agent-call-activity"${target}>${session ? window.agentActivityHtml?.(session) || '' : ''}</div>` : '';
@@ -289,7 +292,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       agentCall: true,
       name: label,
       nameHtml: `<span class="agent-call-name">${window.runtimeIcon ? window.runtimeIcon(session, runtime) : ''}${esc(heading)}</span>`,
-      activity: verb === 'run' ? `Handing to ${label}…` : `${heading}…`,
+      activity: verb === 'run' ? t('tool.agentHanding', { runtime: label }) : t('tool.activityOngoing', { activity: heading }),
       desc: task || session,
       status,
       actionHtml: open,
@@ -321,10 +324,10 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       desc: summary || cmd,
       elevated,
       body: (justification
-        ? `<div class="tool-note"><span>Request reason</span>${esc(justification)}</div>`
+        ? `<div class="tool-note"><span>${t('tool.requestReason')}</span>${esc(justification)}</div>`
         : '') + grid([
-          ['IN', `<code class="shell-command">${highlightShellCommand(cmd)}</code>`],
-          result != null ? ['OUT', ansiHtml(resultText(result))] : null,
+          [t('tool.in'), `<code class="shell-command">${highlightShellCommand(cmd)}</code>`],
+          result != null ? [t('tool.out'), ansiHtml(resultText(result))] : null,
         ]),
     };
   }
@@ -337,7 +340,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     if (input.offset || input.limit) {
       const from = (input.offset || 1);
       const to = input.limit ? from + input.limit - 1 : '';
-      desc += ` (lines ${from}${to ? '-' + to : ''})`;
+      desc += ' ' + (to ? t('tool.readLines', { from, to }) : t('tool.readFrom', { from }));
       line = to ? `${from}-${to}` : String(from);
     }
     return {
@@ -498,7 +501,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
 
     const spec = diffSpecs.get(key);
     if (!spec) {
-      element.innerHTML = '<div class="diff-unavailable">Diff unavailable</div>';
+      element.innerHTML = '<div class="diff-unavailable">' + esc(t('tool.diffUnavailable')) + '</div>';
       element.dataset.diffState = 'error';
       return;
     }
@@ -517,7 +520,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         ]);
         element = adoptCurrentDiffInstance(element, host, instance, key);
         if (!element) return;
-        if (!window.Diff || !window.Diff2HtmlUI) throw new Error('Diff viewer unavailable');
+        if (!window.Diff || !window.Diff2HtmlUI) throw new Error(t('tool.diffViewerUnavailable'));
         const a = normalizedDiffText(spec.oldStr);
         const b = normalizedDiffText(spec.newStr);
         const patch = window.Diff.createTwoFilesPatch(
@@ -587,7 +590,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         element = adoptCurrentDiffInstance(element, host, instance, key);
         if (!element) return;
         if (!staging.querySelector('.d2h-file-wrapper')) {
-          throw new Error('Diff viewer produced no content');
+          throw new Error(t('tool.diffNoContent'));
         }
         element.replaceChildren(...Array.from(staging.childNodes));
         staging.remove();
@@ -596,9 +599,9 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         element = adoptCurrentDiffInstance(element, host, instance, key);
         if (!element) return;
         console.warn('[diff] render failed:', e);
-        const reason = String(e?.message || e || 'Unknown error');
-        element.innerHTML = '<div class="diff-unavailable">Diff unavailable: '
-          + esc(reason) + '</div>';
+        const reason = String(e?.message || e || t('tool.unknownError'));
+        element.innerHTML = '<div class="diff-unavailable">'
+          + esc(t('tool.diffUnavailableReason', { reason })) + '</div>';
         element.dataset.diffState = 'error';
       } finally {
         staging?.remove();
@@ -664,7 +667,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
 
     if (result?.is_error) return {
       name: 'Edit', desc: file, fileLink: fullPath,
-      body: grid([['OUT', esc(resultText(result))]]),
+      body: grid([[t('tool.out'), esc(resultText(result))]]),
     };
     let diffHtml = '';
     if ((oldStr || newStr)
@@ -673,10 +676,10 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       diffHtml = `<div class="diff-container" data-diff-key="${diffKey}"></div>`;
     }
     // A deleted file has no text on either side: the result says what happened.
-    const outcome = !oldStr && !newStr && resultText(result).trim() ? grid([['OUT', esc(resultText(result))]]) : '';
+    const outcome = !oldStr && !newStr && resultText(result).trim() ? grid([[t('tool.out'), esc(resultText(result))]]) : '';
 
     return { name: 'Edit', desc: file, fileLink: fullPath, body: diffHtml || outcome,
-      status: /^Created\b/i.test(resultText(result).trim()) ? 'Created' : '' };
+      status: /^Created\b/i.test(resultText(result).trim()) ? t('tool.created') : '' };
   }
 
   // Render Write tool
@@ -693,7 +696,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   function renderViewImage(input) {
     const file = input.path || input.file_path || '';
     return {
-      name: 'View Image',
+      name: t('tool.viewImage'),
       desc: shortPath(file),
       fileLink: file,
       body: '',
@@ -704,7 +707,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   function renderSearch(name, input, result) {
     const pattern = input.pattern || '';
     const path = input.path ? shortPath(input.path) : '';
-    const desc = pattern + (path ? ` in ${path}` : '');
+    const desc = path ? t('tool.searchIn', { pattern, path }) : pattern;
     return {
       name,
       desc,
@@ -716,26 +719,26 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   function renderTodo(input, result) {
     const todos = input.todos || [];
     const explanation = String(input.explanation || '').trim();
-    if (!todos.length && !explanation) return { name: 'Update Todos', desc: '', body: '' };
-    const labels = { completed: 'Completed', in_progress: 'In progress', pending: 'Pending' };
+    if (!todos.length && !explanation) return { name: t('tool.updateTodos'), desc: '', body: '' };
+    const labels = { completed: t('tool.todoCompleted'), in_progress: t('tool.todoInProgress'), pending: t('tool.todoPending') };
     const icons = {
       completed: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M5.25 8.15 7.15 10l3.7-4.05"/></svg>',
       in_progress: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle class="plan-status-dot" cx="8" cy="8" r="2.25"/></svg>',
       pending: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>',
     };
-    const html = todos.map(t => {
-      const s = Object.hasOwn(labels, t.status) ? t.status : 'pending';
-      const text = String(t.content || t.step || '').trim();
+    const html = todos.map(todo => {
+      const s = Object.hasOwn(labels, todo.status) ? todo.status : 'pending';
+      const text = String(todo.content || todo.step || '').trim();
       return `<div class="plan-item plan-item-${s}">
         <span class="plan-status-icon" role="img" aria-label="${labels[s]}">${icons[s]}</span>
         <span class="plan-item-text">${esc(text)}</span>
       </div>`;
     }).join('');
     const note = explanation
-      ? `<div class="tool-note plan-explanation"><span>Plan note</span>${esc(explanation)}</div>`
+      ? `<div class="tool-note plan-explanation"><span>${t('tool.planNote')}</span>${esc(explanation)}</div>`
       : '';
     const list = html ? `<div class="plan-list">${html}</div>` : '';
-    return { name: 'Update Todos', desc: '', body: note + list };
+    return { name: t('tool.updateTodos'), desc: '', body: note + list };
   }
 
   // CC ≥ 2.1.3xx frames the report for the model (optional notes, frame, indented report, footer).
@@ -760,12 +763,12 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       const calls = meta.totalToolUseCount;
       // Background agent launches with 0/0 stats (meaningless) — only show real counts; Kiro/Hermes give no count.
       if (calls > 0 || secs > 0) {
-        statsHtml = `<span class="tool-status">${Number.isFinite(calls) ? `${calls} tool calls, ` : ''}${secs}s</span>`;
+        statsHtml = `<span class="tool-status">${esc(Number.isFinite(calls) ? t('tool.agentStats', { count: calls, secs }) : t('tool.seconds', { secs }))}</span>`;
       }
     } else if (!result) {
       // No result yet — show running timer with tool_use id for later update
       const timerId = 'timer-' + Math.random().toString(36).slice(2, 8);
-      statsHtml = `<span class="tool-status agent-timer" id="${timerId}">0s</span>`;
+      statsHtml = `<span class="tool-status agent-timer" id="${timerId}">${esc(t('tool.seconds', { secs: 0 }))}</span>`;
       setTimeout(() => {
         const start = Date.now();
         const el = document.getElementById(timerId);
@@ -773,7 +776,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         const iv = setInterval(() => {
           const timer = document.getElementById(timerId);
           if (!timer || timer.dataset.stopped) { clearInterval(iv); return; }
-          timer.textContent = Math.round((Date.now() - start) / 1000) + 's';
+          timer.textContent = t('tool.seconds', { secs: Math.round((Date.now() - start) / 1000) });
         }, 1000);
       }, 50);
     }
@@ -786,7 +789,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       body = `<div class="tool-value assistant-text agent-call-md">${md}</div>`;
       shown = report;
     } else if (report === '' && result?.truncated) {
-      body = '<div class="tool-value">Subagent report</div>'; // the preview ended inside CC's frame; Show more loads it
+      body = '<div class="tool-value">' + esc(t('tool.subagentReport')) + '</div>'; // the preview ended inside CC's frame; Show more loads it
       shown = '';
     }
     return {
@@ -818,15 +821,15 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const arg = key ? input[key] : entries.map(([, v]) => v).find(v => typeof v === 'string' && v.length <= 80);
     // Cancelled ask/plan: show a clean [Interrupted] instead of CC's long rejection text.
     var out = result != null ? resultText(result) : null;
-    if (out != null && out.indexOf(CANCEL_MARK) !== -1) out = '[Interrupted]';
+    if (out != null && out.indexOf(CANCEL_MARK) !== -1) out = t('tool.interruptedResult');
     const kv = entries.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(compactValue(v))}</span>`).join('');
     return {
       name: mcp ? mcp[2] : name,
       badge: mcp?.[1],
       desc: truncate(arg, 80),
       body: grid([
-        kv ? ['IN', `<div class="tool-kv">${kv}</div>`] : null,
-        out != null && (out || !resultImages(result)) ? ['OUT', ansiHtml(out)] : null,
+        kv ? [t('tool.in'), `<div class="tool-kv">${kv}</div>`] : null,
+        out != null && (out || !resultImages(result)) ? [t('tool.out'), ansiHtml(out)] : null,
       ]),
     };
   }
@@ -858,7 +861,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const command = result?.codexCommand || input.codexCommand || '';
     return {
       name: 'WriteStdin',
-      desc: command || `Terminal ${input.session_id || ''}`.trim(),
+      desc: command || (input.session_id ? t('tool.terminalId', { id: input.session_id }) : t('common.terminal')),
       body: '',
       expandDesc: !!command,
     };
@@ -877,7 +880,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   function resultImages(result) {
     const images = Array.isArray(result?.content) ? result.content.filter(b => b?.type === 'image' && b.key) : [];
     return images.length ? `<div class="msg-attachments tool-images">${images.map(b => `<span class="img-placeholder markdown-image" data-key="${esc(b.key)}" data-alt="">`
-      + `${window.loadingSpinner?.({ label: 'Loading image' }) || ''}</span>`).join('')}</div>` : '';
+      + `${window.loadingSpinner?.({ label: t('image.loading') }) || ''}</span>`).join('')}</div>` : '';
   }
 
   // Extract text from tool_result content
@@ -919,16 +922,16 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
   };
 
   function codexToolName(name, input, result) {
-    if (codexMcpInfo(input, result)) return result ? 'Called' : 'Calling';
-    if (name === 'Bash') return isExploreCommand(input, result) ? 'Explored' : 'Ran';
+    if (codexMcpInfo(input, result)) return result ? t('tool.called') : t('tool.calling');
+    if (name === 'Bash') return isExploreCommand(input, result) ? t('tool.explored') : t('tool.ran');
     if (name === 'Edit' && input.file_path && !result?.is_error
       && resultText(result).split('\n').some(line => line.trim() === `D ${input.file_path}`)) {
-      return 'Deleted';
+      return t('tool.deleted');
     }
     if (name === 'WriteStdin' && !String(input.chars || '').length) {
-      return result ? 'Waited for background terminal' : 'Waiting for background terminal';
+      return result ? t('tool.waitedTerminal') : t('tool.waitingTerminal');
     }
-    return CODEX_TOOL_NAMES[name] || name;
+    return CODEX_TOOL_NAMES[name] ? t(CODEX_TOOL_NAMES[name]) : name;
   }
 
   function exitCode(result) {
@@ -948,14 +951,14 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const code = exitCode(result);
     if (code !== null && code !== 0) return 'error';
     // Only check short results (tool stderr/error messages), not long agent outputs
-    const t = resultText(result);
+    const text = resultText(result);
     // `baton agent` prints one JSON line: its own `error` decides, not words in the other agent's reply.
     try {
-      const out = JSON.parse(t.trim().split('\n').pop());
+      const out = JSON.parse(text.trim().split('\n').pop());
       if (out && typeof out === 'object' && 'session' in out && 'runtime' in out) return out.error ? 'error' : '';
     } catch {}
-    if (t.length < 500) {
-      const low = t.toLowerCase();
+    if (text.length < 500) {
+      const low = text.toLowerCase();
       if (low.includes('error') || low.includes('failed') || low.includes('permission denied')) return 'error';
     }
     return '';
@@ -1016,7 +1019,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
         await loadToolPreviews(previews.map((member) => member.dataset.toolId));
       } catch (error) {
         header.insertAdjacentHTML('afterend', '<div class="tool-detail-error">'
-          + esc(error.message || 'Unable to load details. Click to retry.') + '</div>');
+          + esc(error.message || t('tool.detailsFailed')) + '</div>');
         return;
       } finally {
         header.removeAttribute('aria-busy');
@@ -1116,7 +1119,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
       if (node?.isConnected && requestedSession === state.wsSessionId
         && requestedDevice === state.appState.device) {
         const errorHtml = '<div class="tool-detail-error">'
-          + esc(error.message || 'Unable to load details. Click to retry.') + '</div>';
+          + esc(error.message || t('tool.detailsFailed')) + '</div>';
         if (edit) button.insertAdjacentHTML('afterend', errorHtml);
         else {
           const body = button.closest('.tool-body-content');
@@ -1127,7 +1130,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     } finally {
       button.removeAttribute('aria-busy');
       if (edit) indicator.remove();
-      else button.textContent = 'Show more';
+      else button.textContent = t('common.showMore');
     }
   };
 
@@ -1158,7 +1161,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
 
     const status = info.status || '';
     const statusHtml = info._statsHtml || (status ? `<span class="tool-status">${esc(status)}</span>` : '');
-    const elevatedHtml = info.elevated ? '<span class="tool-flag">Elevated request</span>' : '';
+    const elevatedHtml = info.elevated ? '<span class="tool-flag">' + esc(t('tool.elevated')) + '</span>' : '';
     const fileLine = info.fileLine || '';
     const matchId = (!fileLine && info.fileLink && (name === 'Edit' || name === 'Write')) ? (toolUse.id || '') : '';
     const descHtml = info.fileLink
@@ -1171,7 +1174,7 @@ import { observeToolDetails, loadToolDetails, loadToolPreviews, toolDetailsSourc
     const previewMore = truncated && (name !== 'Edit' || toolResult?.is_error)
       ? '<span class="clamp-btn tool-preview-more" role="button" tabindex="0"'
         + ' onclick="event.stopPropagation();loadToolDetailsMore(this)"'
-        + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();event.stopPropagation();loadToolDetailsMore(this)}">Show more</span>'
+        + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();event.stopPropagation();loadToolDetailsMore(this)}">' + t('common.showMore') + '</span>'
       : '';
     const bodyHtml = !editPending && (info.body || truncated)
       ? `<div class="tool-body">

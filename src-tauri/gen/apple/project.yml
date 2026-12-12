@@ -36,12 +36,12 @@ targets:
       - path: assets
         buildPhase: resources
         type: folder
-      - path: LaunchScreen.storyboard
     info:
       path: baton_iOS/Info.plist
       properties:
         BatonKeychainGroup: $(AppIdentifierPrefix)com.batonai.shared
         BatonPushEnvironment: $(BATON_APNS_ENVIRONMENT)
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, es, pt-BR, de, fr]
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIStatusBarStyle: UIStatusBarStyleDefault

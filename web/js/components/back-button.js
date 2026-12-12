@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 function escapeAttribute(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -13,7 +15,7 @@ export const BACK_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none"'
 
 export function backButtonHtml(options) {
   options = options || {};
-  const label = escapeAttribute(options.label || 'Back');
+  const label = escapeAttribute(options.label || t('common.back'));
   const extraClass = options.className
     ? ` ${escapeAttribute(options.className)}`
     : '';

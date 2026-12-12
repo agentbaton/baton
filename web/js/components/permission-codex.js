@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 export function isCodexPermissionRequest(msg) {
   return !!(msg.approvalType && msg.approvalType.indexOf('codex-') === 0)
     || !!(msg.input && msg.input.codexApproval);
@@ -36,18 +37,18 @@ export function createCodexPermissionController(options) {
     if (request.approvalType === 'codex-goal-resume') {
       var goal = input.codexGoalResume || {};
       renderPrompt({
-        title: 'Resume paused goal?',
-        description: 'Goal: ' + (goal.objective || ''),
+        title: t('permission.resumeGoalTitle'),
+        description: t('permission.goal', { objective: goal.objective || '' }),
         options: [
           {
-            label: 'Resume goal',
-            description: 'Mark it active and continue when idle',
+            label: t('permission.resumeGoal'),
+            description: t('permission.resumeGoalDesc'),
             act: 'goal:resume',
             key: '1',
           },
           {
-            label: 'Leave paused',
-            description: 'Keep it paused; use /goal resume later',
+            label: t('permission.leavePaused'),
+            description: t('permission.leavePausedDesc'),
             act: 'goal:leavePaused',
             key: '2',
           },
@@ -64,7 +65,7 @@ export function createCodexPermissionController(options) {
         title: summary.title,
         description: summary.description,
         options: promptOptions.length ? promptOptions : [
-          { label: 'Cancel', act: 'codex:cancel', key: '1', tone: 'deny' },
+          { label: t('common.cancel'), act: 'codex:cancel', key: '1', tone: 'deny' },
         ],
       });
     }
@@ -150,42 +151,42 @@ export function createCodexPermissionController(options) {
       return;
     }
     var title = elicitation.isToolApproval
-      ? 'Run MCP tool?'
-      : (elicitation.serverName || 'MCP server') + ' requests input';
+      ? t('permission.runMcpTool')
+      : t('permission.mcpRequestsInput', { server: elicitation.serverName || t('permission.mcpServer') });
     var promptOptions = [];
     if (elicitation.responseMode === 'approval') {
       promptOptions.push({
-        label: 'Allow',
+        label: t('permission.allow'),
         description: elicitation.isToolApproval
-          ? 'Run the tool and continue.'
-          : 'Allow this request and continue.',
+          ? t('permission.allowToolDesc')
+          : t('permission.allowRequestDesc'),
         act: 'mcp:accept',
         key: '1',
       });
       if ((elicitation.persistModes || []).includes('session')) {
         promptOptions.push({
-          label: 'Allow for this session',
+          label: t('permission.allowSession'),
           description: elicitation.isToolApproval
-            ? 'Run the tool and remember this choice for this session.'
-            : 'Allow this request and remember this choice for this session.',
+            ? t('permission.allowSessionToolDesc')
+            : t('permission.allowSessionRequestDesc'),
           act: 'mcp:acceptForSession',
           key: String(promptOptions.length + 1),
         });
       }
       if ((elicitation.persistModes || []).includes('always')) {
         promptOptions.push({
-          label: 'Always allow',
+          label: t('permission.alwaysAllow'),
           description: elicitation.isToolApproval
-            ? 'Run the tool and remember this choice for future tool calls.'
-            : 'Allow this request and remember this choice for future requests.',
+            ? t('permission.alwaysToolDesc')
+            : t('permission.alwaysRequestDesc'),
           act: 'mcp:acceptAlways',
           key: String(promptOptions.length + 1),
         });
       }
       if (!elicitation.isToolApproval) {
         promptOptions.push({
-          label: 'Deny',
-          description: 'Decline this request and continue.',
+          label: t('permission.deny'),
+          description: t('permission.denyRequestDesc'),
           act: 'mcp:decline',
           key: String(promptOptions.length + 1),
           tone: 'deny',
@@ -194,12 +195,12 @@ export function createCodexPermissionController(options) {
     } else if (elicitation.responseMode === 'fallback') {
       promptOptions.push(
         {
-          label: 'Yes, provide the requested info',
+          label: t('permission.provideInfo'),
           act: 'mcp:accept',
           key: '1',
         },
         {
-          label: 'No, but continue without it',
+          label: t('permission.continueWithout'),
           act: 'mcp:decline',
           key: '2',
           tone: 'deny',
@@ -207,8 +208,8 @@ export function createCodexPermissionController(options) {
       );
     }
     promptOptions.push({
-      label: 'Cancel',
-      description: elicitation.isToolApproval ? 'Cancel this tool call.' : 'Cancel this request.',
+      label: t('common.cancel'),
+      description: elicitation.isToolApproval ? t('permission.cancelToolDesc') : t('permission.cancelRequestDesc'),
       act: 'mcp:cancel',
       key: String(promptOptions.length + 1),
       tone: 'deny',
@@ -234,9 +235,11 @@ export function createCodexPermissionController(options) {
     });
   }
 
-  function rangeText(input, from, to) {
+  // `between`: the wording inside "Must be …" (between 1 and 5) rather than the note's (from 1 to 5).
+  function rangeText(input, between) {
     var min = input.minimum, max = input.maximum;
-    return min != null && max != null ? from + min + to + max : min != null ? 'at least ' + min : max != null ? 'at most ' + max : '';
+    return min != null && max != null ? t(between ? 'permission.rangeBetween' : 'permission.rangeFromTo', { min: min, max: max })
+      : min != null ? t('permission.rangeAtLeast', { min: min }) : max != null ? t('permission.rangeAtMost', { max: max }) : '';
   }
 
   // `typed` / `error`: a refused entry, shown again with why.
@@ -257,7 +260,7 @@ export function createCodexPermissionController(options) {
         return {
           label: option.label,
           previous: had && prev === option.value,
-          description: field.input.defaultIndex === index ? 'Default' : '',
+          description: field.input.defaultIndex === index ? t('permission.default') : '',
           act: 'mcp-field:' + index,
         };
       });
@@ -265,25 +268,26 @@ export function createCodexPermissionController(options) {
       var input = field.input || {};
       var hint = input.type !== 'number' ? input.format || '' : '';
       if (input.default != null) {
-        promptOptions.push({ label: String(input.default), description: 'Default', act: 'mcp-default' });
+        promptOptions.push({ label: String(input.default), description: t('permission.default'), act: 'mcp-default' });
       }
       promptOptions.push({
-        label: 'Enter value…',
+        label: t('permission.enterValue'),
         act: 'mcp-text',
         hasInput: true,
         placeholder: (field.prompt || field.label || '') + (hint ? ' (' + hint + ')' : ''),
         value: typed ?? (had ? String(prev) : ''),
         error: error,
         note: input.type === 'number'
-          ? [input.integer ? 'Whole number' : 'Number', rangeText(input, 'from ', ' to ')].filter(Boolean).join(' ') : '',
+          ? (rangeText(input) ? t(input.integer ? 'permission.wholeNumberRange' : 'permission.numberRange', { range: rangeText(input) })
+            : t(input.integer ? 'permission.wholeNumber' : 'permission.number')) : '',
       });
     }
     if (!field.required) {
-      promptOptions.push({ label: 'Skip', act: 'mcp-skip', tone: 'deny' });
+      promptOptions.push({ label: t('permission.skip'), act: 'mcp-skip', tone: 'deny' });
     }
-    if (mcpIndex > 0) promptOptions.push({ label: '← Back', act: 'back', back: true });
+    if (mcpIndex > 0) promptOptions.push({ label: t('permission.back'), act: 'back', back: true });
     renderPrompt({
-      title: prefix + (field.label || field.id || 'MCP input'),
+      title: prefix + (field.label || field.id || t('permission.mcpInput')),
       description: [
         mcpIndex === 0 ? elicitation.message : '',
         field.prompt && field.prompt !== field.label ? field.prompt : '',
@@ -305,8 +309,8 @@ export function createCodexPermissionController(options) {
         value = field.input.default;
       } else if (field.input && field.input.type === 'number') {
         value = /^-?(\d+(\.\d*)?|\.\d+)$/.test(label) ? Number(label) : NaN;
-        var why = !isFinite(value) ? 'Enter a number' : field.input.integer && value % 1 ? 'Must be a whole number'
-          : value < (field.input.minimum ?? -Infinity) || value > (field.input.maximum ?? Infinity) ? 'Must be ' + rangeText(field.input, 'between ', ' and ') : '';
+        var why = !isFinite(value) ? t('permission.enterNumber') : field.input.integer && value % 1 ? t('permission.mustBeWhole')
+          : value < (field.input.minimum ?? -Infinity) || value > (field.input.maximum ?? Infinity) ? t('permission.mustBe', { range: rangeText(field.input, true) }) : '';
         if (why) return renderMcpFormStep(label, why);
       } else if (act === 'mcp-text' || isTyped) {
         value = label;
@@ -339,21 +343,21 @@ function decisionOption(decision, index, approval, approvalType, input) {
   var network = approval.networkApprovalContext;
   var additional = approval.additionalPermissions;
   if (decision === 'accept') {
-    return { label: network ? 'Yes, just this once' : 'Yes, proceed', act: act, key: String(index + 1) };
+    return { label: network ? t('permission.justOnce') : t('permission.yesProceed'), act: act, key: String(index + 1) };
   }
   if (decision === 'acceptForSession') {
     var sessionLabel = approvalType === 'codex-file-change'
-      ? "Yes, and don't ask again for these files"
+      ? t('permission.sessionFiles')
       : (network
-      ? 'Yes, and allow this host for this conversation'
+      ? t('permission.sessionHost')
       : (additional
-        ? 'Yes, and allow these permissions for this session'
-        : "Yes, and don't ask again for this command in this session"));
+        ? t('permission.sessionPermissions')
+        : t('permission.sessionCommand')));
     return { label: sessionLabel, act: act, key: String(index + 1) };
   }
   if (decision === 'decline') {
     return {
-      label: 'No, continue without running it',
+      label: t('permission.declineRun'),
       act: act,
       key: String(index + 1),
       tone: 'deny',
@@ -361,7 +365,7 @@ function decisionOption(decision, index, approval, approvalType, input) {
   }
   if (decision === 'cancel') {
     return {
-      label: 'No, and tell Codex what to do differently',
+      label: t('permission.tellCodex'),
       act: act,
       key: String(index + 1),
       tone: 'deny',
@@ -373,8 +377,8 @@ function decisionOption(decision, index, approval, approvalType, input) {
     var commandText = String(input && input.command || '').trim();
     return {
       label: commandMatchesExecpolicyAmendment(commandText, amendment)
-        ? "Yes, and don't ask again for this command"
-        : "Yes, and don't ask again for commands that start with `" + amendmentText + '`',
+        ? t('permission.neverAskCommand')
+        : t('permission.neverAskPrefix', { prefix: amendmentText }),
       act: act,
       key: String(index + 1),
     };
@@ -384,8 +388,8 @@ function decisionOption(decision, index, approval, approvalType, input) {
     var allow = rule.action === 'allow';
     return {
       label: allow
-        ? 'Yes, and allow this host in the future'
-        : 'No, and block this host in the future',
+        ? t('permission.allowHostFuture')
+        : t('permission.blockHostFuture'),
       act: act,
       key: String(index + 1),
       tone: allow ? 'allow' : 'deny',
@@ -487,41 +491,44 @@ function permissionPath(value) {
 function describePermissions(input) {
   var requested = input.codexPermissions && input.codexPermissions.permissions || {};
   var lines = [];
-  if (requested.network && requested.network.enabled) lines.push('Network access');
+  if (requested.network && requested.network.enabled) lines.push(t('permission.networkAccess'));
   var fs = requested.fileSystem || {};
-  (fs.read || []).forEach(function (path) { lines.push('Read: ' + permissionPath(path)); });
-  (fs.write || []).forEach(function (path) { lines.push('Write: ' + permissionPath(path)); });
+  (fs.read || []).forEach(function (path) { lines.push(t('permission.readPath', { path: permissionPath(path) })); });
+  (fs.write || []).forEach(function (path) { lines.push(t('permission.writePath', { path: permissionPath(path) })); });
   (fs.entries || []).forEach(function (entry) {
-    var access = entry && entry.access || 'Access';
-    lines.push(access.charAt(0).toUpperCase() + access.slice(1) + ': ' + permissionPath(entry && entry.path));
+    var access = entry && entry.access;
+    var accessKey = { read: 'permission.readPath', write: 'permission.writePath' }[access];
+    lines.push(accessKey ? t(accessKey, { path: permissionPath(entry.path) })
+      : access ? access.charAt(0).toUpperCase() + access.slice(1) + ': ' + permissionPath(entry.path)
+        : t('permission.accessPath', { path: permissionPath(entry && entry.path) }));
   });
   if (input.reason) lines.unshift(input.reason);
-  if (input.cwd) lines.push('Working directory: ' + input.cwd);
-  return lines.join('\n') || 'Additional permissions requested.';
+  if (input.cwd) lines.push(t('permission.workingDirectory', { path: input.cwd }));
+  return lines.join('\n') || t('permission.additionalRequested');
 }
 
 function buildPermissionsPrompt(input) {
   return {
-    title: 'Grant additional permissions?',
+    title: t('permission.grantTitle'),
     description: describePermissions(input),
     options: [
       {
-        label: 'Yes, grant these permissions for this turn',
+        label: t('permission.grantTurn'),
         act: 'permissions:grantForTurn',
         key: '1',
       },
       {
-        label: 'Yes, grant for this turn with strict auto review',
+        label: t('permission.grantTurnStrict'),
         act: 'permissions:grantForTurnWithStrictAutoReview',
         key: '2',
       },
       {
-        label: 'Yes, grant these permissions for this session',
+        label: t('permission.grantSession'),
         act: 'permissions:grantForSession',
         key: '3',
       },
       {
-        label: 'No, continue without permissions',
+        label: t('permission.grantDeny'),
         act: 'permissions:deny',
         key: '4',
         tone: 'deny',

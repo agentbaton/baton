@@ -875,6 +875,34 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 - Esc belongs to a docked tool only when the key comes from inside it (or, with focus on body, the panel last
   clicked); otherwise it keeps the chat's interrupt.
 
+## Languages (i18n)
+
+- Nine languages: en, zh-Hans, zh-Hant, ja, ko, es, pt-BR, de, fr. `web/js/i18n/index.js` has `t(key, params)` (`{name}`
+  placeholders; `{ one, other }` plurals via `Intl.PluralRules`), `applyI18n()` for `data-i18n` / `data-i18n-attr`
+  markup, `getLocale()` for `Intl` formatting. Dictionaries: `web/js/i18n/locales/<id>.js`; en is bundled and is
+  every language's fallback, the others are separate chunks (only the one in use loads). The module waits for its
+  dictionary with a top-level await (build target Safari 15 / Chrome 89), so nothing renders in the wrong language.
+  A new language = a dictionary + one `LOCALES` line; `test/frontend/i18n-locales.test.mjs` checks every language
+  has exactly en's keys and placeholders.
+- Choice: Settings → Language, `localStorage['baton-locale']` (`system` default). System = the first preferred
+  language (iOS: `window.__BATON_SYSTEM_LANGUAGES__` from main.mm, since navigator.languages names the applied one):
+  zh-Hant/TW/HK/MO → 繁體中文, other zh → 简体中文, pt → pt-BR, a language without a dictionary → English. A change
+  re-renders Settings in place and reloads other pages/tabs (`storage` event).
+- Not translated: agent/Bridge/CLI output, tool and command names, product names (Baton, Bridge, Start URL, runtime
+  names), protocol text the code matches. Logic never compares translated text (data attributes or keys instead).
+  Shared words live in `common.*` (also `status.*`, `time.*`); specific messages keep their own keys.
+- Classic scripts (index.html's inline home renderer, markdown.js, mermaid.js, which tests `eval`) use
+  `window.__i18n`; the inline renderer's first paint uses the `home/status/time/common` strings saved in
+  `localStorage['baton-home-i18n']` and skips a cached home frame drawn in another language.
+- Native: Android string resources (push notices/channels, `push_done`/`push_needs_input`, skeleton titles) and iOS
+  `InfoPlist.strings` / `LaunchScreen.strings` (`baton_iOS/<id>.lproj`, storyboard in `Base.lproj`) follow the system
+  language; push bodies are translated on display (only the leading Done / Needs input; the Bridge stays English).
+  So cold start matches the page: iOS writes the chosen language into the app's `AppleLanguages` (`batonLocale`
+  handler; `system` removes only the value Baton wrote, a language picked in iOS Settings stays), and a language
+  change drops launch snapshots drawn before it (and their saved copy) so iOS draws the next start in the new
+  language; Android draws the skeleton titles the page last reported (`BatonAndroid.setLaunchLabels`), unless they
+  followed a system language that has since changed. iOS and macOS declare `CFBundleLocalizations`.
+
 ## Light / Dark Theme
 
 - Two palettes with identical token names: `web/css/themes/dark.css` (`:root`, the default, values match the

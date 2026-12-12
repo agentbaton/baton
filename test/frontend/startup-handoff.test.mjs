@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
+import en from '../../web/js/i18n/locales/en.js';
 
 const indexHtml = readDarkStyles(
   new URL('../../web/index.html', import.meta.url),
@@ -25,7 +26,7 @@ const skeletonSource = readFileSync(
   'utf8',
 );
 const launchScreen = readFileSync(
-  new URL('../../src-tauri/gen/apple/LaunchScreen.storyboard', import.meta.url),
+  new URL('../../src-tauri/gen/apple/baton_iOS/Base.lproj/LaunchScreen.storyboard', import.meta.url),
   'utf8',
 );
 const nativeMain = readFileSync(
@@ -203,7 +204,8 @@ test('browse lists reserve scrollbar width even when WebKit ignores stable gutte
 });
 
 test('active session skeleton and loaded heading share the original natural height', () => {
-  assert.match(indexHtml, /content\.innerHTML = '<div class="section-title active-section-heading">Active Sessions<\/div>'/);
+  assert.match(indexHtml, /content\.innerHTML = '<div class="section-title active-section-heading" data-i18n="home.activeSessions">' \+ esc\(T\('home\.activeSessions'\)\) \+ '<\/div>'/);
+  assert.equal(en['home.activeSessions'], 'Active Sessions');
   const headingStyle = styleSource.match(/\.active-section-heading \{([^}]+)\}/)?.[1];
   assert.ok(headingStyle);
   assert.match(headingStyle, /display: flex/);
@@ -252,8 +254,10 @@ test('mobile agent sheet stays flush to the viewport without edge borders', () =
 test('subagent sheet names the root thread Main Session', () => {
   assert.match(indexHtml, />Main Session<\/button>/);
   assert.match(indexHtml, /aria-label="Return to main session"/);
-  assert.match(appSource, /mainButton\.textContent = 'Main Session';/);
-  assert.match(appSource, /currently viewing main session/);
+  assert.match(appSource, /mainButton\.textContent = t\('session\.mainSession'\);/);
+  assert.match(appSource, /t\('session\.closeAgentListCurrent'\)/);
+  assert.equal(en['session.mainSession'], 'Main Session');
+  assert.equal(en['session.closeAgentListCurrent'], 'Close agent list; currently viewing main session');
   assert.doesNotMatch(indexHtml, />Main Agent<\/button>/);
 });
 

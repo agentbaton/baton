@@ -1,4 +1,5 @@
 import { loadingSpinner } from '../components/loading.js';
+import { t } from '../i18n/index.js';
 import { LANE_COLORS } from './graph-layout.js';
 import { gitFileRowHtml } from './status-render.js';
 
@@ -83,9 +84,9 @@ function formatClock(seconds) {
 function formatDate(seconds) {
   var date = new Date(seconds * 1000);
   var diff = Date.now() - date.getTime();
-  if (diff < 3600e3) return Math.max(1, Math.round(diff / 60e3)) + 'm';
-  if (diff < 86400e3) return Math.round(diff / 3600e3) + 'h';
-  if (diff < 7 * 86400e3) return Math.round(diff / 86400e3) + 'd';
+  if (diff < 3600e3) return t('git.minutesShort', { count: Math.max(1, Math.round(diff / 60e3)) });
+  if (diff < 86400e3) return t('git.hoursShort', { count: Math.round(diff / 3600e3) });
+  if (diff < 7 * 86400e3) return t('git.daysShort', { count: Math.round(diff / 86400e3) });
   var month = String(date.getMonth() + 1).padStart(2, '0');
   var day = String(date.getDate()).padStart(2, '0');
   return date.getFullYear() === new Date().getFullYear()
@@ -95,7 +96,7 @@ function formatDate(seconds) {
 
 function statsHtml(stats) {
   if (!stats?.files) return '';
-  return ' · ' + stats.files + (stats.files === 1 ? ' file' : ' files')
+  return ' · ' + esc(t('git.fileCount', { count: stats.files }))
     + (stats.insertions ? ' <span class="git-stat-add">+' + stats.insertions + '</span>' : '')
     + (stats.deletions ? ' <span class="git-stat-del">−' + stats.deletions + '</span>' : '');
 }
@@ -114,10 +115,10 @@ export function commitDetailHtml(row, metrics, files, end) {
   var body = files?.entry
     ? (files.entry.files.length
       ? files.entry.files.map(function (file) { return gitFileRowHtml(file, '', ''); }).join('')
-      : '<div class="git-history-note">No file changes against the first parent.</div>')
+      : '<div class="git-history-note">' + esc(t('git.noFileChanges')) + '</div>')
     : (files?.error
       ? '<div class="git-error">' + esc(files.error) + '</div>'
-      : '<div class="git-history-loading">' + loadingSpinner({ label: 'Loading files' }) + '</div>');
+      : '<div class="git-history-loading">' + loadingSpinner({ label: t('git.loadingFiles') }) + '</div>');
   return '<div class="git-commit-detail">' + railSvg(row, metrics, end)
     + '<div class="git-commit-detail-body">' + body + '</div></div>';
 }
@@ -140,7 +141,7 @@ export function commitRowHtml(row, metrics, model) {
     + (expanded ? '<span class="git-commit-line git-commit-attribution">' + attribution + '</span>'
       + '<span class="git-commit-line git-commit-meta">'
       + '<span class="git-commit-id"><span class="git-commit-hash" role="button" tabindex="0"'
-      + ' data-oid="' + commit.oid + '" title="Copy hash" aria-label="Copy commit hash">'
+      + ' data-oid="' + commit.oid + '" title="' + esc(t('git.copyHash')) + '" aria-label="' + esc(t('git.copyCommitHash')) + '">'
       + commit.oid.slice(0, 7) + '</span>' + statsHtml(commit.stats) + '</span>'
       + '<span class="git-commit-time">' + formatClock(commit.authorTime) + '</span></span>' : '')
     + '</span></button>'
@@ -154,26 +155,26 @@ export function commitRowsHtml(rows, metrics, model) {
 
 export function historyFooterHtml(model) {
   if (model.error) return '<div class="git-error">' + esc(model.error) + '</div>'
-    + (model.rows.length ? '<button class="git-history-more" type="button">Retry</button>' : '');
+    + (model.rows.length ? '<button class="git-history-more" type="button">' + esc(t('common.retry')) + '</button>' : '');
   if (model.loading && (!model.refreshing || !model.rows.length)) {
-    return '<div class="git-history-loading">' + loadingSpinner({ label: 'Loading history' }) + '</div>';
+    return '<div class="git-history-loading">' + loadingSpinner({ label: t('git.loadingHistory') }) + '</div>';
   }
-  if (!model.rows.length && !model.loading) return '<div class="git-history-note">No commits yet.</div>';
+  if (!model.rows.length && !model.loading) return '<div class="git-history-note">' + esc(t('git.noCommits')) + '</div>';
   return '';
 }
 
 export function renderHistory(container, model, metrics) {
   var body = model.unsupported
-    ? '<div class="git-history-note">Update the Bridge to view commit history.</div>'
+    ? '<div class="git-history-note">' + esc(t('git.updateBridgeForHistory')) + '</div>'
     : '<div class="git-history-rows">' + commitRowsHtml(model.rows, metrics, model) + '</div>'
       + '<div class="git-history-footer">' + historyFooterHtml(model) + '</div>';
   container.innerHTML = '<section class="git-section git-history-section' + (model.collapsed ? ' collapsed' : '') + '">'
     + '<div class="git-section-header"><button class="git-section-toggle git-history-toggle" type="button"'
-    + ' aria-expanded="' + String(!model.collapsed) + '">' + CHEVRON + '<span>Graph</span>'
+    + ' aria-expanded="' + String(!model.collapsed) + '">' + CHEVRON + '<span>' + esc(t('git.graph')) + '</span>'
     + '<span class="git-history-spinner"' + (model.loading && model.refreshing && model.rows.length ? '' : ' hidden') + '>'
-    + loadingSpinner({ size: 'small', label: 'Refreshing history' }) + '</span></button>'
+    + loadingSpinner({ size: 'small', label: t('git.refreshingHistory') }) + '</span></button>'
     + '<span class="git-section-actions"><button class="git-ref-picker" type="button"'
-    + ' aria-label="Choose history branches"><span class="path-breadcrumb-item git-ref-picker-pill">'
+    + ' aria-label="' + esc(t('git.chooseBranches')) + '"><span class="path-breadcrumb-item git-ref-picker-pill">'
     + '<span class="git-ref-picker-label">' + esc(model.scopeLabel) + '</span>' + CHEVRON + '</span></button></span></div>'
     + '<div class="git-section-files">' + body + '</div></section>';
 }

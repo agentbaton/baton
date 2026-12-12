@@ -1,5 +1,6 @@
 // Permission Prompt: bridge pushes permission_request; we reply permission_reply.
 import { state } from '../state.js';
+import { t } from '../i18n/index.js';
 import {
   createCodexPermissionController,
   isCodexPermissionRequest,
@@ -108,29 +109,29 @@ function showPermissionPrompt(msg) {
   if (msg.kind === 'plan') {
     var labels = (msg.input && msg.input.labels) || {};
     renderPrompt({
-      title: labels.title || 'Accept this plan?',
+      title: labels.title || t('permission.planTitle'),
       description: msg.plan || (msg.input && msg.input.plan) || '',
       options: [
-        { label: labels.accept || 'Yes, proceed', act: 'plan-accept' },
+        { label: labels.accept || t('permission.yesProceed'), act: 'plan-accept' },
         {
-          label: labels.reject || 'No, keep planning',
+          label: labels.reject || t('permission.keepPlanning'),
           act: 'plan-reject',
           hasInput: true,
-          placeholder: labels.placeholder || 'Tell Claude what to do instead...',
+          placeholder: labels.placeholder || t('permission.planPlaceholder'),
         },
       ],
     });
     return true;
   }
   var summary = buildToolSummary(msg.toolName, msg.input || {});
-  var toolOptions = [{ label: 'Yes', act: 'allow' }, { label: 'No', act: 'deny' }];
+  var toolOptions = [{ label: t('permission.yes'), act: 'allow' }, { label: t('permission.no'), act: 'deny' }];
   if (msg.sessionScope) {
     toolOptions.splice(1, 0, {
-      label: 'Yes, for this session', description: msg.sessionScope.label, act: 'allow-session',
+      label: t('permission.yesSession'), description: msg.sessionScope.label, act: 'allow-session',
     });
   }
   if (msg.alwaysScope) {
-    toolOptions.splice(toolOptions.length - 1, 0, { label: 'Always allow', description: msg.alwaysScope.label, act: 'allow-always' });
+    toolOptions.splice(toolOptions.length - 1, 0, { label: t('permission.alwaysAllow'), description: msg.alwaysScope.label, act: 'allow-always' });
   }
   renderPrompt({
     title: summary.title,
@@ -143,7 +144,7 @@ function showPermissionPrompt(msg) {
 }
 
 function renderPrompt(prompt) {
-  if (_req && _req.childLabel) prompt = Object.assign({}, prompt, { title: _req.childLabel + ' asks · ' + (prompt.title || '') });
+  if (_req && _req.childLabel) prompt = Object.assign({}, prompt, { title: t('permission.childAsks', { child: _req.childLabel, title: prompt.title || '' }) });
   var existing = document.getElementById('permission-prompt');
   if (existing) existing.remove();
 
@@ -161,10 +162,10 @@ function renderPrompt(prompt) {
 
   var html = '<div class="permission-prompt" id="permission-prompt">';
   html += '<div class="permission-header"><div class="permission-title">'
-    + esc(prompt.title || 'Confirm?')
-    + (prompt.submit ? ' <span class="permission-pill">multi-select</span>' : '') + '</div>'
+    + esc(prompt.title || t('permission.confirm'))
+    + (prompt.submit ? ' <span class="permission-pill">' + t('permission.multiSelect') + '</span>' : '') + '</div>'
     + '<button class="permission-close" onclick="cancelPermissionPrompt()" '
-    + 'title="Cancel (Esc)">&times;</button></div>';
+    + 'title="' + t('permission.cancelEsc') + '">&times;</button></div>';
   if (prompt.description) {
     html += '<pre class="permission-desc">' + esc(prompt.description) + '</pre>';
   }
@@ -184,7 +185,7 @@ function renderPrompt(prompt) {
       + (isCheck ? '<span class="permission-box"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>' : '')
       + (option.key ? '<span class="permission-key">' + esc(option.key) + '</span>' : '')
       + '<span class="permission-copy">'
-      + '<span class="permission-label">' + esc(option.label + (option.previous ? ' ✓ Previous' : '')) + '</span>'
+      + '<span class="permission-label">' + esc(option.previous ? t('permission.previousAnswer', { label: option.label }) : option.label) + '</span>'
       + (option.description
         ? '<span class="permission-desc-inline">' + esc(option.description) + '</span>'
         : '')
@@ -201,7 +202,7 @@ function renderPrompt(prompt) {
         + 'submitPermissionWithInput(this,\'' + esc(option.act) + '\')" />'
         + '<button class="permission-submit" '
         + 'onclick="submitPermissionWithInput(this.previousElementSibling,\'' + esc(option.act)
-        + '\')">Send</button>'
+        + '\')">' + t('permission.send') + '</button>'
         + (option.note ? '<div class="permission-input-note">' + esc(option.note) + '</div>' : '')
         + (option.error ? '<div class="permission-input-note error">' + esc(option.error) + '</div>' : '')
         + '</div>';
@@ -210,7 +211,7 @@ function renderPrompt(prompt) {
   html += '</div>';
   if (prompt.submit) {
     html += '<div class="permission-actions">' + back
-      + '<button class="permission-btn deny" onclick="cancelPermissionPrompt()">Cancel</button>'
+      + '<button class="permission-btn deny" onclick="cancelPermissionPrompt()">' + t('common.cancel') + '</button>'
       + '<button class="permission-btn allow permission-multi-submit" data-act="' + esc(prompt.submit.act)
       + '" data-min="' + (prompt.submit.min || 0) + '" data-max="' + (prompt.submit.max ?? Infinity)
       + '" onclick="handlePermissionOption(this)"><span class="permission-label"></span></button></div>';
@@ -244,13 +245,13 @@ function renderAskStep() {
     };
   });
   options.push({
-    label: 'Type something…',
+    label: t('permission.typeSomething'),
     act: 'type',
     hasInput: true,
-    placeholder: 'Type your response…',
+    placeholder: t('permission.typeResponse'),
     value: prev.typed,
   });
-  if (_askIndex > 0) options.push({ label: '← Back', act: 'back', back: true });
+  if (_askIndex > 0) options.push({ label: t('permission.back'), act: 'back', back: true });
   renderPrompt({
     title: prefix + header + (question.question || question.text || ''),
     options: options,
@@ -267,7 +268,7 @@ function updateMultiSubmit() {
   var submit = document.querySelector('#permission-prompt .permission-multi-submit');
   var count = checkedIndexes().length;
   submit.disabled = count < +submit.dataset.min || count > +submit.dataset.max;
-  submit.firstChild.textContent = count ? 'Submit (' + count + ' selected)' : 'Submit';
+  submit.firstChild.textContent = count ? t('permission.submitCount', { count: count }) : t('permission.submit');
 }
 
 function handlePermissionOption(button) {
@@ -388,7 +389,7 @@ function resolvePermissionPrompt(requestId) {
 function buildToolSummary(toolName, input) {
   if (toolName === 'Bash' || toolName === 'bash') {
     return {
-      title: 'Run command?',
+      title: t('permission.runCommand'),
       description: input.command || input.cmd || '',
     };
   }
@@ -397,7 +398,7 @@ function buildToolSummary(toolName, input) {
     var filePath = input.file_path || input.path || '';
     return {
       title: toolName + ': ' + filePath,
-      description: toolName === 'Write' ? 'Create/overwrite file' : 'Edit file',
+      description: toolName === 'Write' ? t('permission.writeFile') : t('permission.editFile'),
     };
   }
   var description;
@@ -406,7 +407,7 @@ function buildToolSummary(toolName, input) {
     description = description.slice(0, 500) + '…';
   }
   return {
-    title: toolName || 'Run tool?',
+    title: toolName || t('permission.runTool'),
     description: description,
   };
 }

@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 function escapeAttribute(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -9,7 +11,7 @@ function escapeAttribute(value) {
 export function loadingSpinner(options) {
   options = options || {};
   var size = options.size === 'small' ? 'small' : 'medium';
-  var label = options.label || 'Loading';
+  var label = options.label || t('common.loading');
   return '<span class="loading-spinner loading-spinner-' + size + '"'
     + ' role="status" aria-label="' + escapeAttribute(label) + '"></span>';
 }

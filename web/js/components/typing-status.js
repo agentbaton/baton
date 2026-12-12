@@ -1,5 +1,6 @@
 // CC-style status — "✢ Coding..." with typing cursor animation while CC is running
 import { state } from '../state.js';
+import { t } from '../i18n/index.js';
 
 (function () {
   var FRAMES = ['·', '✢', '✦', '✶', '✻', '✽', '✻', '✶', '✦', '✢'];
@@ -7,16 +8,8 @@ import { state } from '../state.js';
   var TYPING_MS = 800;
   var PAUSE_MS = 1500;
   var CURSOR = '<span class="cc-cursor"></span>';
-  var VERBS = [
-    'Baking','Brewing','Calculating','Churning','Clauding','Cogitating',
-    'Computing','Concocting','Considering','Contemplating','Cooking',
-    'Crafting','Creating','Crunching','Deliberating','Doing','Enchanting',
-    'Forging','Generating','Hatching','Imagining','Inferring','Manifesting',
-    'Marinating','Mulling','Musing','Noodling','Percolating','Pondering',
-    'Processing','Puzzling','Ruminating','Scheming','Simmering','Spinning',
-    'Synthesizing','Thinking','Tinkering','Vibing','Wandering','Working',
-    'Wrangling'
-  ];
+  // A comma-separated list in the dictionary, so each language picks its own words.
+  var VERBS = t('component.spinnerVerbs').split(',').map(function (verb) { return verb.trim(); }).filter(Boolean);
 
   var _glyphIv = null, _typingIv = null, _pauseTimer = null;
   var _currentVerb = '';
@@ -26,7 +19,7 @@ import { state } from '../state.js';
 
   function pick() {
     var v;
-    do { v = VERBS[Math.floor(Math.random() * VERBS.length)]; } while (v === _currentVerb);
+    do { v = VERBS[Math.floor(Math.random() * VERBS.length)]; } while (v === _currentVerb && VERBS.length > 1);
     return v;
   }
 
@@ -37,7 +30,7 @@ import { state } from '../state.js';
 
   function startTyping(verbEl) {
     var fixed = _currentRuntime === 'codex';
-    var newVerb = fixed ? 'Working' : pick();
+    var newVerb = fixed ? t('component.working') : pick();
     var newText = newVerb + '...';
     var oldText = !fixed && _currentVerb ? _currentVerb + '...' : '';
     _currentVerb = newVerb;

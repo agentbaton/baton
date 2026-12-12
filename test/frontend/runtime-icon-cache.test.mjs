@@ -93,6 +93,9 @@ test('restoring a saved home snapshot replaces old icon URLs before attaching it
       window.localStorage.setItem('_ak', window.btoa('fixture_key'));
       window.sessionStorage.setItem(cacheKey, JSON.stringify(assets));
       window.sessionStorage.setItem('baton-returning-home', '1');
+      // What entry-index.js / v2/home.js save: the snapshot's language and the inline home strings for it.
+      window.sessionStorage.setItem('baton-page-preview-locale', 'en');
+      window.localStorage.setItem('baton-home-i18n', JSON.stringify({ locale: 'en', strings: {}, pref: '', nav: window.navigator.languages[0] }));
       window.sessionStorage.setItem('baton-page-preview', JSON.stringify({
         topBarHtml: '<div id="top-right"><a class="top-gear"></a></div>',
         contentHtml: '<span class="runtime-mark"><img class="runtime-icon" src="./assets/claude-code.svg"></span>'

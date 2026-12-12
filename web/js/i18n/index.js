@@ -1,0 +1,116 @@
+import en from './locales/en.js';
+
+// A new language = its dictionary + one line here (named in its own script). A system language
+// without a dictionary gets English. Only the dictionary in use is downloaded.
+export const LOCALES = [
+  { id: 'en', name: 'English', match: /^en\b/i, load: async () => ({ default: en }) },
+  { id: 'zh-Hans', name: '简体中文', match: /^zh\b/i, load: () => import('./locales/zh-Hans.js') },
+  { id: 'zh-Hant', name: '繁體中文', match: /^zh-(?:hant|tw|hk|mo)\b/i, load: () => import('./locales/zh-Hant.js') },
+  { id: 'ja', name: '日本語', match: /^ja\b/i, load: () => import('./locales/ja.js') },
+  { id: 'ko', name: '한국어', match: /^ko\b/i, load: () => import('./locales/ko.js') },
+  { id: 'es', name: 'Español', match: /^es\b/i, load: () => import('./locales/es.js') },
+  { id: 'pt-BR', name: 'Português (Brasil)', match: /^pt\b/i, load: () => import('./locales/pt-BR.js') },
+  { id: 'de', name: 'Deutsch', match: /^de\b/i, load: () => import('./locales/de.js') },
+  { id: 'fr', name: 'Français', match: /^fr\b/i, load: () => import('./locales/fr.js') },
+];
+const STORE = 'baton-locale';
+const byId = new Map(LOCALES.map(locale => [locale.id, locale]));
+const hasWindow = typeof window !== 'undefined';
+
+function systemLocale() {
+  const nav = typeof navigator === 'undefined' ? {} : navigator;
+  // iOS reports the device's languages itself: with a language applied, navigator.languages names that one.
+  const native = typeof window !== 'undefined' && Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
+  const first = native[0] || (nav.languages && nav.languages[0]) || nav.language || '';
+  // The most specific match wins: zh-TW is 繁體中文 although /^zh/ matches it too.
+  const found = LOCALES.filter(locale => locale.match.test(first)).sort((a, b) => b.match.source.length - a.match.source.length)[0];
+  return found ? found.id : 'en';
+}
+
+function storedPreference() {
+  try {
+    const value = localStorage.getItem(STORE);
+    return byId.has(value) ? value : 'system';
+  } catch (_) { return 'system'; }
+}
+
+const resolve = value => (value === 'system' ? systemLocale() : value);
+let preference = storedPreference();
+let locale = resolve(preference);
+let messages = en;
+let plurals = new Intl.PluralRules(locale);
+
+async function load(id) {
+  try { return (await byId.get(id).load()).default; } catch (error) {
+    console.warn('Could not load language', id, error);
+    return null;
+  }
+}
+
+// Every module that imports t() waits for the dictionary, so nothing renders in the wrong language.
+const loaded = await load(locale);
+if (loaded) messages = loaded; else locale = 'en';
+if (typeof document !== 'undefined') document.documentElement.lang = locale;
+
+export function getLocale() { return locale; }
+
+// For classic scripts (index.html's inline home renderer; markdown.js and mermaid.js, which tests load with eval).
+if (hasWindow) window.__i18n = { t: (key, params) => t(key, params), get locale() { return locale; } };
+export function getLocalePreference() { return preference; }
+
+// `{name}` takes params.name; a { one, other, … } entry is chosen by params.count.
+export function t(key, params) {
+  let text = messages[key] ?? en[key] ?? key;
+  if (typeof text === 'object') text = text[plurals.select(params?.count ?? 0)] ?? text.other;
+  return params ? text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match)) : text;
+}
+
+// data-i18n="key" sets the text; data-i18n-attr="title:key;aria-label:key" sets attributes.
+export function applyI18n(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach(element => { element.textContent = t(element.dataset.i18n); });
+  root.querySelectorAll('[data-i18n-attr]').forEach(element => {
+    element.dataset.i18nAttr.split(';').forEach(pair => {
+      const [attribute, key] = pair.split(':').map(part => part.trim());
+      if (attribute && key) element.setAttribute(attribute, t(key));
+    });
+  });
+}
+
+export async function setLocalePreference(value) {
+  preference = byId.has(value) ? value : 'system';
+  try { localStorage.setItem(STORE, preference); } catch (_) {}
+  const next = resolve(preference);
+  const dictionary = await load(next);
+  if (!dictionary || resolve(preference) !== next) return;
+  locale = next;
+  messages = dictionary;
+  plurals = new Intl.PluralRules(locale);
+  document.documentElement.lang = locale;
+  applyI18n();
+  window.dispatchEvent(new CustomEvent('localechange', { detail: locale }));
+}
+
+// The native launch screens draw before any page: iOS applies the chosen language to the app, Android keeps the
+// two skeleton titles as this language draws them (upper-cased like the page's CSS).
+function syncNative() {
+  try {
+    if (window.BatonAndroid?.setLaunchLabels) {
+      window.BatonAndroid.setLaunchLabels(JSON.stringify({
+        active: t('home.activeSessions').toLocaleUpperCase(locale),
+        recent: t('home.recentProjects').toLocaleUpperCase(locale),
+        preference,
+      }));
+    }
+    window.webkit?.messageHandlers?.batonLocale?.postMessage({ preference });
+  } catch (error) { console.warn('Could not apply the language to the app', error); }
+}
+
+// Other pages and tabs re-render by reloading; their state is all in caches.
+if (hasWindow) {
+  window.addEventListener('localechange', syncNative);
+  window.addEventListener('baton-native-appearance-ready', syncNative); // iOS installs its handlers after load
+  syncNative();
+  window.addEventListener('storage', event => {
+    if (event.key === STORE && resolve(byId.has(event.newValue) ? event.newValue : 'system') !== locale) location.reload();
+  });
+}

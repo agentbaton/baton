@@ -20,11 +20,14 @@ import { confirmDialog } from './components/confirm-dialog.js';
 import { COPY_ICON } from './copy.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { routeExternalLinks } from './native-shell.js';
+import { LOCALES, applyI18n, getLocalePreference, setLocalePreference, t } from './i18n/index.js';
 
 initMacosTabs();
 initPageZoomShortcuts();
 routeExternalLinks();
-setNativeTabTitle('Settings');
+applyI18n();
+setNativeTabTitle(t('settings.title'));
+window.addEventListener('localechange', () => setNativeTabTitle(t('settings.title')));
 
 (function () {
   // Auth guard: handle ?key= URL param, redirect if missing key
@@ -46,6 +49,7 @@ setNativeTabTitle('Settings');
   join();
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') join(); });
   mountThemeSettings();
+  mountLanguageSettings();
 
   function fromIndex() {
     var referrer = document.referrer ? new URL(document.referrer) : null;
@@ -66,6 +70,7 @@ setNativeTabTitle('Settings');
   var nativeApp = !location.origin.startsWith('http') || location.origin.includes('tauri.localhost');
   if ((nativeApp && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) || window.harmonyBridge) {
     document.querySelector('.add-device .scan-icon').removeAttribute('hidden'); // an SVG has no .hidden property
+    document.querySelector('.add-device .add-icon').setAttribute('hidden', '');
   }
 
   // After adding, home is shown: going back past this page when home opened it.
@@ -102,11 +107,11 @@ setNativeTabTitle('Settings');
     var apps = (listing && listing.apps || []).filter(function (app) { return app.kind === 'app'; });
     document.getElementById('appsRemoveOthers').hidden = apps.length < 3;
     document.getElementById('appsList').innerHTML = apps.map(function (app) {
-      var seen = app.lastSeen ? new Date(app.lastSeen * 1000).toLocaleString() : '';
+      var seen = app.lastSeen ? new Date(app.lastSeen * 1000).toLocaleString(document.documentElement.lang) : '';
       return '<div class="agent-thread-row"><span class="agent-thread-copy"><span class="agent-thread-title"><strong>' + esc(app.deviceName)
         + '</strong></span><span class="agent-thread-meta"><small>' + esc(seen) + '</small></span></span>'
-        + (app.id === listing.self ? '<span class="app-self">This device</span>'
-          : '<button class="app-remove" type="button" data-id="' + app.id + '">Remove</button>')
+        + (app.id === listing.self ? '<span class="app-self">' + esc(t('settings.apps.self')) + '</span>'
+          : '<button class="app-remove" type="button" data-id="' + app.id + '">' + esc(t('common.remove')) + '</button>')
         + '</div>';
     }).join('');
   }
@@ -125,50 +130,49 @@ setNativeTabTitle('Settings');
     setTimeout(function () { if (!sheet.classList.contains('open')) sheet.style.display = 'none'; }, 320);
   };
 
-  function failed(title, error) { return confirmDialog(title, [[true, 'OK', true]], true, error.message); }
+  function failed(title, error) { return confirmDialog(title, [[true, t('common.ok'), true]], true, error.message); }
 
   // A lost phone or browser: its token stops and the account key is replaced, as for a computer.
   document.getElementById('appsList').addEventListener('click', async function (event) {
     var button = event.target.closest('.app-remove');
     // The name comes from the listing, never from markup: a device picks its own name.
     var app = button && listing.apps.find(function (candidate) { return candidate.id === button.dataset.id; });
-    if (!app || !await confirmDialog('Remove ' + app.deviceName + '?', [[false, 'Cancel'], [true, 'Remove', true]], false,
-      'It is signed out at once and cannot reach your computers again; to use it again, add it with a new code.')) return;
+    if (!app || !await confirmDialog(t('common.removeName', { name: app.deviceName }), [[false, t('common.cancel')], [true, t('common.remove'), true]], false,
+      t('settings.apps.removeOneDetail'))) return;
     button.disabled = true;
     try {
       listing = await removeDevice('/api/tokens/revoke', { id: button.dataset.id });
       renderApps();
     } catch (e) {
       button.disabled = false;
-      await failed('Could not remove it', e);
+      await failed(t('settings.apps.removeOneFailed'), e);
     }
   });
 
   window.removeOtherApps = async function (button) {
     var others = listing.apps.filter(function (app) { return app.kind === 'app' && app.id !== listing.self; });
-    if (!others.length || !await confirmDialog('Remove ' + others.length + ' other phones and browsers?', [[false, 'Cancel'], [true, 'Remove', true]], false,
-      'They are signed out at once; your computers stay. To use one again, add it with a new code.')) return;
+    if (!others.length || !await confirmDialog(t('settings.apps.removeMany', { count: others.length }), [[false, t('common.cancel')], [true, t('common.remove'), true]], false,
+      t('settings.apps.removeManyDetail'))) return;
     button.disabled = true;
     try {
       listing = await removeDevice('/api/tokens/revoke', { ids: others.map(function (app) { return app.id; }).join(',') });
       renderApps();
     } catch (e) {
-      await failed('Could not remove them', e);
+      await failed(t('settings.apps.removeManyFailed'), e);
     } finally { button.disabled = false; }
   };
 
   // Opened by Show phrase; Show opens it in place (R sealed under K, from /devices) and the dialog stays.
   var phraseDialog = document.getElementById('phraseDialog');
-  var phraseNote = document.getElementById('phraseNote').textContent;
   var phraseRun = 0;  // a load that finishes after close or reopen is dropped
   phraseDialog.addEventListener('keydown', function (event) { if (event.key === 'Escape') window.closePhrase(); });
   window.showRecoveryPhrase = function () {
     phraseRun++;
     document.getElementById('phraseShow').disabled = false;
-    document.getElementById('phraseNote').textContent = phraseNote;
+    document.getElementById('phraseNote').textContent = t('settings.phrase.note');
     phraseDialog.querySelector('.phrase').hidden = true;
     phraseDialog.querySelector('.cancel').style.display = '';
-    document.getElementById('phraseShow').textContent = 'Show';
+    document.getElementById('phraseShow').textContent = t('settings.phrase.show');
     showCenteredModal(phraseDialog);
     phraseDialog.querySelector('.modal-box').focus();
   };
@@ -184,20 +188,20 @@ setNativeTabTitle('Settings');
     var run = phraseRun;
     try {
       var r = await recoveryKey();
-      if (!r) throw new Error('Turn on one of your computers, then try again: it makes the phrase.');
+      if (!r) throw new Error(t('settings.phrase.offline'));
       var phrase = await toPhrase(r);
       if (run !== phraseRun) return;
       // Shown as it is pasted: words separated by spaces, no numbers.
       document.getElementById('phraseWords').textContent = phrase;
       phraseDialog.querySelector('.phrase .code-btn').innerHTML = COPY_ICON;
       phraseDialog.querySelector('.phrase').hidden = false;
-      document.getElementById('phraseNote').textContent = 'To get the account back on a new phone or browser, open Baton and paste these words into the sign-in field (where a Start URL goes).';
+      document.getElementById('phraseNote').textContent = t('settings.phrase.shownNote');
       phraseDialog.querySelector('.cancel').style.display = 'none';
-      button.textContent = 'Done';
+      button.textContent = t('common.done');
     } catch (e) {
       if (run !== phraseRun) return;
-      button.textContent = 'Show';
-      await failed('Could not show the phrase', e);
+      button.textContent = t('settings.phrase.show');
+      await failed(t('settings.phrase.failed'), e);
     } finally { if (run === phraseRun) button.disabled = false; }
   };
   window.copyPhrase = function (button) {
@@ -205,18 +209,17 @@ setNativeTabTitle('Settings');
   };
 
   window.deleteAccount = async function () {
-    var answer = confirmDialog('Delete account?', [[false, 'Cancel'], [true, 'Delete', true]], false,
-      'This cannot be undone. Every phone, browser and computer leaves the account, each Bridge uninstalls itself, '
-      + 'and the recovery phrase stops working. Files and sessions on your computers are kept.');
+    var answer = confirmDialog(t('settings.delete.title'), [[false, t('common.cancel')], [true, t('common.delete'), true]], false,
+      t('settings.delete.detail'));
     // Armed after 5 s, like removing a computer on home.
     var button = Array.from(document.querySelectorAll('.modal-overlay .modal-btn.confirm')).pop();
     var left = 5;
     button.classList.add('danger');
     button.disabled = true;
-    button.textContent = 'Delete (5)';
+    button.textContent = t('settings.delete.countdown', { seconds: 5 });
     var timer = setInterval(function () {
       button.disabled = --left > 0;
-      button.textContent = left > 0 ? 'Delete (' + left + ')' : 'Delete';
+      button.textContent = left > 0 ? t('settings.delete.countdown', { seconds: left }) : t('common.delete');
       if (!left) clearInterval(timer);
     }, 1000);
     if (!await answer) return;
@@ -224,7 +227,7 @@ setNativeTabTitle('Settings');
       await apiPost('/api/account/delete');
       logout();
     } catch (e) {
-      await failed('Could not delete the account', e);
+      await failed(t('settings.delete.failed'), e);
     }
   };
 
@@ -353,6 +356,21 @@ setNativeTabTitle('Settings');
   }
 
   attachPageEdgeBackGesture(leaveSetup, ['.setup-bar', '.setup-content']);
+
+  // Languages are named in their own script; "System" follows the page's language.
+  function mountLanguageSettings() {
+    var select = document.getElementById('languageSelect');
+    var value = document.getElementById('languageValue');
+    var sync = function () {
+      select.replaceChildren.apply(select, [{ id: 'system', name: t('common.system') }].concat(LOCALES).map(function (locale) {
+        return new Option(locale.name, locale.id, false, locale.id === getLocalePreference());
+      }));
+      value.textContent = select.selectedOptions[0].textContent;
+    };
+    select.addEventListener('change', function () { setLocalePreference(select.value); });
+    window.addEventListener('localechange', sync);
+    sync();
+  }
 
   // App version — baked at build time from package.json, shown on all platforms.
   var verEl = document.getElementById('appVersion');

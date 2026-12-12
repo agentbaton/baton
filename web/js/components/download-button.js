@@ -1,6 +1,7 @@
 // Shared download button states for the file viewer and the image viewer.
 import { progressRingHtml, setProgressRingPercent } from './progress-ring.js';
 import { nativeSaveOpensAfterTransfer } from '../project/download.js';
+import { t } from '../i18n/index.js';
 
 const ICONS = {
   idle: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>',
@@ -25,7 +26,7 @@ export function setDownloadButtonState(button, state = 'idle', progress = null) 
     button.setAttribute('aria-busy', String(downloading));
     button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
       + (ICONS[complete ? 'done' : state] || ICONS.idle) + '</svg>'
-      + (downloading ? '<span class="file-download-spinner" role="progressbar" aria-label="Downloading"'
+      + (downloading ? '<span class="file-download-spinner" role="progressbar" aria-label="' + t('download.downloading') + '"'
         + ' aria-valuemin="0" aria-valuemax="100">' + progressRingHtml() + '</span>' : '');
     if (state === 'done' || state === 'failed') {
       timers.set(button, setTimeout(() => setDownloadButtonState(button), RESULT_MS));

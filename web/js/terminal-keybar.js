@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { attachTerminalJoystick } from './terminal-joystick.js';
+import { t } from './i18n/index.js';
 
 function encodeKey(key, modifiers, terminal) {
   const { ctrl, shift, alt } = modifiers;
@@ -41,9 +42,9 @@ export function attachTerminalKeybar({ page, screen, terminal, send, canInput, s
   const bar = document.createElement('div');
   bar.className = 'project-terminal-keybar';
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'Terminal keys');
+  bar.setAttribute('aria-label', t('terminal.keysLabel'));
   for (const [key, label] of [['Escape', 'Esc'], ['Tab', 'Tab'], ['ctrl', 'Ctrl'], ['shift', 'Shift'],
-    ['alt', 'Alt'], ['Paste', 'Paste'], ['Enter', 'Enter']]) {
+    ['alt', 'Alt'], ['Paste', t('terminal.paste')], ['Enter', 'Enter']]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.key = key;
@@ -106,7 +107,7 @@ export function attachTerminalKeybar({ page, screen, terminal, send, canInput, s
       terminal.paste(text);
     } catch {
       if (!disposed && requestedRevision === revision && canInput()) {
-        showError('Unable to read clipboard. Allow paste access and try again.');
+        showError(t('terminal.clipboardFailed'));
       }
     } finally {
       pasting = false;

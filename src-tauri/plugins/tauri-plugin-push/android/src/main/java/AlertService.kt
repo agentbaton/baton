@@ -215,7 +215,7 @@ class AlertService : Service() {
     val sealed = event.optString("e")
     if (sealed.isEmpty()) return event
     // Not openable here (no key yet): a placeholder; tapping opens it in the app.
-    event.put("body", "Open Baton to see this update.")
+    event.put("body", getString(R.string.push_placeholder))
     val key = prefs(this).getString("notifyKey", null)
     if (key.isNullOrEmpty()) return event
     try {
@@ -229,6 +229,14 @@ class AlertService : Service() {
     } catch (_: Exception) {
     }
     return event
+  }
+
+  // The Bridge words alerts in English ("✅ Done · …", bridge/notify.mjs); only the status word is translated.
+  private fun localized(body: String): String {
+    for ((word, res) in arrayOf("✅ Done" to R.string.push_done, "🟡 Needs input" to R.string.push_needs_input)) {
+      if (body == word || body.startsWith("$word ·")) return word.substringBefore(' ') + " " + getString(res) + body.substring(word.length)
+    }
+    return body
   }
 
   private fun show(event: JSONObject) {
@@ -253,9 +261,10 @@ class AlertService : Service() {
         .setAutoCancel(true)
         .setContentIntent(PendingIntent.getActivity(this, requestCode, tap, flags))
     }
+    val body = localized(event.optString("body"))
     val notification = builder(id)
-      .setContentText(event.optString("body"))
-      .setStyle(NotificationCompat.BigTextStyle().bigText(event.optString("body")))
+      .setContentText(body)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .build()
     // The summary only holds the stack; the alert comes from the new child.

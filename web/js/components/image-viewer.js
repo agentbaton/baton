@@ -6,6 +6,7 @@ import { setDownloadButtonState } from './download-button.js';
 import { loadingSpinner } from './loading.js';
 import { showToast } from './toast.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
+import { t } from '../i18n/index.js';
 
 const MAX_SCALE = 5;
 const SWIPE_MS = 200;
@@ -216,7 +217,7 @@ function ensureViewer() {
   });
   spinner = document.createElement('span');
   spinner.className = 'img-overlay-spinner';
-  spinner.innerHTML = loadingSpinner({ label: 'Loading image' });
+  spinner.innerHTML = loadingSpinner({ label: t('image.loading') });
   overlay.append(spinner);
 }
 
@@ -242,7 +243,7 @@ function loadItem(item) {
     item.loading = null;
     if (items[index] !== item) return;
     spinner.hidden = true;
-    showToast('Could not load the image.', items.length > 1 ? { bottom: 72 } : undefined);
+    showToast(t('image.loadFailed'), items.length > 1 ? { bottom: 72 } : undefined);
   });
 }
 
@@ -317,7 +318,7 @@ async function downloadCurrentImage() {
       url = await transfer.url(item.key);
     } else if (!url.startsWith('blob:')) {
       const response = await fetch(url);
-      if (!response.ok) throw new Error('Image unavailable');
+      if (!response.ok) throw new Error(t('image.unavailable'));
       url = objectUrl = URL.createObjectURL(await response.blob());
     }
     const saved = await downloadFile({ url, name: item.key, contentType: imageMimeType(item.key) }, progress => {

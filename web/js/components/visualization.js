@@ -3,6 +3,7 @@ import { layoutPixels } from '../page-zoom.js';
 import { requestProjectFiles } from '../project/rpc.js';
 import { loadVisualizationIcons } from './visualization-icons.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
+import { t } from '../i18n/index.js';
 
 const previews = new WeakMap();
 const documents = new Map();
@@ -233,12 +234,12 @@ export function validateVisualizationPath(filePath, sessionId, projectHash = '')
     || normalized.split('/').some(part => part === '.' || part === '..')
     || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(thread)
     || !/\.html?$/i.test(normalized)) {
-    throw new Error('Preview must reference an HTML artifact from this session or its project.');
+    throw new Error(t('viz.mustReference'));
   }
   const relativePath = projectRelativePath(normalized, projectHash);
   if (relativePath) return relativePath;
   if (match && match[1] === thread) return filePath;
-  throw new Error('Preview must reference an HTML artifact from this session or its project.');
+  throw new Error(t('viz.mustReference'));
 }
 
 async function fetchDocument(filePath, current, reload) {
@@ -252,15 +253,15 @@ async function fetchDocument(filePath, current, reload) {
     path: requestPath,
   }).then(async function (response) {
     if (response.truncated || response.size > maxBytes || response.image || response.video) {
-      throw new Error('Preview must be an HTML file no larger than 1 MB.');
+      throw new Error(t('viz.fileTooLarge'));
     }
     let content = response.content;
     if (!content && response.key && response.size > 0) {
       content = await transfer.text(response.key);
     }
-    if (typeof content !== 'string') throw new Error('Preview content is unavailable.');
+    if (typeof content !== 'string') throw new Error(t('viz.contentUnavailable'));
     if (new TextEncoder().encode(content).length > maxBytes || content.includes('\0')) {
-      throw new Error('Preview must be HTML text no larger than 1 MB.');
+      throw new Error(t('viz.textTooLarge'));
     }
     documents.set(key, content);
     while (documents.size > maxDocuments) documents.delete(documents.keys().next().value);
@@ -286,11 +287,11 @@ export async function loadVisualization(block, reload = false) {
   const status = block.querySelector('.visualization-status');
   status.hidden = false;
   status.removeAttribute('role');
-  status.innerHTML = window.loadingSpinner?.({ label: 'Loading preview' }) || '';
+  status.innerHTML = window.loadingSpinner?.({ label: t('viewer.loadingPreview') }) || '';
   const inline = block.dataset.visualizationHtml;
   try {
     if (inline == null && (!current.device || !current.projectHash || !current.sessionId)) {
-      throw new Error('Open the original session to load this preview.');
+      throw new Error(t('viz.openOriginal'));
     }
     const content = inline ?? await fetchDocument(block.dataset.visualizationPath, current, reload);
     const iconRuntime = /\b(?:data-lucide|lucide)\b/.test(content) ? await loadVisualizationIcons() : '';
@@ -300,19 +301,19 @@ export async function loadVisualization(block, reload = false) {
     const surface = document.createElement('dialog');
     surface.className = 'visualization-surface';
     surface.open = true;
-    const title = inline != null ? 'HTML preview' : block.dataset.visualizationPath.split(/[\\/]/).pop();
+    const title = inline != null ? t('viz.htmlPreview') : block.dataset.visualizationPath.split(/[\\/]/).pop();
     surface.setAttribute('aria-label', title);
     const expand = document.createElement('button');
     expand.type = 'button';
     expand.className = 'visualization-expand';
-    expand.setAttribute('aria-label', 'Fullscreen preview');
-    expand.title = 'Fullscreen preview';
+    expand.setAttribute('aria-label', t('viz.fullscreen'));
+    expand.title = t('viz.fullscreen');
     expand.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>';
     expand.addEventListener('click', function () { openVisualizationFullscreen(block); });
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'visualization-close';
-    close.setAttribute('aria-label', 'Close fullscreen preview');
+    close.setAttribute('aria-label', t('viz.closeFullscreen'));
     close.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>';
     close.addEventListener('click', closeVisualizationFullscreen);
     surface.addEventListener('cancel', function (event) { event.preventDefault(); closeVisualizationFullscreen(); });
@@ -336,7 +337,7 @@ export async function loadVisualization(block, reload = false) {
     if (previews.get(block) !== preview) return;
     preview.failed = true;
     status.setAttribute('role', 'status');
-    status.textContent = 'Preview unavailable: ' + error.message;
+    status.textContent = t('viz.unavailable', { reason: error.message });
   }
 }
 

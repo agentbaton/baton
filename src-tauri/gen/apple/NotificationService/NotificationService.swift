@@ -49,10 +49,34 @@ final class NotificationService: UNNotificationServiceExtension {
     // Two bold lines, each truncated on its own: a long project name no longer hides the session.
     content.title = event["projectName"] as? String ?? event["title"] as? String ?? content.title
     content.subtitle = event["sessionTitle"] as? String ?? ""
-    content.body = event["body"] as? String ?? content.body
+    content.body = (event["body"] as? String).map(localized) ?? content.body
     content.threadIdentifier = event["rootSessionId"] as? String ?? ""
     // The app opens the session from these on tap.
     content.userInfo = event.compactMapValues { $0 as? String }
+  }
+
+  // The web's status.done / status.needsInput, picked from the system language as web/js/i18n/index.js does.
+  private static let statusWords: [String: (String, String)] = [
+    "zh-Hans": ("已完成", "等待输入"), "zh-Hant": ("已完成", "等待輸入"), "ja": ("完了", "入力待ち"),
+    "ko": ("완료", "입력 필요"), "es": ("Listo", "Requiere respuesta"), "pt-BR": ("Concluído", "Aguardando resposta"),
+    "de": ("Fertig", "Wartet auf Eingabe"), "fr": ("Terminé", "En attente"),
+  ]
+
+  // The Bridge words alerts in English ("✅ Done · …", bridge/notify.mjs); only the status word is translated.
+  private static func localized(_ body: String) -> String {
+    let parts = (Locale.preferredLanguages.first ?? "en").lowercased().split(separator: "-").map(String.init)
+    var language = parts.first ?? "en"
+    if language == "zh" {
+      language = parts.count > 1 && ["hant", "tw", "hk", "mo"].contains(parts[1]) ? "zh-Hant" : "zh-Hans"
+    } else if language == "pt" {
+      language = "pt-BR"
+    }
+    guard let words = statusWords[language] else { return body }
+    for (word, local) in [("✅ Done", "✅ " + words.0), ("🟡 Needs input", "🟡 " + words.1)]
+    where body == word || body.hasPrefix(word + " ·") {
+      return local + body.dropFirst(word.count)
+    }
+    return body
   }
 
   override func serviceExtensionTimeWillExpire() {

@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Baton 需要使用相機掃描 QR 碼以完成設定。";
+"NSMicrophoneUsageDescription" = "Baton 使用麥克風進行語音輸入。";
+"NSSpeechRecognitionUsageDescription" = "Baton 使用語音辨識將你的語音轉換為文字。";
+"NSPhotoLibraryAddUsageDescription" = "當你在分享選單中選擇儲存時，Baton 可以儲存下載的圖片或影片。";

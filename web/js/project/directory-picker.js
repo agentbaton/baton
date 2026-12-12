@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { FOLDER_ICON_SVG } from '../components/icons.js';
 import { loadingSpinner } from '../components/loading.js';
+import { t } from '../i18n/index.js';
 import { requestProjectFiles } from './rpc.js';
 
 let navigationVersion = 0;
@@ -128,7 +129,7 @@ function renderDirectories(list, entries, directory, prefix = '', newFolder = fa
     const empty = document.createElement('div');
     empty.className = 'new-project-empty';
     empty.setAttribute('role', 'status');
-    empty.textContent = newFolder ? 'Will create this folder' : prefix ? 'No matching folders' : 'No folders';
+    empty.textContent = t(newFolder ? 'project.willCreateFolder' : prefix ? 'project.noMatchingFolders' : 'project.noFolders');
     list.append(empty);
   }
   for (const entry of entries) {
@@ -166,12 +167,12 @@ export async function browseNewProjectPath(value, preserveInput = false) {
   const entry = loadDirectory(directoryPath);
   if (!entry.result) {
     ui.list.setAttribute('aria-busy', 'true');
-    ui.list.innerHTML = '<div class="new-project-empty">' + loadingSpinner() + ' Loading folders…</div>';
+    ui.list.innerHTML = '<div class="new-project-empty">' + loadingSpinner() + ' ' + t('project.loadingFolders') + '</div>';
   }
   try {
     const response = entry.result || await entry.promise;
     if (version !== navigationVersion) return;
-    if (prefix && !response.exists) throw new Error('Parent folder does not exist.');
+    if (prefix && !response.exists) throw new Error(t('project.parentMissing'));
     const entries = response.entries;
     currentDirectory = prefix ? {
       ...response,
@@ -187,8 +188,8 @@ export async function browseNewProjectPath(value, preserveInput = false) {
     if (version !== navigationVersion) return;
     ui.list.replaceChildren();
     ui.error.textContent = error.message === 'project not found'
-      ? 'Update this device’s Bridge to browse folders.'
-      : error.message || 'Could not load folders.';
+      ? t('project.updateBridgeToBrowse')
+      : error.message || t('project.loadFoldersFailed');
   } finally {
     if (version === navigationVersion) ui.list.removeAttribute('aria-busy');
   }

@@ -8,6 +8,7 @@ import { loadAccountKey, saveAccountKey } from './account-key.js';
 import { cachedOnlineDevices, devices, request } from './direct-transport.js';
 import { viaEntry, vouched } from '../../../bridge/entry.mjs';
 import { startEntry } from './entry.js';
+import { t } from '../i18n/index.js';
 
 export function parseLink(text) {
   let url;
@@ -53,7 +54,7 @@ async function post(server, path, body, key) {
   // The relay's one shared address may have used up a per-address limit: this device's own address then.
   if (response.status === 429 && entry) response = await send(server + path);
   const reply = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(reply.detail || reply.error || 'Connection failed'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(reply.detail || reply.error || t('pairing.connectionFailed')), { status: response.status });
   return reply;
 }
 
@@ -66,7 +67,7 @@ export async function signInWithLink(link) {
     const reply = await post(server, '/api/pair/claim', { code, ...me() });
     raw = await openPair(link.t, reply.sealed, code);
     // The server names the account's current key (`head`, a fingerprint): K must be that key.
-    if (raw?.length !== 32 || (reply.head && (await accountOf(raw)).fp !== reply.head)) throw new Error('This code does not match its account.');
+    if (raw?.length !== 32 || (reply.head && (await accountOf(raw)).fp !== reply.head)) throw new Error(t('pairing.codeMismatch'));
     token = reply.token;
   } else {
     // 425: the server placed the new account away from this computer's region; another key is another account id.
@@ -86,7 +87,7 @@ export async function signInWithLink(link) {
 export async function recoverAccount(server, r) {
   const { token, accountId, keySealed } = await post(server, '/api/account/recover', { joinSecret: await joinSecretOf(r), ...me() });
   const raw = keySealed && await openRecovery(r, keySealed, accountId);
-  if (raw?.length !== 32 || (await accountOf(raw)).accountId !== accountId) throw new Error('This phrase does not open its account.');
+  if (raw?.length !== 32 || (await accountOf(raw)).accountId !== accountId) throw new Error(t('pairing.phraseMismatch'));
   await saveAccountKey(server, raw);
   return token;
 }
@@ -101,7 +102,7 @@ export async function recoveryKey() {
 // Signed in: an online computer of this account seals K for the new device.
 export async function viaComputer(method, params = {}) {
   const online = cachedOnlineDevices().length ? cachedOnlineDevices() : (await devices(), cachedOnlineDevices());
-  if (!online.length) throw new Error('Turn on one of your computers to add a device.');
+  if (!online.length) throw new Error(t('pairing.noComputerOnline'));
   return request(online[0], method, params);
 }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">Baton läuft im Hintergrund</string>
+  <string name="push_status_channel">Hintergrund</string>
+  <string name="push_alert_channel">Sitzungsupdates</string>
+  <string name="push_placeholder">Öffne Baton, um dieses Update zu sehen.</string>
+  <string name="push_done">Fertig</string>
+  <string name="push_needs_input">Wartet auf Eingabe</string>
+</resources>
