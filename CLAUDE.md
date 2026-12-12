@@ -917,9 +917,9 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
 - Light layering mirrors Dark: white page, `#f6f8fa` top bar/cards/inputs, `#eaeef2` raised headers. Secondary
   text is lighter than a straight mapping (`#6e7781`) and bold tool names lighter still (`--tool-label`),
   because mid-grey on white reads close to black.
-- Settings → Appearance offers System / Light / Dark (default Dark). `web/public/theme-init.js` runs before
+- Settings → Appearance offers System / Light / Dark (default System; a signed-in page that never chose keeps Dark, the default before 2.0.4). `web/public/theme-init.js` runs before
   first paint on every page: the preference is `localStorage['baton-theme']`, else the native copy
-  (`window.__BATON_NATIVE_THEME__` / `BatonAndroid.getTheme()`), else dark; `system` resolves through
+  (`window.__BATON_NATIVE_THEME__` / `BatonAndroid.getTheme()`), else dark when signed in, else system; `system` resolves through
   `prefers-color-scheme` and follows its changes. `data-theme` is the resolved palette, `data-theme-preference`
   the choice. `theme.js`
   dispatches `themechange`; xterm, Mermaid, diff2html, Markdown theme images and file icons re-render on it.

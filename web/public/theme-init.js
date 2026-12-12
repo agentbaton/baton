@@ -2,11 +2,11 @@
   var key = 'baton-theme';
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  var preference = 'dark';
+  var preference = 'system';
   function valid(value) { return value === 'system' || value === 'light' || value === 'dark'; }
   function resolve(value) { return value === 'system' ? (media && !media.matches ? 'light' : 'dark') : value; }
   function apply(value, save) {
-    var next = valid(value) ? value : 'dark';
+    var next = valid(value) ? value : 'system';
     var mode = resolve(next);
     var changed = root.dataset.theme !== mode || preference !== next;
     preference = next;
@@ -23,6 +23,13 @@
     initial = window.__BATON_NATIVE_THEME__;
     try { if (window.BatonAndroid) initial = window.BatonAndroid.getTheme(); } catch (_) {}
     try { if (window.harmonyBridge && window.harmonyBridge.getTheme) initial = window.harmonyBridge.getTheme(); } catch (_) {}
+  }
+  // Until 2.0.4 the default was dark: a signed-in page that never chose keeps it; new installs follow the system.
+  if (!valid(initial)) {
+    var signedIn = false;
+    try { signedIn = !!localStorage.getItem('_ak'); } catch (_) {}
+    initial = signedIn ? 'dark' : 'system';
+    if (signedIn) { try { localStorage.setItem(key, 'dark'); } catch (_) {} }
   }
   window.batonTheme = {
     preference: function () { return preference; },

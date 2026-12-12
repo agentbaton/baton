@@ -24,7 +24,7 @@ import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private val appearance get() = getSharedPreferences("baton-appearance", Context.MODE_PRIVATE)
-  private val preference get() = appearance.getString("preference", null) ?: appearance.getString("mode", "dark") ?: "dark"
+  private val preference get() = appearance.getString("preference", null) ?: appearance.getString("mode", null) ?: "system"
   private val resourcesLight get() =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
 

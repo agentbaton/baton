@@ -25,6 +25,7 @@ static NSDictionary *baton_saved_appearance(void) {
 // `preference` is system/light/dark; `mode` is the light/dark palette the page last applied.
 static NSString *baton_preference(void) {
     NSString *value = baton_saved_appearance()[@"preference"] ?: baton_saved_appearance()[@"mode"];
+    if (!value) return @"system"; // nothing saved yet: a new install follows the system
     return [@[@"system", @"light"] containsObject:value] ? value : @"dark";
 }
 

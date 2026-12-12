@@ -82,7 +82,7 @@ function errorMessage(e) {
 export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
   root.classList.add('start-url-form');
   root.innerHTML = markup();
-  if (!adding) root.querySelector('label').insertAdjacentHTML('beforeend', helpLink());
+  root.querySelector('label').insertAdjacentHTML('beforeend', helpLink());
   var input = root.querySelector('input');
   var btn = root.querySelector('.btn');
   var errEl = root.querySelector('.error');
