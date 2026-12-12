@@ -21,7 +21,10 @@ export function noteStarSend(turnId) {
 
 export async function maybeAskForStar(turnId) {
   const s = load(), shown = s.shown || 0;
-  if (!sentHere.delete(turnId) || checking || s.done || shown >= 3 || (s.sent || 0) < 5 * 2 ** shown || Date.now() - (s.at || 0) < 3 * 864e5) return;
+  let review = {};
+  try { review = JSON.parse(localStorage.getItem('baton-review')) || {}; } catch {}
+  if (!sentHere.delete(turnId) || checking || s.done || shown >= 3 || (s.sent || 0) < 5 * 2 ** shown || Date.now() - (s.at || 0) < 3 * 864e5
+    || Date.now() - (review.at || 0) < 3 * 864e5) return; // nor within 3 days of an App Store review prompt
   checking = true;
   const session = state.wsSessionId;
   try {

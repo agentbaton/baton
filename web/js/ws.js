@@ -1504,8 +1504,8 @@ function handleStrictTurnEnd(message) {
   updateSendBtn();
   if (!message.error && message.continued !== true && !hasOutstandingTurns()
     && !endMessages.some(function (row) { return row?.uuid === 'live_interrupt_' + message.turnId; })) {
-    void maybeAskForStar(message.turnId);
-    void maybeAskForReview(message.turnId);
+    // The review prompt decides only once the star prompt has (it skips within 3 days of one).
+    void maybeAskForStar(message.turnId).finally(() => maybeAskForReview(message.turnId));
   }
 }
 

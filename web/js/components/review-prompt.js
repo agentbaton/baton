@@ -19,7 +19,7 @@ export function noteReviewSend(turnId) {
 
 export async function maybeAskForReview(turnId) {
   if (!sentHere.delete(turnId) || !reviewDue(load(KEY), load('baton-star'), Date.now())) return;
-  await new Promise((resolve) => setTimeout(resolve, 3000)); // after the star prompt has decided
+  await new Promise((resolve) => setTimeout(resolve, 2000)); // as the star prompt: let the reply settle first
   if (document.getElementById('msg-input')?.value.trim() || document.querySelector('.has-permission-prompt, .star-card')) return;
   const s = load(KEY);
   if (!reviewDue(s, load('baton-star'), Date.now())) return;
