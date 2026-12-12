@@ -64,3 +64,12 @@ test('Codex subagent notifications stay hidden from the user timeline', () => {
   assert.equal(window.isSubagentNotificationMsg(message), true);
   assert.equal(window.renderUserBubble(message), '');
 });
+
+test('opened-file badges and wake nodes keep quotes inside their attributes', () => {
+  const path = `/tmp/a" onmouseover="alert(1)\\');alert(2);//`;
+  document.body.innerHTML = window.renderUserBubble({ type: 'user', content: `<ide_opened_file>The user opened the file ${path} in the IDE.</ide_opened_file>` })
+    + window.renderUserBubble({ type: 'user', content: '[Baton] claude finished (session x" onmouseover="alert(3); s)\n\nreply' })
+    + window.renderUserBubble({ type: 'user', content: '![](/home/u/.baton-bridge/tmp/a" onmouseover="alert`4`" x=".png)\nhi' });
+  assert.equal(document.querySelector('[onmouseover]'), null);
+  assert.equal(document.querySelector('.file-badge').dataset.path, path);
+});

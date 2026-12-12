@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import {
   clearLiveMessageRegistry,
@@ -14,6 +16,9 @@ import {
   shouldSkipClaudeSession,
   startWatcher,
 } from '../../bridge/watcher.mjs';
+import { CLAUDE_PROJECTS } from '../../bridge/config.mjs';
+import { synced } from '../../bridge/extract.mjs';
+import { recentSessions } from '../../bridge/sync.mjs';
 
 test.afterEach(clearLiveMessageRegistry);
 
@@ -135,4 +140,20 @@ test('a Claude watch error falls back to polling instead of crashing', (t) => {
   watcher.emit('error', Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }));
   assert.equal(watcher.close.mock.callCount(), 1);
   assert.equal(poll.mock.callCount(), 1);
+});
+
+test('a bad transcript line waits while last and is skipped once lines follow it', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const sid = '0f0f0f0f-1111-4222-8333-444444444444';
+  const file = path.join(dir, `${sid}.jsonl`);
+  const row = (n) => `${JSON.stringify({ type: 'user', uuid: `u-${n}`, sessionId: sid, message: { role: 'user', content: `p${n}` } })}\n`;
+  fs.writeFileSync(file, `${row(1)}{"type":"assi`);
+  recentSessions.add(sid);
+  synced.set(sid, 1);
+  const enqueue = createClaudeFileQueue({ deviceName: 'test' });
+  const step = async (text) => { fs.appendFileSync(file, text); await enqueue(path.relative(CLAUDE_PROJECTS, file), sid); return synced.get(sid); };
+  assert.equal(await step(''), 1);
+  assert.equal(await step(row(2)), 1);
+  assert.equal(await step(row(3)), 3);
 });

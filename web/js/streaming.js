@@ -706,6 +706,10 @@ export class StreamCoordinator {
   showVisibleBlock(turn) {
     if (turn.turnId !== this.activeTurnId) return false;
     var block = turn.currentBlock();
+    if (block && block.stopped && !block.isRenderable()) {
+      this.commitVisibleBlock(turn, block);
+      return false;
+    }
     if (!block || !block.isRenderable() || block.displayStarted) return false;
     if (!turn.turnVisible) {
       turn.turnVisible = true;

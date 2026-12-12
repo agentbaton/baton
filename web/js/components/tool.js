@@ -31,7 +31,8 @@ import { t } from '../i18n/index.js';
   };
   function esc(str) {
     if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   const SHELL_HIGHLIGHT_CACHE_LIMIT = 256;
@@ -1165,7 +1166,7 @@ import { t } from '../i18n/index.js';
     const fileLine = info.fileLine || '';
     const matchId = (!fileLine && info.fileLink && (name === 'Edit' || name === 'Write')) ? (toolUse.id || '') : '';
     const descHtml = info.fileLink
-      ? `<span class="tool-desc file-link" onclick="event.stopPropagation();openFile('${esc(info.fileLink).replace(/'/g, "\\'")}','${esc(info.desc).replace(/'/g, "\\'")}','${fileLine}','${matchId}')">${esc(info.desc)}</span>`
+      ? `<span class="tool-desc file-link" data-path="${esc(info.fileLink)}" data-name="${esc(info.desc)}" data-line="${esc(fileLine)}" data-match="${esc(matchId)}" onclick="event.stopPropagation();openFile(this.dataset.path,this.dataset.name,this.dataset.line,this.dataset.match)">${esc(info.desc)}</span>`
       : `<span class="tool-desc">${esc(info.desc)}</span>`;
     const id = 'tool-' + Math.random().toString(36).slice(2, 8);
 

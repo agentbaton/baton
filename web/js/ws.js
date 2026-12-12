@@ -78,6 +78,7 @@ var _preAdoptionTurnEvents = new Map();
 var _agentThreadRefreshTimer = null;
 var _agentThreadRefreshVersion = 0;
 var _historyFetchBarriers = new FetchBarrierCoordinator();
+var _sessionVisit = 0; // a fresh load hands its result only to loads of the same visit
 var _messagePaginationGeneration = 0;
 var CONTROL_EVENT_FALLBACK_MS = 120;
 var GAPPED_END_GRACE_MS = window.__APEEK_TEST__ ? 30 : 5000;
@@ -1658,7 +1659,7 @@ function consumeExecutionInputs(envelope) {
 }
 
 function resetStreamSessionState(keepHistoryRequest = false) {
-  if (!keepHistoryRequest) _historyFetchBarriers.invalidate();
+  if (!keepHistoryRequest) { _historyFetchBarriers.invalidate(); _sessionVisit++; }
   _messagePaginationGeneration++;
   state.wsLoadingOlder = false;
   var renderer = _strictStreamRenderer;
@@ -2062,12 +2063,14 @@ async function loadLatestMessages(sessionId, options = {}) {
     pendingIds: state.pendingSentMessages.map(function (pending) { return pending.id; }),
   });
   if (active) {
+    active.successor = barrier;
     barrier.events.push(...active.events);
     if (active.preserveLive) options = { ...options, preserveLive: true };
   }
   barrier.preserveLive = !!options.preserveLive;
   barrier.keepLive = !!options.keepLive || !!active?.keepLive;
   barrier.preservePending = !!options.preservePending;
+  barrier.visit = _sessionVisit;
   barrier.promise = (async function () {
     subscribeSession(sessionId);
     var data = {};
@@ -2090,6 +2093,8 @@ async function loadLatestMessages(sessionId, options = {}) {
       && historyEndsTurns(data.messages || [], outstandingTurnIds())
       && childAgentsActive(await freshThreads());
     if (!_historyFetchBarriers.isCurrent(barrier) || state.wsSessionId !== sessionId) {
+      // A fresh load took this one over: its callers (e.g. the silent-turn check) get its result.
+      if (barrier.successor && barrier.visit === _sessionVisit) return barrier.successor.promise;
       return { ok: false, stale: true };
     }
     barrier.beginCommit();

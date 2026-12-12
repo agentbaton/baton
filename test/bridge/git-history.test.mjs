@@ -157,6 +157,11 @@ test('commit from a subdirectory project refuses staged files outside the projec
     const result = await call(path.join(root, 'app'), 'commit', { message: 'scoped', stagedId: status.stagedId });
     assert.equal(result.errorCode, 'outside_staged');
     assert.equal(git(root, ['log', '-1', '--format=%s']).trim(), 'tip');
+    git(root, ['reset', '-q']);
+    git(root, ['mv', 'other/sibling.txt', 'app/sibling.txt']);
+    const moved = await call(path.join(root, 'app'), 'status');
+    const renamed = await call(path.join(root, 'app'), 'commit', { message: 'moved', stagedId: moved.stagedId });
+    assert.equal(renamed.errorCode, 'outside_staged');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -191,6 +196,13 @@ test('push publishes, pushes to the upstream and reports a rejected remote witho
     const rejected = await call(root, 'push');
     assert.equal(rejected.errorCode, 'push_rejected');
     assert.equal(git(remote, ['log', '-1', '--format=%s', 'main']).trim(), 'remote only');
+    git(root, ['checkout', '-q', '-b', 'topic', 'origin/main']);
+    write(root, 'topic.txt', 'topic\n');
+    commit(root, 'feature work');
+    assert.equal((await call(root, 'push')).errorCode, 'push_failed');
+    assert.equal(git(remote, ['log', '-1', '--format=%s', 'main']).trim(), 'remote only');
+    git(root, ['config', 'push.default', 'upstream']); // the user's own choice, as `git push` honours it
+    assert.equal((await call(root, 'push')).errorCode, 'push_rejected'); // tried main, which moved on
   } finally {
     [root, remote, other].forEach((dir) => fs.rmSync(dir, { recursive: true, force: true }));
   }

@@ -119,3 +119,23 @@ test('a silent running turn whose stream_end was lost is settled from REST statu
   assertOrdered();
   assert.equal(h.state.wsRunning, false);
 });
+
+test('a foreground refresh that replaces the silent-turn check still settles the turn', async () => {
+  const turn = start('resume-session', 'sent-00000000-0000-4000-8000-000000000005');
+  send(turn.events);
+  await h.tick(200);
+  let release;
+  const first = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  setRest(async () => {
+    if (++calls === 1) await first; // the check's request is still open when the page shows
+    return { messages: turn.ddb, status: 'completed', hasMore: false };
+  });
+  const check = h.hooks.checkSilentTurn();
+  h.window.refreshSessionMessages({ fresh: true });
+  release();
+  await check;
+  await h.tick(50);
+  assertOrdered();
+  assert.equal(h.state.wsRunning, false);
+});

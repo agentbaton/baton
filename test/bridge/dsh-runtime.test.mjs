@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { catalog, DshHistoryReader, modelName, normalizeTitle } from '../../bridge/dsh-catalog.mjs';
+import { mapTool } from '../../bridge/dsh-extract.mjs';
 
 test('DSH logs: concatenated zstd frames become the catalog row and history rows', async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-')), 'session.v4.jsonl.zstd');
@@ -30,4 +31,24 @@ test('DSH model ids read as the names its profiles give them', () => {
   fs.writeFileSync(path.join(home, 'profiles', 'acp', 'cordis.patch.yml'), `models:\n  - id: ${arn}\n    name: DeepSeek V3.2\n`);
   assert.equal(modelName(arn, home), 'DeepSeek V3.2');
   assert.equal(modelName('deepseek-v4', home), 'deepseek-v4');
+});
+
+test('DSH: a session grant never answers an escalated request, which offers no session grant', async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-home-'));
+  const { dshInteraction } = await import('../../bridge/dsh-interaction.mjs');
+  const asks = [];
+  const s = { sid: 'S1', tools: new Map(), controls: new Map(), callbacks: { onControlRequest: (r) => asks.push(r.request) } };
+  dshInteraction.sessions.set('S1', s);
+  const ask = (toolCallId, rawInput) => dshInteraction.approval(s, 'session/request_permission', { toolCall: { toolCallId, title: 'edit', rawInput } });
+  const first = ask('a', { file_path: 'x.js', old_string: 'a', new_string: 'b' });
+  dshInteraction.replyControl('S1', 'dsh:a', { decision: 'allow', scope: 'session' });
+  await first;
+  ask('b', { file_path: '/home/u/.bashrc', old_string: 'a', new_string: 'b', sandbox_permissions: 'require_escalated' });
+  s.tools.set('c', mapTool('apply_patch', { input: '*** Begin Patch', sandbox_permissions: 'danger-full-access' }));
+  ask('c');
+  assert.equal(asks.length, 3);
+  assert.equal(asks[1].permission_suggestions, undefined);
+  dshInteraction.sessions.delete('S1');
+  process.env.HOME = home;
 });
