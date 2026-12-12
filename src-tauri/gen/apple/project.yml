@@ -107,6 +107,7 @@ targets:
       - sdk: MetalKit.framework
       - sdk: QuartzCore.framework
       - sdk: Security.framework
+      - sdk: StoreKit.framework
       - sdk: UIKit.framework
       - sdk: WebKit.framework
       - target: NotificationService

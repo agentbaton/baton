@@ -6,6 +6,7 @@
 #import <objc/message.h>
 #import <libkern/OSByteOrder.h>
 #import <Security/Security.h>
+#import <StoreKit/StoreKit.h>
 
 static int _baton_swizzle_attempts = 0;
 static int _baton_cancel_swizzle_attempts = 0;
@@ -337,6 +338,21 @@ static void baton_split_keyboard(NSNotification *note, WKWebView *wv, BOOL showi
         overlap, duration * 1000] completionHandler:nil];
 }
 
+// review-prompt.js decides when; iOS decides whether its rating dialog shows (never more than 3 times a year).
+@interface BatonReviewHandler : NSObject <WKScriptMessageHandler>
+@end
+
+@implementation BatonReviewHandler
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    UIWindowScene *scene = message.webView.window.windowScene;
+    if (!message.frameInfo.isMainFrame || !scene) return;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [SKStoreReviewController requestReviewInScene:scene];
+#pragma clang diagnostic pop
+}
+@end
+
 static void baton_install_appearance_bridge(WKWebView *webview) {
     if (objc_getAssociatedObject(webview, &_baton_appearance_installed_key)) return;
     BatonAppearanceHandler *handler = [BatonAppearanceHandler new];
@@ -344,6 +360,7 @@ static void baton_install_appearance_bridge(WKWebView *webview) {
     [webview.configuration.userContentController addScriptMessageHandler:[BatonComposerHandler new] name:@"batonComposer"];
     [webview.configuration.userContentController addScriptMessageHandler:[BatonSplitHandler new] name:@"batonSplit"];
     [webview.configuration.userContentController addScriptMessageHandler:[BatonLocaleHandler new] name:@"batonLocale"];
+    [webview.configuration.userContentController addScriptMessageHandler:[BatonReviewHandler new] name:@"batonReview"];
     BatonScrollLock *lock = [BatonScrollLock new];
     [webview.scrollView addObserver:lock forKeyPath:@"contentOffset" options:0 context:NULL];
     objc_setAssociatedObject(webview.scrollView, &_baton_scroll_lock_key, lock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
