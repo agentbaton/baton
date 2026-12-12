@@ -44,6 +44,7 @@ export default {
   'settings.textSize': '字體大小',
   'settings.textSize.default': '{percent}（預設）',
   'settings.language': '語言',
+  'settings.languageLoadFailed': '無法載入此語言，請檢查網路連線後重試。',
   'settings.apps': '手機和瀏覽器',
   'settings.recoveryPhrase': '復原短語',
   'settings.website': '官網',

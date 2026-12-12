@@ -901,7 +901,8 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   iOS's extension reads it from the shared keychain group (`com.batonai.push` / `language`), Android from
   `baton-appearance` (`launchLocale` + `launchExplicit`). Cold start matches the page: iOS writes the chosen
   language into the app's `AppleLanguages` (`batonLocale` handler; `system` removes only the value Baton wrote; a
-  language picked later in iOS Settings → Baton wins and the page becomes System, `__BATON_APP_LANGUAGE_CHANGED__`),
+  language picked later in iOS Settings → Baton wins and the page becomes System; the handler answers with the current
+  system languages through `window.__batonNativeLanguages`),
   and a language change drops launch snapshots drawn before it (and their saved copy) so iOS draws the next start in
   the new language; Android draws the skeleton titles the page last reported (`BatonAndroid.setLaunchLabels`),
   unless they followed a system language that has since changed. iOS and macOS declare `CFBundleLocalizations`.

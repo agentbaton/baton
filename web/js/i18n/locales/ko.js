@@ -44,6 +44,7 @@ export default {
   'settings.textSize': '글자 크기',
   'settings.textSize.default': '{percent} (기본값)',
   'settings.language': '언어',
+  'settings.languageLoadFailed': '언어를 불러올 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.',
   'settings.apps': '휴대폰 및 브라우저',
   'settings.recoveryPhrase': '복구 문구',
   'settings.website': '웹사이트',

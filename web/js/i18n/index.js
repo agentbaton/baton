@@ -18,7 +18,8 @@ const byId = new Map(LOCALES.map(locale => [locale.id, locale]));
 const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
 
 function systemLocale() {
-  const nav = typeof navigator === 'undefined' ? {} : navigator;
+  // Node (tests) has a navigator of its own that names the machine's language.
+  const nav = typeof navigator === 'undefined' || /^Node\.js/.test(navigator.userAgent || '') ? {} : navigator;
   // iOS reports the device's languages itself: with a language applied, navigator.languages names that one.
   const native = typeof window !== 'undefined' && Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
   const first = native[0] || (nav.languages && nav.languages[0]) || nav.language || '';
@@ -29,8 +30,6 @@ function systemLocale() {
 
 function storedPreference() {
   try {
-    // iOS: a language picked in iOS Settings → Baton after Baton applied one is newer, so it becomes "System".
-    if (hasWindow && window.__BATON_APP_LANGUAGE_CHANGED__) localStorage.setItem(STORE, 'system');
     const value = localStorage.getItem(STORE);
     return byId.has(value) ? value : 'system';
   } catch (_) { return 'system'; }
@@ -117,8 +116,18 @@ function syncNative() {
   } catch (error) { console.warn('Could not apply the language to the app', error); }
 }
 
+// iOS answers batonLocale with the system's languages now, and whether a language picked in iOS Settings → Baton
+// replaced Baton's choice (the page then follows it as "System").
+function nativeLanguages(languages, settingsChanged) {
+  if (Array.isArray(languages)) window.__BATON_SYSTEM_LANGUAGES__ = languages;
+  if (settingsChanged || (preference === 'system' && systemLocale() !== locale)) {
+    void setLocalePreference('system').then(changed => { if (changed) location.reload(); });
+  }
+}
+
 // Other pages and tabs re-render by reloading; their state is all in caches.
 if (hasWindow) {
+  window.__batonNativeLanguages = nativeLanguages;
   window.addEventListener('localechange', syncNative);
   window.addEventListener('baton-native-appearance-ready', syncNative); // iOS installs its handlers after load
   syncNative();

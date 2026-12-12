@@ -189,47 +189,60 @@ static void baton_share_push_language(NSString *language) {
     SecItemAdd((__bridge CFDictionaryRef)add, NULL);
 }
 
+// What "System" means for the page: a language picked in iOS Settings → Baton, else the device's. The page's
+// navigator.languages would report the language Baton itself applied.
+static NSString *baton_system_languages_json(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSArray *languages = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    if (!languages || [languages isEqual:[defaults arrayForKey:@"baton-applied-languages"]])
+        languages = [defaults persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
+    if (![languages isKindOfClass:[NSArray class]]) languages = @[];
+    NSData *json = [NSJSONSerialization dataWithJSONObject:languages options:0 error:nil];
+    return json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"[]";
+}
+
+static NSString *baton_system_languages_script(void) {
+    return [NSString stringWithFormat:@"window.__BATON_SYSTEM_LANGUAGES__=%@;", baton_system_languages_json()];
+}
+
 @implementation BatonLocaleHandler
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     if (!message.frameInfo.isMainFrame || ![message.body isKindOfClass:[NSDictionary class]]) return;
     NSString *preference = ((NSDictionary *)message.body)[@"preference"];
     NSArray *known = @[@"system", @"en", @"zh-Hans", @"zh-Hant", @"ja", @"ko", @"es", @"pt-BR", @"de", @"fr"];
     if (![preference isKindOfClass:[NSString class]] || ![known containsObject:preference]) return;
-    baton_share_push_language([preference isEqual:@"system"] ? @"" : preference);
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSArray *current = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
     NSArray *applied = [defaults arrayForKey:@"baton-applied-languages"];
-    if ([preference isEqual:@"system"]) {
-        if (!applied) return;
+    // A language picked in iOS Settings → Baton after Baton applied one is newer: the page follows it as "System".
+    BOOL settingsChanged = applied && ![current isEqual:applied];
+    if (settingsChanged) {
         [defaults removeObjectForKey:@"baton-applied-languages"];
-        if (![current isEqual:applied]) return;
-        [defaults removeObjectForKey:@"AppleLanguages"];
-    } else {
+        preference = @"system";
+    } else if ([preference isEqual:@"system"]) {
+        if (applied) {
+            [defaults removeObjectForKey:@"baton-applied-languages"];
+            [defaults removeObjectForKey:@"AppleLanguages"];
+            [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
+        }
+    } else if (![current isEqual:@[preference]] || ![applied isEqual:@[preference]]) {
         [defaults setObject:@[preference] forKey:@"baton-applied-languages"];
-        if ([current isEqual:@[preference]]) return;
-        [defaults setObject:@[preference] forKey:@"AppleLanguages"];
+        if (![current isEqual:@[preference]]) {
+            [defaults setObject:@[preference] forKey:@"AppleLanguages"];
+            [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
+        }
     }
-    [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
     baton_sync_launch_snapshots();
+    // Pushes use the explicit choice, else a language picked in iOS Settings, else the device's (extension default).
+    NSArray *own = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    baton_share_push_language(![preference isEqual:@"system"] ? preference
+        : (own.count && ![own isEqual:[defaults arrayForKey:@"baton-applied-languages"]] ? own.firstObject : @""));
+    NSString *reply = [NSString stringWithFormat:@"window.__batonNativeLanguages&&window.__batonNativeLanguages(%@,%@);",
+        baton_system_languages_json(), settingsChanged ? @"true" : @"false"];
+    [message.webView evaluateJavaScript:reply completionHandler:nil];
 }
 @end
 
-// What "System" means for the page: a language picked in iOS Settings → Baton, else the device's. The page's
-// navigator.languages would report the language Baton itself applied. A change in iOS Settings after Baton applied
-// one is newer: the page then follows it as "System" (__BATON_APP_LANGUAGE_CHANGED__).
-static NSString *baton_system_languages_script(void) {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSArray *app = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
-    NSArray *applied = [defaults arrayForKey:@"baton-applied-languages"];
-    NSArray *languages = app;
-    if (!languages || [languages isEqual:applied])
-        languages = [defaults persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
-    if (![languages isKindOfClass:[NSArray class]]) languages = @[];
-    NSData *json = [NSJSONSerialization dataWithJSONObject:languages options:0 error:nil];
-    BOOL changed = applied && ![app isEqual:applied];
-    return [NSString stringWithFormat:@"window.__BATON_SYSTEM_LANGUAGES__=%@;window.__BATON_APP_LANGUAGE_CHANGED__=%@;",
-        json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"[]", changed ? @"true" : @"false"];
-}
 
 @interface BatonAppearanceHandler : NSObject <WKScriptMessageHandler>
 @end

@@ -104,8 +104,13 @@ function timeAgo(iso) {
   return t('time.daysAgo', { count: Math.floor(diff / 86400000) });
 }
 
+var sizeFormats = {};
 function formatSize(bytes) {
-  var number = function (value, digits) { return new Intl.NumberFormat(getLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value); };
+  var number = function (value, digits) {
+    var key = getLocale() + digits;
+    sizeFormats[key] = sizeFormats[key] || new Intl.NumberFormat(getLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return sizeFormats[key].format(value);
+  };
   if (bytes < 1024) return t('app.sizeBytes', { size: number(bytes, 0) });
   if (bytes < 1048576) return t('app.sizeKB', { size: number(bytes / 1024, 1) });
   return t('app.sizeMB', { size: number(bytes / 1048576, 1) });

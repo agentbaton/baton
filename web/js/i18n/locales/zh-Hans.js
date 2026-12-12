@@ -44,6 +44,7 @@ export default {
   'settings.textSize': '字体大小',
   'settings.textSize.default': '{percent}（默认）',
   'settings.language': '语言',
+  'settings.languageLoadFailed': '无法加载该语言，请检查网络后重试。',
   'settings.apps': '手机和浏览器',
   'settings.recoveryPhrase': '恢复短语',
   'settings.website': '官网',

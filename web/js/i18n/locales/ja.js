@@ -44,6 +44,7 @@ export default {
   'settings.textSize': '文字サイズ',
   'settings.textSize.default': '{percent}（デフォルト）',
   'settings.language': '言語',
+  'settings.languageLoadFailed': '言語を読み込めませんでした。接続を確認して、もう一度お試しください。',
   'settings.apps': 'スマートフォンとブラウザ',
   'settings.recoveryPhrase': 'リカバリーフレーズ',
   'settings.website': 'Web サイト',

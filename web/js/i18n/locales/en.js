@@ -45,6 +45,7 @@ export default {
   'settings.textSize': 'Font size',
   'settings.textSize.default': '{percent} (default)',
   'settings.language': 'Language',
+  'settings.languageLoadFailed': 'Could not load the language. Check the connection and try again.',
   'settings.apps': 'Phones & browsers',
   'settings.recoveryPhrase': 'Recovery phrase',
   'settings.website': 'Website',

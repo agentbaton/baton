@@ -5,7 +5,7 @@
 .settings-group-title { margin: 0 0 8px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .settings-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-card); overflow: hidden; }
 .settings-card > [hidden] { display: none !important; }
-.settings-group:not(:has(.settings-card > :not([hidden]))) { display: none; }
+.settings-group[hidden] { display: none; }
 
 .settings-item {
   position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px;

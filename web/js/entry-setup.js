@@ -17,6 +17,7 @@ import { openAddDevice } from './v2/add-device.js';
 import { cachedOnlineDevices, connect, devices, relayFrameBytes, request } from './v2/direct-transport.js';
 import { toPhrase } from './v2/recovery.js';
 import { confirmDialog } from './components/confirm-dialog.js';
+import { showToast } from './components/toast.js';
 import { COPY_ICON } from './copy.js';
 import { showCenteredModal, hideCenteredModal } from './components/modal-viewport.js';
 import { routeExternalLinks } from './native-shell.js';
@@ -310,12 +311,20 @@ setNativeTabTitle(t('settings.title'));
     install.classList.remove('masked');
     if (!account) return;
     document.querySelectorAll('.hosted-only').forEach(function (row) { row.hidden = !account.hosted; });
+    hideEmptyGroups();
     // A paired App of a self-hosted stack has no install command it could show (the public one is hosted only).
     var tab = document.querySelector('[data-tab="install"]');
     tab.hidden = !account.hosted;
     if (tab.hidden && tab.classList.contains('active')) window.selectConnectTab('url');
   }
+  // A group whose rows are all hidden goes too (CSS :has() needs iOS 15.4).
+  function hideEmptyGroups() {
+    document.querySelectorAll('.settings-group').forEach(function (group) {
+      group.hidden = !group.querySelector('.settings-card > :not([hidden])');
+    });
+  }
   if (paired) applyAccount();
+  hideEmptyGroups();
 
   function drawQr(startUrl) {
     var qr = qrcode(0, 'M');
@@ -369,8 +378,9 @@ setNativeTabTitle(t('settings.title'));
     // The page reloads in the new language: text set from code (status, labels) is drawn again too.
     select.addEventListener('change', function () {
       setLocalePreference(select.value).then(function (changed) {
-        if (changed) setTimeout(function () { location.reload(); }, 50);
-        else sync();
+        if (changed) { setTimeout(function () { location.reload(); }, 50); return; }
+        sync();
+        showToast(t('settings.languageLoadFailed'));
       });
     });
     sync();

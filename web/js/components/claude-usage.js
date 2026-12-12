@@ -11,10 +11,15 @@ import { getLocale, t } from '../i18n/index.js';
       .replace(/"/g, '&quot;');
   }
 
+  var compactFormats = {};
   function compactNumber(value) {
     var number = Number(value) || 0;
     if (Math.abs(number) < 1000) return number.toLocaleString(getLocale());
-    if (!/^en\b/.test(getLocale())) return new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(number);
+    if (!/^en\b/.test(getLocale())) {
+      compactFormats[getLocale()] = compactFormats[getLocale()]
+        || new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 });
+      return compactFormats[getLocale()].format(number);
+    }
     if (Math.abs(number) < 1000000) return (number / 1000).toFixed(number < 10000 ? 1 : 0) + 'k';
     if (Math.abs(number) < 1000000000) return (number / 1000000).toFixed(number < 10000000 ? 1 : 0) + 'm';
     return (number / 1000000000).toFixed(1) + 'b';

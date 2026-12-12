@@ -634,7 +634,8 @@
         });
       });
     }).catch(function () {
-      // Cache remains usable when revalidation fails.
+      // Cache remains usable when revalidation fails; drawn again if it was drawn in another language.
+      if (isCurrent() && hasCached && renderedLocale !== currentLocale()) renderInline(cached.active, cached.devices);
       return null;
     }).then(function (fresh) {
       if (isCurrent()) { stopSync(); setHomeLoading(false); }
