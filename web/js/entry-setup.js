@@ -208,6 +208,12 @@ setNativeTabTitle(t('settings.title'));
     copyText(button, document.getElementById('phraseWords').textContent);
   };
 
+  // Signing back in needs a new code or the recovery phrase (paired) or the Start URL: asked first.
+  window.confirmLogout = async function () {
+    if (await confirmDialog(t('settings.logoutTitle'), [[false, t('common.cancel')], [true, t('settings.logout'), true]], false,
+      t(paired ? 'settings.logoutPaired' : 'settings.logoutStartUrl'))) logout();
+  };
+
   window.deleteAccount = async function () {
     var answer = confirmDialog(t('settings.delete.title'), [[false, t('common.cancel')], [true, t('common.delete'), true]], false,
       t('settings.delete.detail'));
