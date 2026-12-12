@@ -197,7 +197,6 @@ export default {
   'tool.elevated': '昇格リクエスト',
   'tool.explored': '探索',
   'tool.in': '入力',
-  'tool.interruptedResult': '[中断しました]',
   'tool.out': '出力',
   'tool.planNote': '計画メモ',
   'tool.ranAgent': 'エージェントを実行',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': '開く ›',
   'message.agentOpenTitle': '{runtime} のセッションを開く',
   'message.contextCompacted': 'コンテキストを圧縮しました',
-  'message.interrupted': '中断しました',
-  'message.toolInterrupted': 'ツールを中断しました',
 
   'notify.clearAll': 'すべて消去',
   'notify.collapse': '折りたたむ',

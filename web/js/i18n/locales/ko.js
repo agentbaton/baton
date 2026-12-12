@@ -197,7 +197,6 @@ export default {
   'tool.elevated': '권한 상승 요청',
   'tool.explored': '탐색함',
   'tool.in': '입력',
-  'tool.interruptedResult': '[중단됨]',
   'tool.out': '출력',
   'tool.planNote': '계획 메모',
   'tool.ranAgent': '에이전트 실행함',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': '열기 ›',
   'message.agentOpenTitle': '{runtime} 세션 열기',
   'message.contextCompacted': '컨텍스트 압축됨',
-  'message.interrupted': '중단됨',
-  'message.toolInterrupted': '도구 중단됨',
 
   'notify.clearAll': '모두 지우기',
   'notify.collapse': '접기',

@@ -28,10 +28,10 @@ import { getLocale, t } from '../i18n/index.js';
     + 'Use this to build on the work that has already been done and avoid duplicating work. '
     + 'Here is the summary produced by the other language model, use the information in this summary to assist with your own analysis:';
 
-  // Interrupt text mapping (same as Claude Code)
+  // Interrupt text mapping (same as Claude Code; markers stay English in every language)
   const INTERRUPT_MAP = {
-    '[Request interrupted by user]': 'message.interrupted',
-    '[Request interrupted by user for tool use]': 'message.toolInterrupted',
+    '[Request interrupted by user]': 'Interrupted',
+    '[Request interrupted by user for tool use]': 'Tool interrupted',
   };
 
   // Check if a message is an interrupt
@@ -219,7 +219,7 @@ import { getLocale, t } from '../i18n/index.js';
   // Render interrupt indicator (returns inner content, wrapping tl-item is in render.js)
   window.renderInterrupt = function (msg) {
     const text = msg.content[0].text;
-    return t(INTERRUPT_MAP[text] || 'message.interrupted');
+    return INTERRUPT_MAP[text] || 'Interrupted';
   };
 
   // Render thinking block (collapsible). `ref` names text a history page left out (loaded on expand).

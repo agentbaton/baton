@@ -197,7 +197,6 @@ export default {
   'tool.elevated': 'Erhöhte Rechte',
   'tool.explored': 'Erkundet',
   'tool.in': 'IN',
-  'tool.interruptedResult': '[Unterbrochen]',
   'tool.out': 'OUT',
   'tool.planNote': 'Plan-Notiz',
   'tool.ranAgent': 'Agent ausgeführt',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': 'Öffnen ›',
   'message.agentOpenTitle': 'Die {runtime}-Sitzung öffnen',
   'message.contextCompacted': 'Kontext komprimiert',
-  'message.interrupted': 'Unterbrochen',
-  'message.toolInterrupted': 'Tool unterbrochen',
 
   'notify.clearAll': 'Alle entfernen',
   'notify.collapse': 'Einklappen',

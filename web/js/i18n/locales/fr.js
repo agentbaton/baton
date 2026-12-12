@@ -197,7 +197,6 @@ export default {
   'tool.elevated': 'Hors sandbox',
   'tool.explored': 'Exploré',
   'tool.in': 'IN',
-  'tool.interruptedResult': '[Interrompu]',
   'tool.out': 'OUT',
   'tool.planNote': 'Note du plan',
   'tool.ranAgent': 'Agent exécuté',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': 'Ouvrir ›',
   'message.agentOpenTitle': 'Ouvrir la session {runtime}',
   'message.contextCompacted': 'Contexte compacté',
-  'message.interrupted': 'Interrompu',
-  'message.toolInterrupted': 'Outil interrompu',
 
   'notify.clearAll': 'Tout effacer',
   'notify.collapse': 'Réduire',

@@ -197,7 +197,6 @@ export default {
   'tool.elevated': 'Solicitação elevada',
   'tool.explored': 'Explorou',
   'tool.in': 'IN',
-  'tool.interruptedResult': '[Interrompido]',
   'tool.out': 'OUT',
   'tool.planNote': 'Nota do plano',
   'tool.ranAgent': 'Executou um agente',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': 'Abrir ›',
   'message.agentOpenTitle': 'Abrir a sessão do {runtime}',
   'message.contextCompacted': 'Contexto compactado',
-  'message.interrupted': 'Interrompido',
-  'message.toolInterrupted': 'Ferramenta interrompida',
 
   'notify.clearAll': 'Limpar tudo',
   'notify.collapse': 'Recolher',

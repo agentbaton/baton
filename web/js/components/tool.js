@@ -822,7 +822,7 @@ import { t } from '../i18n/index.js';
     const arg = key ? input[key] : entries.map(([, v]) => v).find(v => typeof v === 'string' && v.length <= 80);
     // Cancelled ask/plan: show a clean [Interrupted] instead of CC's long rejection text.
     var out = result != null ? resultText(result) : null;
-    if (out != null && out.indexOf(CANCEL_MARK) !== -1) out = t('tool.interruptedResult');
+    if (out != null && out.indexOf(CANCEL_MARK) !== -1) out = '[Interrupted]';
     const kv = entries.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(compactValue(v))}</span>`).join('');
     return {
       name: mcp ? mcp[2] : name,

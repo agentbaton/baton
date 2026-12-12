@@ -197,7 +197,6 @@ export default {
   'tool.elevated': '提升權限',
   'tool.explored': '已探索',
   'tool.in': '輸入',
-  'tool.interruptedResult': '[已中斷]',
   'tool.out': '輸出',
   'tool.planNote': '計畫說明',
   'tool.ranAgent': '已執行 Agent',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': '開啟 ›',
   'message.agentOpenTitle': '開啟 {runtime} 工作階段',
   'message.contextCompacted': '已壓縮上下文',
-  'message.interrupted': '已中斷',
-  'message.toolInterrupted': '工具已中斷',
 
   'notify.clearAll': '全部清除',
   'notify.collapse': '收合',

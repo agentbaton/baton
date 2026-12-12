@@ -197,7 +197,6 @@ export default {
   'tool.elevated': '提权请求',
   'tool.explored': '已探索',
   'tool.in': '输入',
-  'tool.interruptedResult': '[已中断]',
   'tool.out': '输出',
   'tool.planNote': '计划说明',
   'tool.ranAgent': '已运行 Agent',
@@ -316,8 +315,6 @@ export default {
   'message.agentOpen': '打开 ›',
   'message.agentOpenTitle': '打开 {runtime} 会话',
   'message.contextCompacted': '上下文已压缩',
-  'message.interrupted': '已中断',
-  'message.toolInterrupted': '工具已中断',
 
   'notify.clearAll': '全部清除',
   'notify.collapse': '收起',
