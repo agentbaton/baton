@@ -89,6 +89,10 @@ static NSString *baton_snapshot_style(NSData *file, uint32_t *width, uint32_t *h
     return rgba[9] + rgba[11] + rgba[13] < 300 ? @"dark" : @"light";
 }
 
+// Snapshots iOS draws for this process come after this; set when the binary loads.
+static CFAbsoluteTime baton_process_start;
+__attribute__((constructor)) static void baton_note_process_start(void) { baton_process_start = CFAbsoluteTimeGetCurrent(); }
+
 static void baton_sync_launch_snapshots(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t once;
@@ -106,7 +110,7 @@ static void baton_sync_launch_snapshots(void) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         NSString *localization = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"";
         if (![[defaults stringForKey:@"baton-launch-localization"] isEqual:localization]) {
-            if ([defaults stringForKey:@"baton-launch-localization"]) [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
+            if ([defaults stringForKey:@"baton-launch-localization"]) [defaults setObject:[NSDate dateWithTimeIntervalSinceReferenceDate:baton_process_start] forKey:@"baton-launch-language-at"];
             [defaults setObject:localization forKey:@"baton-launch-localization"];
         }
         NSDate *changed = [defaults objectForKey:@"baton-launch-language-at"];
@@ -225,12 +229,11 @@ static NSString *baton_system_languages_script(void) {
             [defaults removeObjectForKey:@"AppleLanguages"];
             [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
         }
-    } else if (![current isEqual:@[preference]] || ![applied isEqual:@[preference]]) {
+    } else if (![current isEqual:@[preference]]) {
+        // Only a value Baton writes is Baton's; one equal to the choice already (iOS Settings) stays the user's.
         [defaults setObject:@[preference] forKey:@"baton-applied-languages"];
-        if (![current isEqual:@[preference]]) {
-            [defaults setObject:@[preference] forKey:@"AppleLanguages"];
-            [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
-        }
+        [defaults setObject:@[preference] forKey:@"AppleLanguages"];
+        [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
     }
     baton_sync_launch_snapshots();
     // Pushes use the explicit choice, else a language picked in iOS Settings, else the device's (extension default).

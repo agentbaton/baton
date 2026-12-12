@@ -27,3 +27,12 @@ test('native push words match the web status words', async () => {
     assert.ok(swift.includes(`"${id}": ("${m['status.done']}", "${m['status.needsInput']}")`), `${id} Swift`);
   }
 });
+
+test('the Bridge words and the inline home English stay what the clients expect', () => {
+  const notify = readFileSync(new URL('../../bridge/notify.mjs', import.meta.url), 'utf8');
+  assert.match(notify, /action = 'Needs input';/);
+  assert.match(notify, /action = 'Done';/);
+  const html = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+  const table = Function(`return ${html.match(/var HOME_EN = (\{[\s\S]*?\});/)[1]}`)();
+  for (const [key, value] of Object.entries(table)) assert.deepEqual(value, en[key], key);
+});

@@ -97,21 +97,28 @@
   var homeI18n = null;
   try {
     homeI18n = JSON.parse(localStorage.getItem('baton-home-i18n') || 'null');
-    var navLanguage = (window.__BATON_SYSTEM_LANGUAGES__ && window.__BATON_SYSTEM_LANGUAGES__[0]) || (navigator.languages && navigator.languages[0]) || navigator.language || '';
-    if (!homeI18n || homeI18n.pref !== (localStorage.getItem('baton-locale') || '') || homeI18n.nav !== navLanguage) homeI18n = null;
+    var pref = localStorage.getItem('baton-locale') || '';
+    var answered = null;
+    try { answered = JSON.parse(sessionStorage.getItem('baton-system-languages') || 'null'); } catch (e) {}
+    var system = Array.isArray(answered) ? answered : window.__BATON_SYSTEM_LANGUAGES__;
+    var navLanguage = (system && system[0]) || (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    // The system language matters only while following it.
+    if (!homeI18n || homeI18n.pref !== pref || ((!pref || pref === 'system') && homeI18n.nav !== navLanguage)) homeI18n = null;
   } catch (e) { homeI18n = null; }
   var HOME_EN = {
     'home.activeSessions': 'Active Sessions', 'home.activeSessionsCount': 'Active Sessions ({count})',
     'common.agent': 'Agent', 'common.agentCount': { one: '{count} agent', other: '{count} agents' },
     'home.connecting': 'Connecting {name}…', 'home.deviceStatus': '{running} running · {needsInput} needs input',
     'home.devicesCount': 'Devices ({count})', 'home.noDevices': 'No devices yet', 'common.noPreview': 'No preview',
-    'home.noRecentSessions': 'No recent sessions yet', 'home.projectCount': { one: '{count} project', other: '{count} projects' },
+    'home.noRecentSessions': 'No recent sessions yet',
+    'home.projectCount': { one: '{count} project', other: '{count} projects' },
     'home.recentProjects': 'Recent Projects', 'common.showLess': 'Show less', 'common.showMore': 'Show more',
     'status.done': 'Done', 'status.needsInput': 'Needs input', 'status.running': 'Running',
-    'time.daysAgo': '{count}d ago', 'time.daysShort': '{count}d', 'time.hoursAgo': '{count}h ago',
-    'time.hoursShort': '{count}h', 'time.justNow': 'just now', 'time.minutesAgo': '{count}m ago',
-    'time.minutesShort': '{count}m', 'home.time.now': 'now', 'common.unknown': 'unknown', 'common.update': 'Update',
-    'home.viewAll': 'View all',
+    'time.daysAgo': { one: '{count}d ago', other: '{count}d ago' }, 'time.daysShort': '{count}d',
+    'time.hoursAgo': { one: '{count}h ago', other: '{count}h ago' }, 'time.hoursShort': '{count}h',
+    'time.justNow': 'just now', 'time.minutesAgo': { one: '{count}m ago', other: '{count}m ago' },
+    'time.minutesShort': { one: '{count}m', other: '{count}m' }, 'home.time.now': 'now', 'common.unknown': 'unknown',
+    'common.update': 'Update', 'home.viewAll': 'View all',
   };
   function T(key, params) {
     if (window.__i18n) return window.__i18n.t(key, params);

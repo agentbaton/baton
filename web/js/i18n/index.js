@@ -17,11 +17,21 @@ const STORE = 'baton-locale';
 const byId = new Map(LOCALES.map(locale => [locale.id, locale]));
 const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
 
+// iOS: the latest answer to batonLocale (kept for this run's later pages), else what main.mm injected at start.
+function nativeSystemLanguages() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const answered = JSON.parse(sessionStorage.getItem('baton-system-languages') || 'null');
+    if (Array.isArray(answered)) return answered;
+  } catch (_) {}
+  return Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
+}
+
 function systemLocale() {
   // Node (tests) has a navigator of its own that names the machine's language.
   const nav = typeof navigator === 'undefined' || /^Node\.js/.test(navigator.userAgent || '') ? {} : navigator;
   // iOS reports the device's languages itself: with a language applied, navigator.languages names that one.
-  const native = typeof window !== 'undefined' && Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
+  const native = nativeSystemLanguages();
   const first = native[0] || (nav.languages && nav.languages[0]) || nav.language || '';
   // The most specific match wins: zh-TW is 繁體中文 although /^zh/ matches it too.
   const found = LOCALES.filter(locale => locale.match.test(first)).sort((a, b) => b.match.source.length - a.match.source.length)[0];
@@ -119,7 +129,10 @@ function syncNative() {
 // iOS answers batonLocale with the system's languages now, and whether a language picked in iOS Settings → Baton
 // replaced Baton's choice (the page then follows it as "System").
 function nativeLanguages(languages, settingsChanged) {
-  if (Array.isArray(languages)) window.__BATON_SYSTEM_LANGUAGES__ = languages;
+  if (Array.isArray(languages)) {
+    window.__BATON_SYSTEM_LANGUAGES__ = languages;
+    try { sessionStorage.setItem('baton-system-languages', JSON.stringify(languages)); } catch (_) {}
+  }
   if (settingsChanged || (preference === 'system' && systemLocale() !== locale)) {
     void setLocalePreference('system').then(changed => { if (changed) location.reload(); });
   }
