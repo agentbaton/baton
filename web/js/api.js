@@ -7,6 +7,7 @@ import { clearProjectDataCache } from './cache/project-data-cache.js';
 import { showImageViewer } from './components/image-viewer.js';
 import { loadingSpinner } from './components/loading.js';
 import { showToast } from './components/toast.js';
+import { t } from './i18n/index.js';
 import { cacheAttachment, cachedAttachmentBlob } from './components/attachment-cache.js';
 import { imageMimeType } from './components/image-type.js';
 import { requestProjectFiles } from './project/rpc.js';
@@ -213,7 +214,7 @@ function decodeImage(url) {
   return new Promise(function (resolve, reject) {
     var image = new Image();
     image.onload = resolve;
-    image.onerror = function () { reject(new Error('Failed to load image.')); };
+    image.onerror = function () { reject(new Error(t('chat.imageLoadFailed'))); };
     image.src = url;
   });
 }
@@ -280,13 +281,13 @@ function cachedLocalImage(path, context) {
 }
 
 async function getLocalImageUrl(path, context) {
-  if (!context.device || !context.projectHash) throw new Error('Open the original project to load this image.');
+  if (!context.device || !context.projectHash) throw new Error(t('chat.imageOpenProject'));
   var cacheKey = localImageKey(path, context);
   var cached = cachedLocalImage(path, context);
   if (cached) return cached;
   if (pendingLocalImages.has(cacheKey)) return pendingLocalImages.get(cacheKey);
   var promise = requestProjectFiles('read', { ...context, path }).then(async function (response) {
-    if (!response.image || !response.key) throw new Error('The file is not an image.');
+    if (!response.image || !response.key) throw new Error(t('chat.notAnImage'));
     var url = await getImageUrl(response.key, response.attachment);
     if (localImageCache.size >= IMAGE_CACHE_MAX) localImageCache.delete(localImageCache.keys().next().value);
     localImageCache.set(cacheKey, { url, expiresAt: Date.now() + LOCAL_IMAGE_CACHE_MS });
@@ -319,18 +320,18 @@ function showLoadedImage(el, url) {
   el.replaceChildren(image);
 }
 
-function imageLoadAction(el, label, detail, manual) {
+function imageLoadAction(el, label, detail, manual, ariaLabel) {
   var button = document.createElement('button');
   button.type = 'button';
   button.className = 'image-load-action';
   button.textContent = label;
   button.title = detail || label;
-  button.setAttribute('aria-label', label === 'Retry' ? 'Retry image' : label);
+  button.setAttribute('aria-label', ariaLabel || label);
   button.onclick = function (event) {
     event.preventDefault();
     event.stopPropagation();
     delete el.dataset.failed;
-    el.innerHTML = loadingSpinner({ label: 'Loading image' });
+    el.innerHTML = loadingSpinner({ label: t('image.loading') });
     loadOneImage(el, manual, true);
   };
   el.classList.remove('loaded');
@@ -342,7 +343,7 @@ async function loadOneImage(el, manual = false, notify = false) {
   var path = el.dataset.path;
   var requestPath = path && (manual ? path : automaticImagePath(path, context));
   if (path && requestPath === null) {
-    imageLoadAction(el, 'Load image', 'Load image from this device', true);
+    imageLoadAction(el, t('chat.loadImage'), t('chat.loadImageDetail'), true);
     return;
   }
   try {
@@ -353,14 +354,14 @@ async function loadOneImage(el, manual = false, notify = false) {
       el.dataset.failed = 'missing';
       el.classList.remove('loaded');
       var label = document.createElement('span');
-      label.textContent = 'File not found';
+      label.textContent = t('chat.fileNotFound');
       label.setAttribute('role', 'status');
       el.replaceChildren(label);
       return;
     }
     el.dataset.failed = '1';
-    imageLoadAction(el, 'Retry', e.message || 'Image unavailable', manual);
-    if (notify) showToast(e.message || 'Could not load the image.');
+    imageLoadAction(el, t('common.retry'), e.message || t('image.unavailable'), manual, t('chat.retryImage'));
+    if (notify) showToast(e.message || t('image.loadFailed'));
   }
 }
 
@@ -374,7 +375,7 @@ function loadImages(container, contextOverride) {
       imageContexts.set(el, context);
       var path = automaticImagePath(el.dataset.path, context);
       if (path === null) {
-        imageLoadAction(el, 'Load image', 'Load image from this device', true);
+        imageLoadAction(el, t('chat.loadImage'), t('chat.loadImageDetail'), true);
         return;
       }
       cached = cachedLocalImage(path, context);

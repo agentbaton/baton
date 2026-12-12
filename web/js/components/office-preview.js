@@ -2,6 +2,7 @@
 // demand from jsDelivr like PDF.js and Mermaid. Read-only; legacy .doc/.ppt/.xls go through the
 // experimental companion readers into the same viewers.
 import { attachPinchZoom } from './pdf-pinch.js';
+import { t } from '../i18n/index.js';
 
 // The companion must match the viewer version exactly.
 const OOXML_VERSION = '0.89.0';
@@ -38,7 +39,7 @@ export function loadOfficeViewer(kind) {
   if (!modules.has(kind)) {
     modules.set(kind, loadModules(kind).catch(error => {
       modules.delete(kind);
-      throw new Error('Failed to load the document viewer', { cause: error });
+      throw new Error(t('office.viewerLoadFailed'), { cause: error });
     }));
   }
   return modules.get(kind);
@@ -87,8 +88,8 @@ export async function mountOfficePreview(body, source, kind) {
   }, error => {
     preview.destroy();
     throw new Error(error?.name === 'OoxmlResourceLimitError'
-      ? 'This file is too large to preview. Download to open it.'
-      : 'Could not preview this file. Download to open it.', { cause: error });
+      ? t('office.tooLarge')
+      : t('viewer.previewFailed'), { cause: error });
   });
   return preview;
 }

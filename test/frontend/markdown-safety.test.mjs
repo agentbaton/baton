@@ -4,6 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import hljs from 'highlight.js';
 import { Marked } from 'marked';
+import { t as translate } from '../../web/js/i18n/index.js';
 
 const source = fs.readFileSync(
   new URL('../../web/js/components/markdown.js', import.meta.url),
@@ -17,6 +18,7 @@ function setupMarkdown() {
   }
   dom.window.marked = new Marked();
   dom.window.hljs = hljs;
+  dom.window.__i18n = { t: translate };
   dom.window.eval(source);
   return dom.window;
 }

@@ -1,3 +1,5 @@
+import { t } from './i18n/index.js';
+
 export function refreshThinkingGroups(container, now = Date.now()) {
   if (!container) return;
   let group = [];
@@ -21,8 +23,8 @@ export function refreshThinkingGroups(container, now = Date.now()) {
     }
     const label = group[0].querySelector('.thinking-label');
     const seconds = Math.round(duration / 1000);
-    const text = running ? `Thinking ${seconds}s`
-      : timed ? `Thought for ${seconds}s` : 'Thinking';
+    const text = running ? t('chat.thinkingFor', { seconds })
+      : timed ? t('chat.thoughtFor', { seconds }) : t('chat.thinking');
     if (label && label.textContent !== text) label.textContent = text;
     group = [];
   }

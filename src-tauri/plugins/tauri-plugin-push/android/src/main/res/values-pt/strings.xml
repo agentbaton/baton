@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">O Baton está em execução em segundo plano</string>
+  <string name="push_status_channel">Segundo plano</string>
+  <string name="push_alert_channel">Atualizações de sessões</string>
+  <string name="push_placeholder">Abra o Baton para ver esta atualização.</string>
+  <string name="push_done">Concluído</string>
+  <string name="push_needs_input">Aguardando resposta</string>
+</resources>

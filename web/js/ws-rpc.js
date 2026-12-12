@@ -3,6 +3,7 @@
 // assembles its frames as before. Progress frames come as request progress.
 import { state } from './state.js';
 import { request as requestBridge } from './v2/direct-transport.js';
+import { t } from './i18n/index.js';
 
 // Reads asked again get "not modified" from the Bridge while they are current.
 var FRESH = { project_files: new Set(['list', 'browse']), git_status: new Set(['status', 'refs', 'history']) };
@@ -26,8 +27,8 @@ export async function requestWsRpc(payload, options) {
         onProgress: function (frame) { if (typeof options.onProgress === 'function') options.onProgress(frame); },
       });
   } catch (error) {
-    throw new Error(error.message === 'timeout' ? 'Request timed out — device may be offline.'
-      : error.message === 'offline' ? 'Bridge offline' : error.message);
+    throw new Error(error.message === 'timeout' ? t('app.requestTimedOut')
+      : error.message === 'offline' ? t('app.bridgeOffline') : error.message);
   }
   if (reply.notModified && known) reply = known.reply;
   else if (key) {
@@ -42,17 +43,17 @@ function assembleReply(frames, assemble) {
   var failed = frames.find(function (frame) { return frame.ok === false; });
   // A Git snapshot that failed still carries its groups across frames.
   if (failed && !(Number.isInteger(failed.sequence) && Number.isInteger(failed.chunkCount) && failed.groups)) {
-    var error = new Error(failed.error || 'Request failed.');
+    var error = new Error(failed.error || t('app.requestFailed'));
     error.response = failed;
     throw error;
   }
   var ordered = frames.some(function (frame) { return Number.isInteger(frame.sequence); })
     ? frames.slice().sort(function (left, right) { return left.sequence - right.sequence; })
     : frames;
-  if (!ordered.length) throw new Error('Request failed.');
+  if (!ordered.length) throw new Error(t('app.requestFailed'));
   var value = assemble(ordered);
   if (failed) {
-    var snapshotError = new Error(failed.error || 'Request failed.');
+    var snapshotError = new Error(failed.error || t('app.requestFailed'));
     snapshotError.response = value;
     throw snapshotError;
   }

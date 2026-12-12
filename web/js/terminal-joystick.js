@@ -1,3 +1,5 @@
+import { t } from './i18n/index.js';
+
 export function attachTerminalJoystick({ page, screen, canInput, onStart, onEnd, onKey }) {
   const document = page.ownerDocument;
   const window = document.defaultView;
@@ -10,12 +12,12 @@ export function attachTerminalJoystick({ page, screen, canInput, onStart, onEnd,
   overlay.className = 'project-terminal-joystick';
   overlay.hidden = true;
   overlay.setAttribute('role', 'group');
-  overlay.setAttribute('aria-label', 'Terminal directions');
-  overlay.innerHTML = '<button type="button" data-direction="ArrowUp" aria-label="Up">↑</button>'
-    + '<button type="button" data-direction="ArrowLeft" aria-label="Left">←</button>'
+  overlay.setAttribute('aria-label', t('terminal.directions'));
+  overlay.innerHTML = `<button type="button" data-direction="ArrowUp" aria-label="${t('terminal.up')}">↑</button>`
+    + `<button type="button" data-direction="ArrowLeft" aria-label="${t('terminal.left')}">←</button>`
     + '<span class="project-terminal-joystick-center"></span>'
-    + '<button type="button" data-direction="ArrowRight" aria-label="Right">→</button>'
-    + '<button type="button" data-direction="ArrowDown" aria-label="Down">↓</button>';
+    + `<button type="button" data-direction="ArrowRight" aria-label="${t('terminal.right')}">→</button>`
+    + `<button type="button" data-direction="ArrowDown" aria-label="${t('terminal.down')}">↓</button>`;
   page.appendChild(overlay);
   let gesture = null;
   let holdTimer;

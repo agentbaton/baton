@@ -1,6 +1,7 @@
 import { previewInvoke as invoke, previewListen as listen, previewReset } from './preview-native.js';
 import { previewSizes, validatePreviewMessage } from '../../bridge/preview-protocol.mjs';
 import { openStream, relayFrameBytes } from './v2/direct-transport.js';
+import { t } from './i18n/index.js';
 
 const CHUNK_BYTES = 16 * 1024;
 const WINDOW_BYTES = 128 * 1024;
@@ -23,7 +24,8 @@ function portInUseError(error, port) {
   const match = /^port-in-use:(baton|app:(\d+):([\s\S]*))?$/.exec(String(error?.message ?? error));
   if (!match) return null;
   const owner = match[1] === 'baton' ? 'baton' : match[3] || '';
-  const result = new Error(`Port ${port} is in use by ${owner === 'baton' ? 'another Baton preview' : owner || 'another app'}`);
+  const result = new Error(owner === 'baton' ? t('preview.portInUseBaton', { port })
+    : owner ? t('preview.portInUseApp', { port, app: owner }) : t('preview.portInUseOther', { port }));
   result.portInUse = owner;
   result.pid = match[2];
   return result;
@@ -48,8 +50,10 @@ export class PreviewTunnel {
     this.started = false;
   }
 
-  status(message) {
-    this.onStatus?.(message);
+  // `failure`: the reason alone, when `message` reports that the preview failed.
+  // `notListening`: the Bridge found nothing on the port (the UI marks the port unavailable).
+  status(message, failure, notListening = false) {
+    this.onStatus?.(message, failure, notListening);
   }
 
   // A tunnel is a stream on the App's direct socket: `start` until the Bridge answers `started`
@@ -71,12 +75,12 @@ export class PreviewTunnel {
     });
     ready.catch(() => {});
     const start = { type: 'start', port: this.target.port };
-    this.pairTimer = setTimeout(() => this.rejectReady?.(new Error('Preview pairing timed out')), 15000);
+    this.pairTimer = setTimeout(() => this.rejectReady?.(new Error(t('preview.pairingTimedOut'))), 15000);
     const resend = setInterval(() => this.channel?.send(start), RETRANSMIT_MS);
     try {
       this.channel.send(start);
       await ready;
-      if (this.closed) throw new Error('Preview closed');
+      if (this.closed) throw new Error(t('preview.closed'));
     } finally {
       clearTimeout(this.pairTimer);
       clearInterval(resend);
@@ -87,11 +91,11 @@ export class PreviewTunnel {
 
   bridgeMessage(value) {
     let message;
-    try { message = validatePreviewMessage(value, 'bridge', sizes().chunk); } catch { return this.lost('Invalid preview frame'); }
+    try { message = validatePreviewMessage(value, 'bridge', sizes().chunk); } catch { return this.lost(t('preview.invalidFrame')); }
     if (message.type === 'started') return this.resolveReady?.();
     // The Bridge restarted and no longer knows this tunnel.
-    if (message.type === 'gone') return this.lost('Preview connection closed');
-    if (message.type === 'error' && message.code === 'tunnel_limit') return this.fail('Too many previews on this device');
+    if (message.type === 'gone') return this.lost(t('preview.connectionClosed'));
+    if (message.type === 'error' && message.code === 'tunnel_limit') return this.fail(t('preview.tooMany'));
     this.remoteMessage(message);
   }
 
@@ -118,7 +122,7 @@ export class PreviewTunnel {
       try {
         await this.pair();
         this.reconnecting = null;
-        this.status(`Connected to port ${this.target.port} on ${this.label}`);
+        this.status(t('preview.connectedTo', { port: this.target.port, device: this.label }));
         return;
       } catch (error) {
         reason = error.message || String(error);
@@ -131,12 +135,12 @@ export class PreviewTunnel {
     this.channel = null;
     channel?.send({ type: 'stop' });
     channel?.close();
-    for (const finish of this.portChecks.values()) finish(new Error('Preview reconnecting'));
+    for (const finish of this.portChecks.values()) finish(new Error(t('preview.reconnecting')));
     for (const streamId of [...this.streams.keys()]) this.closeStream(streamId, false);
   }
 
   async start() {
-    if (this.started) throw new Error('Preview already started');
+    if (this.started) throw new Error(t('preview.alreadyStarted'));
     this.started = true;
     try {
       await this.pair();
@@ -147,13 +151,16 @@ export class PreviewTunnel {
         ['preview-socket-fin', event => this.nativeFin(event.payload)],
         ['preview-socket-close', event => this.nativeClose(event.payload)],
         ['preview-listener-closed', event => {
-          if (event.payload.tunnelId === this.localId) this.fail('Preview failed: local port closed');
+          if (event.payload.tunnelId === this.localId) {
+            const reason = t('preview.localPortClosed');
+            this.fail(t('preview.failed', { message: reason }), reason);
+          }
         }],
       ]) {
         const unlisten = await listen(name, handler);
         if (this.closed) {
           unlisten();
-          throw new Error('Preview closed');
+          throw new Error(t('preview.closed'));
         }
         this.unlisteners.push(unlisten);
       }
@@ -163,11 +170,11 @@ export class PreviewTunnel {
       });
       if (this.closed) {
         await invoke('preview_stop', { tunnelId: this.localId }).catch(() => {});
-        throw new Error('Preview closed');
+        throw new Error(t('preview.closed'));
       }
       this.retransmitTimer = setInterval(() => this.retransmit(), RETRANSMIT_CHECK_MS);
       const url = `${this.localOrigin}${this.target.pathname}${this.target.search}${this.target.hash}`;
-      this.status(`Opening ${this.target.displayUrl} on ${this.label}`);
+      this.status(t('preview.opening', { url: this.target.displayUrl, device: this.label }));
       return url;
     } catch (error) {
       await this.close();
@@ -176,11 +183,11 @@ export class PreviewTunnel {
   }
 
   checkPort() {
-    if (this.closed) return Promise.reject(new Error('Preview closed'));
-    this.status(`Checking port ${this.target.port} on ${this.label}…`);
+    if (this.closed) return Promise.reject(new Error(t('preview.closed')));
+    this.status(t('preview.checking', { port: this.target.port, device: this.label }));
     return new Promise((resolve, reject) => {
       const streamId = crypto.randomUUID();
-      const timer = setTimeout(() => finish(new Error(`Port check timed out on ${this.label}:${this.target.port}`)), 5000);
+      const timer = setTimeout(() => finish(new Error(t('preview.checkTimedOut', { port: this.target.port, device: this.label }))), 5000);
       const finish = error => {
         clearTimeout(timer);
         this.portChecks.delete(streamId);
@@ -190,14 +197,14 @@ export class PreviewTunnel {
       };
       this.portChecks.set(streamId, finish);
       if (!this.channel?.send({ type: 'open', streamId })) {
-        finish(new Error('Could not check the remote port'));
+        finish(new Error(t('preview.checkFailed')));
       }
     });
   }
 
   nativeOpen(payload) {
     if (this.closed || payload.tunnelId !== this.localId || !UUID.test(payload.streamId)) return;
-    this.status(`Connecting to port ${this.target.port} on ${this.label}`);
+    this.status(t('preview.connectingTo', { port: this.target.port, device: this.label }));
     const stream = {
       id: payload.streamId, opened: false, localFin: false, remoteFin: false,
       nextOutgoing: 1, nextIncoming: 1, lastWritten: 0,
@@ -208,7 +215,7 @@ export class PreviewTunnel {
     this.streams.set(stream.id, stream);
     // While pairing again, retransmit() sends the open once the new channel is ready.
     if (!this.channel || this.reconnecting) stream.openSentAt = 0;
-    else if (!this.channel.send({ type: 'open', streamId: stream.id })) this.lost('Preview stream could not open');
+    else if (!this.channel.send({ type: 'open', streamId: stream.id })) this.lost(t('preview.streamFailed'));
   }
 
   // API Gateway can drop frames sent on a deflate-negotiated socket, which browsers always offer.
@@ -294,9 +301,10 @@ export class PreviewTunnel {
     if (portCheck) {
       if (message.type === 'opened') portCheck();
       else if (message.type === 'error' || message.type === 'close' || message.type === 'fin') {
-        portCheck(new Error(message.code === 'connection_refused'
-          ? `Port ${this.target.port} is not listening on ${this.label}`
-          : `Could not connect to port ${this.target.port} on ${this.label}`));
+        const refused = message.code === 'connection_refused';
+        portCheck(Object.assign(new Error(refused
+          ? t('preview.portNotListening', { port: this.target.port, device: this.label })
+          : t('preview.connectFailed', { port: this.target.port, device: this.label })), { notListening: refused }));
       }
       return;
     }
@@ -304,10 +312,10 @@ export class PreviewTunnel {
     if (!stream || this.closed) return;
     if (message.type === 'opened') {
       stream.opened = true;
-      this.status(`Connected to port ${this.target.port} on ${this.label}`);
+      this.status(t('preview.connectedTo', { port: this.target.port, device: this.label }));
       void invoke('preview_credit', { streamId: stream.id, bytes: WINDOW_BYTES })
         .catch(() => this.closeStream(stream.id, true));
-      this.status(`Loading ${this.target.displayUrl}`);
+      this.status(t('preview.loading', { url: this.target.displayUrl }));
     } else if (message.type === 'ack') {
       if (message.seq >= stream.nextOutgoing) {
         this.closeStream(stream.id, true);
@@ -347,9 +355,10 @@ export class PreviewTunnel {
       stream.remoteFinSeq = message.seq;
       void this.flushIncoming(stream);
     } else if (message.type === 'error') {
-      this.status(message.code === 'connection_refused'
-        ? `Port ${this.target.port} is not listening on ${this.label}`
-        : 'Remote preview service failed');
+      const refused = message.code === 'connection_refused';
+      this.status(refused
+        ? t('preview.portNotListening', { port: this.target.port, device: this.label })
+        : t('preview.serviceFailed'), undefined, refused);
       this.closeStream(stream.id, false);
     } else if (message.type === 'close') {
       this.closeStream(stream.id, false);
@@ -406,9 +415,9 @@ export class PreviewTunnel {
     void invoke('preview_close_socket', { streamId }).catch(() => {});
   }
 
-  fail(reason) {
+  fail(reason, failure) {
     if (this.closed) return;
-    this.status(reason);
+    this.status(reason, failure);
     this.rejectReady?.(new Error(reason));
     void this.close();
   }
@@ -416,8 +425,8 @@ export class PreviewTunnel {
   async close() {
     if (this.closed) return;
     this.closed = true;
-    for (const finish of this.portChecks.values()) finish(new Error('Preview closed'));
-    this.rejectReady?.(new Error('Preview closed'));
+    for (const finish of this.portChecks.values()) finish(new Error(t('preview.closed')));
+    this.rejectReady?.(new Error(t('preview.closed')));
     clearTimeout(this.flushTimer);
     clearInterval(this.retransmitTimer);
     clearTimeout(this.pairTimer);

@@ -1,4 +1,5 @@
 import { fileIconHtml, fileIconName } from './file-icon.js';
+import { t } from '../i18n/index.js';
 
 export const FILE_MAX_BYTES = 512 * 1024 * 1024;
 
@@ -48,7 +49,7 @@ export function isTextAttachment(file) {
 
 export async function readAttachmentText(url, limit = 5 * 1024 * 1024) {
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Failed to download file');
+  if (!response.ok) throw new Error(t('attachment.downloadFailed'));
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
@@ -80,8 +81,8 @@ function put(url, body, headers, onProgress, signal) {
     Object.entries(headers).forEach(([name, value]) => upload.setRequestHeader(name, value));
     upload.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
     upload.onload = () => upload.status >= 200 && upload.status < 300
-      ? resolve(upload.getResponseHeader('ETag')) : reject(new Error('Upload failed (' + upload.status + ')'));
-    upload.onerror = upload.ontimeout = () => reject(new Error('Upload failed. Check your connection.'));
+      ? resolve(upload.getResponseHeader('ETag')) : reject(new Error(t('attachment.uploadFailedStatus', { status: upload.status })));
+    upload.onerror = upload.ontimeout = () => reject(new Error(t('attachment.uploadFailedNetwork')));
     upload.onloadend = () => signal.removeEventListener('abort', abort);
     if (signal.aborted) return abort();
     signal.addEventListener('abort', abort, { once: true });

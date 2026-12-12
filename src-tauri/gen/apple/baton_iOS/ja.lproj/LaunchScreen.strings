@@ -1,0 +1,3 @@
+/* Launch screen section titles (web: home.activeSessions / home.recentProjects, shown upper-cased) */
+"titleActive.text" = "アクティブなセッション";
+"titleRecent.text" = "最近のプロジェクト";

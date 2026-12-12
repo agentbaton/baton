@@ -5,10 +5,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { createTabStrip } from './tab-strip.js';
 import { attachTabShortcuts, isNativeWindows } from './macos-tabs.js';
+import { applyI18n, t } from './i18n/index.js';
+
+applyI18n();
 
 if (isNativeWindows(window)) {
   document.getElementById('tab-strip').classList.add('windows');
-  document.querySelector('.tab-new').title = 'New Tab (Ctrl+T)';
+  document.querySelector('.tab-new').title = t('tabs.newTabWindows');
 }
 const strip = createTabStrip(document, invoke);
 attachTabShortcuts(window, (command, args) => invoke(command, args).catch(() => {}));

@@ -12,6 +12,7 @@ import {
   renderHistory,
 } from './history-render.js';
 import { pickGitRef } from './ref-picker.js';
+import { t } from '../i18n/index.js';
 import { requestGit } from './rpc.js';
 
 const PAGE_SIZE = 50;
@@ -64,8 +65,8 @@ function saveView() {
 }
 
 function scopeLabel() {
-  if (model.scope === 'auto') return repository?.branch || (repository?.detached ? 'HEAD' : 'Auto');
-  if (model.scope === 'all') return 'All branches';
+  if (model.scope === 'auto') return repository?.branch || (repository?.detached ? 'HEAD' : t('git.scopeAuto'));
+  if (model.scope === 'all') return t('git.allBranches');
   return model.scope.replace(/^refs\/(heads|remotes)\//, '');
 }
 
@@ -153,7 +154,7 @@ async function loadPage(reset) {
     model.loading = false;
     model.refreshing = false;
     model.retryReset = reset;
-    model.error = error.message || 'Could not load history.';
+    model.error = error.message || t('git.loadHistoryFailed');
     setHeaderLoading(false);
     renderFooter();
   }
@@ -220,7 +221,7 @@ async function toggleCommit(oid) {
     model.files.set(oid, { entry: entry });
   } catch (error) {
     if (generation !== model.generation) return;
-    model.files.set(oid, { error: error.message || 'Could not load files.' });
+    model.files.set(oid, { error: error.message || t('git.loadFilesFailed') });
   }
   if (model.expanded.has(oid)) renderFiles(oid);
 }
@@ -269,11 +270,11 @@ function copyHash(element) {
     }, 1200);
   }
   if (element.classList.contains('copied') || element.classList.contains('copy-failed')) return;
-  if (!navigator.clipboard?.writeText) return flash('Copy failed', 'copy-failed');
+  if (!navigator.clipboard?.writeText) return flash(t('git.copyFailed'), 'copy-failed');
   navigator.clipboard.writeText(element.dataset.oid.slice(0, 7)).then(function () {
-    flash('Copied', 'copied');
+    flash(t('common.copied'), 'copied');
   }, function () {
-    flash('Copy failed', 'copy-failed');
+    flash(t('git.copyFailed'), 'copy-failed');
   });
 }
 

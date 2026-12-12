@@ -9,6 +9,7 @@ import { progressRingHtml, setProgressRingPercent } from './progress-ring.js';
 import { syncComposerDraft } from '../drafts/composer-draft.js';
 import { openAttachmentPicker } from './attachment-picker.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
+import { t } from '../i18n/index.js';
 
 const stagedAttachmentCards = new WeakMap();
 
@@ -102,7 +103,7 @@ async function uploadStagedFile(entry) {
   entry.controller = new AbortController();
   renderStagedImages();
   try {
-    if (entry.size > FILE_MAX_BYTES) throw new Error('File exceeds the 512 MB limit');
+    if (entry.size > FILE_MAX_BYTES) throw new Error(t('attachment.tooLarge'));
     const hash = await contentHash(entry.file, entry.controller.signal);
     if (!state.stagedImages.includes(entry)) return;
     const prepared = await transfer.prepareUpload({
@@ -126,7 +127,7 @@ async function uploadStagedFile(entry) {
     // Keep the local copy so previewing it never downloads it back.
     rememberUpload(entry.key, entry.name, entry.file);
   } catch (error) {
-    if (!entry.controller.signal.aborted) entry.error = error.message || 'Upload failed';
+    if (!entry.controller.signal.aborted) entry.error = error.message || t('attachment.uploadFailed');
   }
   renderStagedImages();
 }
@@ -189,10 +190,10 @@ function stagedUploadOverlayHtml(entry) {
     return '<div class="staged-error-overlay"><span class="staged-error-message" role="status" title="'
       + escapeAttachment(entry.error) + '">' + escapeAttachment(entry.error) + '</span>'
       + '<button class="staged-retry" type="button" onclick="retryStagedFile('
-      + state.stagedImages.indexOf(entry) + ')">Retry</button></div>';
+      + state.stagedImages.indexOf(entry) + ')">' + t('common.retry') + '</button></div>';
   }
   return '<div class="staged-upload-overlay" role="progressbar" aria-label="'
-    + escapeAttachment('Uploading ' + (entry.name || 'image')) + '" aria-valuemin="0" aria-valuemax="100">'
+    + escapeAttachment(t('attachment.uploadingName', { name: entry.name || t('image.defaultName') })) + '" aria-valuemin="0" aria-valuemax="100">'
     + '<div class="staged-upload-visual" aria-hidden="true">' + progressRingHtml()
     + '<span class="staged-progress-text"></span></div></div>';
 }
@@ -210,7 +211,7 @@ function updateStagedUpload(entry) {
   overlay.querySelector('.staged-progress-text').textContent = isFile ? progress + '%' : '';
   if (hasProgress) overlay.setAttribute('aria-valuenow', progress);
   else overlay.removeAttribute('aria-valuenow');
-  overlay.setAttribute('aria-valuetext', !isFile ? 'Uploading' : phase === 'preparing' ? 'Preparing upload'
+  overlay.setAttribute('aria-valuetext', !isFile ? t('attachment.uploading') : phase === 'preparing' ? t('attachment.preparing')
     : progress + '%');
   if (entry.uploaded) {
     overlay.dataset.state = 'complete';
@@ -230,22 +231,22 @@ function renderStagedImages() {
   const cards = new Set();
   state.stagedImages.forEach(function (entry, index) {
     const isFile = entry.kind === 'file';
-    const name = escapeAttachment(entry.name || 'Image');
+    const name = escapeAttachment(entry.name || t('image.defaultName'));
     let card = stagedAttachmentCards.get(entry);
     if (!card) {
       card = document.createElement('div');
       card.className = 'staged-attachment ' + (isFile ? 'staged-file' : 'img-thumb');
       let preview;
       if (isFile) {
-        const extension = String(entry.name || '').match(/\.([^.]+)$/)?.[1].toUpperCase() || 'FILE';
+        const extension = String(entry.name || '').match(/\.([^.]+)$/)?.[1].toUpperCase() || t('attachment.fileType');
         preview = '<button type="button" class="staged-file-preview attachment-file" title="' + name + '">'
           + '<span class="staged-file-name">' + name + '</span><span class="staged-file-type">'
           + fileIconHtml(entry.name) + '<span>' + escapeAttachment(extension) + '</span></span></button>';
       } else {
-        preview = '<button class="staged-image-preview" type="button" aria-label="Preview ' + name + '">'
+        preview = '<button class="staged-image-preview" type="button" aria-label="' + t('image.previewName', { name }) + '">'
           + '<img alt="' + name + '"></button>';
       }
-      card.innerHTML = preview + '<button class="img-remove" type="button" aria-label="Remove ' + name + '">'
+      card.innerHTML = preview + '<button class="img-remove" type="button" aria-label="' + t('image.removeName', { name }) + '">'
         + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
       stagedAttachmentCards.set(entry, card);
     }

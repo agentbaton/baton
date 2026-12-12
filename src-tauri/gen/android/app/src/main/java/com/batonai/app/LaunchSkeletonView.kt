@@ -46,6 +46,14 @@ class LaunchSkeletonView(context: Context, light: Boolean) : View(context) {
     addCircle(12f, 12f, 3f, Path.Direction.CW)
   }
 
+  // index.html section titles (home.activeSessions / home.recentProjects), already upper-cased like its CSS: as the
+  // page last drew them (MainActivity setLaunchLabels), unless they followed a system language that has changed.
+  private val saved = context.getSharedPreferences("baton-appearance", Context.MODE_PRIVATE)
+  private val savedFits = saved.getBoolean("launchExplicit", false) ||
+    saved.getString("launchSystem", null) == context.resources.configuration.locales[0].toLanguageTag()
+  private val activeTitle = saved.getString("launchActive", null)?.takeIf { savedFits } ?: context.getString(R.string.skeleton_active_sessions)
+  private val recentTitle = saved.getString("launchRecent", null)?.takeIf { savedFits } ?: context.getString(R.string.skeleton_recent_projects)
+
   init { setBackgroundColor(c.canvas) }
 
   private fun px(v: Float) = v * d
@@ -118,7 +126,7 @@ class LaunchSkeletonView(context: Context, light: Boolean) : View(context) {
     val cw = vw - floor(6f * d) / d
     var y = bar
     val (l14, _) = line(14f)
-    label(cv, "ACTIVE SESSIONS", 12f, y + 16f, 14f, c.accent)
+    label(cv, activeTitle, 12f, y + 16f, 14f, c.accent)
     y += 16f + l14 + 12f
     val cardW = cw - 16f
     val inner = cardW - 2 * hair - 24f
@@ -135,7 +143,7 @@ class LaunchSkeletonView(context: Context, light: Boolean) : View(context) {
       rect(cv, c.raised, x0 + inner * 0.84f, r + 3f, inner * 0.16f, 12f, 4f)
       y += 2 * hair + 24f + 21f + 6f + 22f + 6f + 18f + 8f
     }
-    label(cv, "RECENT PROJECTS", 12f, y + 8f, 14f, c.accent)
+    label(cv, recentTitle, 12f, y + 8f, 14f, c.accent)
     y += 8f + l14 + 12f
     val listH = 2 * hair + 44f * 6
     frame(cv, 8f, y, cardW, listH)

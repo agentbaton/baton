@@ -5,6 +5,7 @@ import { harmonyBridge } from '../harmony.js';
 import { previewInvoke, previewListen, previewReset } from '../preview-native.js';
 import { transfer } from '../../../bridge/transfer-store.mjs';
 import { register, releasePlayback, respond } from './source.js';
+import { t } from '../i18n/index.js';
 
 const BLOB_MAX = 256 * 1024 * 1024;
 const WRITE_BYTES = 256 * 1024;
@@ -19,7 +20,7 @@ export async function mediaUrl(file, options = {}) {
   const base = window.__TAURI_INTERNALS__ && !harmonyBridge() ? `${await loopback()}/m/`
     : await worker() && new URL('__media/', location.href).href;
   if (base) return base + register(file, options);
-  if (file.size > BLOB_MAX) throw new Error('This file is too large to open here. Download it on a computer.');
+  if (file.size > BLOB_MAX) throw new Error(t('media.tooLarge'));
   return transfer.url(file.key, { sealed: true, contentType: file.previewType, ...(options.download ? { download: file.name } : {}) });
 }
 

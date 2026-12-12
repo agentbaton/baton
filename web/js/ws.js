@@ -43,6 +43,7 @@ import { showToast } from './components/toast.js';
 import { maybeAskForStar, noteStarSend } from './components/star-prompt.js';
 import * as directTransport from './v2/direct-transport.js';
 import { ExecutionEventQueue } from './execution-events.js';
+import { getLocale, t } from './i18n/index.js';
 
 var _vpBaseHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
 var _vpBaseWidth = window.visualViewport ? window.visualViewport.width : window.innerWidth;
@@ -464,7 +465,7 @@ function showEmptyMessages() {
       && hasActivePermissionPrompt();
     if (!promptActive) {
       content.innerHTML = '<div class="messages runtime-' + state.appState.runtime
-        + '"><div class="empty">No messages</div></div>';
+        + '"><div class="empty">' + esc(t('chat.noMessages')) + '</div></div>';
     }
     if (typeof revealDeferredPermissionPrompt === 'function') {
       revealDeferredPermissionPrompt();
@@ -574,7 +575,7 @@ function sendToBridge(pending, extra) {
     dispatchWsMessage({ ...result, action: 'send_message_result' });
   }, function (error) {
     pending.sending = false; // offline or timed out: resent on resync, else the send timeout decides
-    if (error?.message === 'too_large') resolvePending(pending, false, 'Message is too long.');
+    if (error?.message === 'too_large') resolvePending(pending, false, t('chat.messageTooLong'));
   });
 }
 
@@ -628,7 +629,7 @@ function childActivity(msg) {
     : msg.action !== 'stream_block_start' ? null
     // A tool's start keeps the previous command shown until its own input arrives.
     : msg.kind === 'tool_use' ? (_childCommands.has(msg.sessionId) || INTERACTIVE_TOOLS.has(msg.name) ? null : window.toolActivity({ name: msg.name }, runtime) + '…')
-    : msg.kind === 'thinking' ? 'Thinking…' : 'Writing…';
+    : msg.kind === 'thinking' ? t('session.agentThinking') : t('session.agentWriting');
   // A steered or queued send ends only a part of the turn (`continued`).
   if (msg.action === 'stream_end' && !msg.continued) endChild(msg.sessionId);
   else if (activity != null) {
@@ -1057,7 +1058,7 @@ function dispatchWsMessage(msg) {
             // Older Bridges include a plain "Retry" in this error. The
             // failure renderer already supplies the clickable retry action.
             resolvePending(pending, msg.ok, msg.errorCode === 'previous_turn_missing'
-              ? 'Previous message did not reach the Bridge.'
+              ? t('chat.previousTurnMissing')
               : msg.error);
             if (msg.ok && pending.turnEnded) {
               promoteEchoedBubble(pending, {});
@@ -1090,7 +1091,7 @@ function dispatchWsMessage(msg) {
           pending.sessionId = msg.sessionId;
         }
         state.appState.session = msg.sessionId;
-        state.appState.sessionPreview = pending?.text?.trim() || 'New Session';
+        state.appState.sessionPreview = pending?.text?.trim() || t('newSession.title');
         if (pending?.text?.trim()) state._titleTier = 2;
         state.rootSessionId = msg.sessionId;
         state.rootSessionPreview = state.appState.sessionPreview;
@@ -1255,18 +1256,18 @@ function renderStrictToolBlock(element, block) {
     scheduleAgentThreadRefresh(toolUse.name);
     return;
   }
-  var label = block.name || 'Tool';
+  var label = block.name || '';
   var description = raw ? previewPartialInput(raw) : '';
   var displayLabel = state.appState.runtime === 'codex' && label === 'Bash'
-    ? 'Ran'
-    : label;
+    ? t('tool.ran')
+    : label || t('chat.tool');
   var fallbackCommandClass = label === 'Bash'
     ? (state.appState.runtime === 'codex' ? ' codex-ran' : ' claude-bash')
     : '';
   element.className = 'tl-item tool-node tool-running' + fallbackCommandClass;
   element.innerHTML = '<div class="tool-header"><span class="tool-name">'
     + esc(displayLabel) + '</span><span class="tool-desc">'
-    + esc(description) + '</span><span class="tool-status">running</span></div>';
+    + esc(description) + '</span><span class="tool-status">' + esc(t('chat.toolRunning')) + '</span></div>';
   window.setToolDetailsCollapsed?.(element, collapsed);
 }
 
@@ -2012,7 +2013,7 @@ function displayHistorySnapshot(data, pendingNodes) {
   var container = document.createElement('div');
   container.className = 'messages runtime-' + state.appState.runtime;
   container.innerHTML = '<div class="loading-older' + (state.wsHasMore ? '' : ' exhausted')
-    + '">Loading...</div>' + renderMessages(state.wsAllMessages, state.appState.runtime);
+    + '">' + esc(t('common.loading')) + '</div>' + renderMessages(state.wsAllMessages, state.appState.runtime);
   for (var pendingNode of pendingNodes) {
     var echo = Array.from(container.children).find(function (node) {
       return node.dataset.anchor === pendingNode.dataset.anchor
@@ -2028,7 +2029,7 @@ function displayHistorySnapshot(data, pendingNodes) {
   // A running Session can have no rows yet (a forked Skill writes none until it finishes):
   // keep the empty list so the running spinner shows.
   if (!state.wsAllMessages.length && !pendingNodes.length && data.status !== 'running') {
-    container.innerHTML = '<div class="empty">No messages</div>';
+    container.innerHTML = '<div class="empty">' + esc(t('chat.noMessages')) + '</div>';
   } else if (!state.wsAllMessages.length && !pendingNodes.length && data.sentPrompt) {
     container.insertAdjacentHTML('beforeend', '<div class="msg-user sent-prompt"><div class="msg-text">' + esc(data.sentPrompt) + '</div></div>');
   }
@@ -2249,15 +2250,15 @@ function showHistoryFailure(error) {
   var offline = error?.message === 'offline';
   var timeout = /timeout/.test(error?.message || '');
   setHistoryPhase(offline ? 'offline' : 'stale');
-  if (!offline && !document.hidden) showToast(timeout ? 'Request timeout' : error?.message || 'Unable to load this session');
+  if (!offline && !document.hidden) showToast(timeout ? t('chat.requestTimeout') : error?.message || t('chat.sessionLoadFailed'));
   var content = document.getElementById('content');
   // The skeleton's placeholders are not history.
   if (!content || content.querySelector('.messages:not(.skeleton-messages) :is(.assistant-turn, .msg-user)')) return;
-  var name = esc(window.displayDeviceName ? window.displayDeviceName(state.appState.device) : state.appState.device);
+  var name = window.displayDeviceName ? window.displayDeviceName(state.appState.device) : state.appState.device;
   content.innerHTML = '<div class="offline-empty"><div class="offline-empty-title">'
-    + (offline ? '<i class="crumb-offline-dot"></i>' + name + ' is offline'
-      : timeout ? name + ' is not responding' : 'Unable to load this session') + '</div>'
-    + (offline ? '<div>This session hasn&#39;t been loaded on this device yet.<br>It will load when ' + name + ' is back online.</div>' : '')
+    + (offline ? '<i class="crumb-offline-dot"></i>' + esc(t('app.deviceOffline', { name: name }))
+      : esc(timeout ? t('chat.deviceNotResponding', { name: name }) : t('chat.sessionLoadFailed'))) + '</div>'
+    + (offline ? '<div>' + esc(t('chat.offlineNotLoaded')) + '<br>' + esc(t('chat.offlineWillLoad', { name: name })) + '</div>' : '')
     + '</div>';
 }
 
@@ -2344,7 +2345,7 @@ function sendMessage() {
   if (!state.activeThreadCanSend) return;
   if (!images.length && handleCodexClientCommand(text, input)) return;
   if (!text && images.length) text = images.some(function (file) { return file.kind === 'file'; })
-    ? 'Please review the attached files' : 'Please review the attached image';
+    ? t('chat.reviewAttachedFiles') : t('chat.reviewAttachedImage');
   // Allow sending without wsSessionId for new sessions (projectHash is used)
   if (!state.wsSessionId && state.appState.session !== '__new__') return;
   // Agent sessions require at least 4 characters for the task description
@@ -2445,7 +2446,7 @@ function handleCodexClientCommand(text, input) {
   input.style.height = 'auto';
   clearComposerDraft();
   var original = input.placeholder;
-  input.placeholder = response ? 'Copied last response' : 'No response to copy';
+  input.placeholder = response ? t('chat.copiedLastResponse') : t('chat.noResponseToCopy');
   setTimeout(function () { input.placeholder = original; }, 1600);
   updateSendBtn();
   return true;
@@ -2476,7 +2477,7 @@ function updateSendBtn(options) {
   // detaches the SVG mid-tap, dropping a click that landed on it (had to tap 2-3×).
   if (btn.dataset.icon !== icon) {
     btn.innerHTML = icon === 'loading'
-      ? loadingSpinner({ size: 'small', label: 'Sending' })
+      ? loadingSpinner({ size: 'small', label: t('chat.sending') })
       : (icon === 'stop' ? _stopSvg : _sendSvg);
     btn.dataset.icon = icon;
   }
@@ -2695,7 +2696,7 @@ function doSend(fullText, displayText, images) {
     container.insertAdjacentHTML('beforeend',
       '<div class="msg-user"' + (displayText ? ' data-message-actions' : '') + ' hidden id="' + msgId + '" data-pending="1" data-anchor="' + msgId + '">' + attachHtml
       + '<div class="msg-text" onclick="toggleExpand(this)">' + esc(displayText) + '</div>'
-      + '<div class="msg-meta"><span class="msg-time sending-status">sending...</span>'
+      + '<div class="msg-meta"><span class="msg-time sending-status">' + esc(t('chat.sendingStatus')) + '</span>'
       + (displayText ? copyButtonHtml('message') : '') + '</div></div>');
   }
   updateSendBtn();
@@ -2805,7 +2806,7 @@ function handleCodexSendConflict(pending, msg) {
   showPendingMessage(pending);
   state.wsRunning = false;
   updateSendBtn();
-  pendingStatus(pending, 'Waiting for confirmation');
+  pendingStatus(pending, t('chat.waitingConfirmation'));
 
   _codexTakeover = { pending: pending, writer: writer, label: label, sending: false };
   var modal = document.getElementById('codexTakeoverModal');
@@ -2815,15 +2816,15 @@ function handleCodexSendConflict(pending, msg) {
   var confirm = document.getElementById('codexTakeoverConfirm');
   var cancel = document.getElementById('codexTakeoverCancel');
   // An app that keeps the session open is not closed; the message is sent alongside it.
-  document.getElementById('codexTakeoverTitle').textContent = label + (writer.sendAnyway ? ' session is open' : ' session is active');
-  desc.textContent = writer.sendAnyway ? 'The ' + label + ' app has this session open. Sending continues it here; reopen it in the app to see the new messages.'
-    : (writer.label || 'A ' + label + ' terminal') + (runtime === 'codex'
-    ? ' is running this session. Taking over will close it, send this message, and release the session when the turn finishes.'
-    : (writer.status === 'running' ? ' is running this session.' : ' has this session open.') + ' Taking over will close it and send this message.');
+  document.getElementById('codexTakeoverTitle').textContent = t(writer.sendAnyway ? 'chat.takeoverOpenTitle' : 'chat.takeoverActiveTitle', { runtime: label });
+  var holder = writer.label || t('chat.takeoverTerminal', { runtime: label });
+  desc.textContent = writer.sendAnyway ? t('chat.takeoverAppOpen', { runtime: label })
+    : t(runtime === 'codex' ? 'chat.takeoverCodexRunning'
+      : writer.status === 'running' ? 'chat.takeoverRunning' : 'chat.takeoverOpen', { writer: holder });
   error.textContent = '';
   confirm.style.display = '';
   setButtonLoading(confirm);
-  confirm.textContent = writer.sendAnyway ? 'Send anyway' : 'Take over and send';
+  confirm.textContent = writer.sendAnyway ? t('chat.sendAnyway') : t('chat.takeOverAndSend');
   confirm.classList.toggle('danger', !writer.sendAnyway);
   cancel.disabled = false;
   showCenteredModal(modal);
@@ -2842,7 +2843,7 @@ function closeCodexTakeoverModal() {
   if (!_codexTakeover || _codexTakeover.sending) return;
   var pending = _codexTakeover.pending;
   finishCodexTakeover(pending);
-  if (!pending.delivered) resolvePending(pending, false, 'Not sent');
+  if (!pending.delivered) resolvePending(pending, false, t('chat.notSent'));
 }
 
 function confirmCodexTakeover() {
@@ -2854,10 +2855,10 @@ function confirmCodexTakeover() {
   pending.awaitingTakeover = false;
   state.wsRunning = true;
   updateSendBtn();
-  pendingStatus(pending, writer.sendAnyway ? 'Sending...' : 'Taking over ' + _codexTakeover.label + '...');
+  pendingStatus(pending, writer.sendAnyway ? t('chat.sendingEllipsis') : t('chat.takingOverRuntime', { runtime: _codexTakeover.label }));
   var confirm = document.getElementById('codexTakeoverConfirm');
   var cancel = document.getElementById('codexTakeoverCancel');
-  setButtonLoading(confirm, writer.sendAnyway ? 'Sending' : 'Taking over');
+  setButtonLoading(confirm, writer.sendAnyway ? t('chat.sending') : t('chat.takingOver'));
   if (cancel) cancel.disabled = true;
   sendToBridge(pending, { takeover: true, expectedWriterPid: writer.pid });
   scheduleSendTimeout(pending.id);
@@ -3008,7 +3009,7 @@ function markPendingTime(pending) {
   el.dataset.ts = sentAt.toISOString();
   var status = el.querySelector('.sending-status');
   if (status) {
-    status.textContent = sentAt.toLocaleTimeString();
+    status.textContent = sentAt.toLocaleTimeString(getLocale());
     status.style.color = 'var(--text-muted)';
   }
 }
@@ -3029,8 +3030,8 @@ function markPendingFailed(pending, error) {
   if (!el) return;
   var status = el.querySelector('.sending-status');
   if (!status) return;
-  var label = error ? esc(error) : 'Not delivered';
-  status.innerHTML = label + ' · <span class="send-retry" onclick="retryPendingSend(\'' + pending.id + '\')">Retry</span>';
+  var label = esc(error || t('chat.notDelivered'));
+  status.innerHTML = label + ' · <span class="send-retry" onclick="retryPendingSend(\'' + pending.id + '\')">' + esc(t('common.retry')) + '</span>';
   status.style.color = 'var(--danger)';
 }
 
@@ -3123,7 +3124,7 @@ function resendPending(pending) {
   pending.turnEnded = false;
   _queuedTurnIds.add(pending.id);
   rememberLatestSend(pending.id, false, pending.seq);
-  pendingStatus(pending, 'sending...');
+  pendingStatus(pending, t('chat.sendingStatus'));
   applyResolvedLiveActivity('running');
   updateSendBtn();
   sendToBridge(pending);

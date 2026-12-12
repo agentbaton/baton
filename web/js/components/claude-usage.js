@@ -1,4 +1,5 @@
 // Claude Code's Settings panel rendered from structured headless control data.
+import { getLocale, t } from '../i18n/index.js';
 (function () {
   var panels = Object.create(null);
 
@@ -10,9 +11,15 @@
       .replace(/"/g, '&quot;');
   }
 
+  var compactFormats = {};
   function compactNumber(value) {
     var number = Number(value) || 0;
-    if (Math.abs(number) < 1000) return number.toLocaleString();
+    if (Math.abs(number) < 1000) return number.toLocaleString(getLocale());
+    if (!/^en\b/.test(getLocale())) {
+      compactFormats[getLocale()] = compactFormats[getLocale()]
+        || new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 });
+      return compactFormats[getLocale()].format(number);
+    }
     if (Math.abs(number) < 1000000) return (number / 1000).toFixed(number < 10000 ? 1 : 0) + 'k';
     if (Math.abs(number) < 1000000000) return (number / 1000000).toFixed(number < 10000000 ? 1 : 0) + 'm';
     return (number / 1000000000).toFixed(1) + 'b';
@@ -21,13 +28,13 @@
   function duration(value) {
     var milliseconds = Number(value) || 0;
     var seconds = Math.max(0, Math.round(milliseconds / 1000));
-    if (seconds < 60) return seconds + 's';
+    if (seconds < 60) return t('time.durationSeconds', { count: seconds });
     var minutes = Math.floor(seconds / 60);
     var remainder = seconds % 60;
-    if (minutes < 60) return minutes + 'm' + (remainder ? ' ' + remainder + 's' : '');
+    if (minutes < 60) return remainder ? t('time.durationMinutesSeconds', { minutes, seconds: remainder }) : t('time.durationMinutes', { count: minutes });
     var hours = Math.floor(minutes / 60);
     minutes %= 60;
-    return hours + 'h' + (minutes ? ' ' + minutes + 'm' : '');
+    return minutes ? t('usage.durationHoursMinutes', { h: hours, m: minutes }) : t('usage.durationHours', { h: hours });
   }
 
   function displayValue(value) {
@@ -37,7 +44,7 @@
   }
 
   function rows(items, className) {
-    if (!items || !items.length) return '<div class="cc-empty">No data available</div>';
+    if (!items || !items.length) return '<div class="cc-empty">' + t('usage.noData') + '</div>';
     return '<dl class="' + (className || 'cc-info-rows') + '">' + items.map(function (item) {
       var value = item.value;
       if (item.format === 'duration') value = duration(value);
@@ -64,33 +71,33 @@
   }
 
   function configTab(panel) {
-    var html = configSection('Applied for this session', panel.config.applied)
-      + configSection('Effective settings', panel.config.effective);
+    var html = configSection(t('usage.appliedSession'), panel.config.applied)
+      + configSection(t('usage.effectiveSettings'), panel.config.effective);
     for (var i = 0; i < (panel.config.sources || []).length; i++) {
       var source = panel.config.sources[i];
       html += configSection(source.source, source.entries);
     }
     if (panel.truncated) {
-      html += '<div class="cc-panel-note">Some details were omitted to fit remote transport.</div>';
+      html += '<div class="cc-panel-note">' + t('usage.truncated') + '</div>';
     }
-    return html || '<div class="cc-empty">No settings reported</div>';
+    return html || '<div class="cc-empty">' + t('usage.noSettings') + '</div>';
   }
 
   function usageTab(panel) {
     var html = rows(panel.usage.items);
     if (panel.usage.subscriptionType) {
-      html += '<div class="cc-usage-note">Subscription: '
-        + esc(panel.usage.subscriptionType) + '</div>';
+      html += '<div class="cc-usage-note">'
+        + t('usage.subscription', { type: esc(panel.usage.subscriptionType) }) + '</div>';
     }
     if (panel.usage.rateLimitsAvailable && panel.usage.rateLimits) {
-      html += configSection('Rate limits', [{
-        key: 'Limits',
+      html += configSection(t('usage.rateLimits'), [{
+        key: t('usage.limits'),
         value: panel.usage.rateLimits,
       }]);
     }
     if (panel.usage.behaviors) {
-      html += configSection('Limit contributors', [{
-        key: 'Behaviors',
+      html += configSection(t('usage.limitContributors'), [{
+        key: t('usage.behaviors'),
         value: panel.usage.behaviors,
       }]);
     }
@@ -117,7 +124,7 @@
       var tokens = Number(day.tokens) || 0;
       var activity = tokens || Number(day.sessions) || 0;
       values[day.date] = activity;
-      units[day.date] = tokens ? 'tokens' : 'sessions';
+      units[day.date] = tokens ? 'usage.heatTokens' : 'usage.heatSessions';
       if (activity > max) max = activity;
     });
     var cells = [];
@@ -125,25 +132,25 @@
       var key = dateKey(cursor);
       var value = values[key] || 0;
       var level = value && max ? Math.max(1, Math.ceil((value / max) * 4)) : 0;
-      cells.push('<span class="cc-heat-cell level-' + level + '" title="' + esc(key)
-        + ': ' + esc(compactNumber(value)) + ' ' + esc(units[key] || 'tokens') + '"></span>');
+      cells.push('<span class="cc-heat-cell level-' + level + '" title="'
+        + esc(t(units[key] || 'usage.heatTokens', { date: key, value: compactNumber(value), count: value })) + '"></span>');
     }
     return '<div class="cc-heat-scroll"><div class="cc-heatmap">' + cells.join('')
-      + '</div></div><div class="cc-heat-legend"><span>Less</span>'
+      + '</div></div><div class="cc-heat-legend"><span>' + t('usage.less') + '</span>'
       + '<i class="level-0"></i><i class="level-1"></i><i class="level-2"></i>'
-      + '<i class="level-3"></i><i class="level-4"></i><span>More</span></div>';
+      + '<i class="level-3"></i><i class="level-4"></i><span>' + t('usage.more') + '</span></div>';
   }
 
   function summary(range) {
     var item = range.summary || {};
     var cards = [
-      ['Total tokens', compactNumber(item.totalTokens)],
-      ['Sessions', compactNumber(item.sessions)],
-      ['Active days', compactNumber(item.activeDays) + '/' + compactNumber(item.periodDays)],
-      ['Longest session', duration(item.longestSessionMs)],
-      ['Longest streak', compactNumber(item.longestStreak) + ' days'],
-      ['Current streak', compactNumber(item.currentStreak) + ' days'],
-      ['Most active day', item.mostActiveDay || '—'],
+      [t('usage.totalTokens'), compactNumber(item.totalTokens)],
+      [t('usage.sessions'), compactNumber(item.sessions)],
+      [t('usage.activeDays'), compactNumber(item.activeDays) + '/' + compactNumber(item.periodDays)],
+      [t('usage.longestSession'), duration(item.longestSessionMs)],
+      [t('usage.longestStreak'), t('usage.days', { count: Number(item.longestStreak) || 0, value: compactNumber(item.longestStreak) })],
+      [t('usage.currentStreak'), t('usage.days', { count: Number(item.currentStreak) || 0, value: compactNumber(item.currentStreak) })],
+      [t('usage.mostActiveDay'), item.mostActiveDay || '—'],
     ];
     return '<div class="cc-stat-grid">' + cards.map(function (card) {
       return '<div><span>' + esc(card[0]) + '</span><strong>' + esc(card[1]) + '</strong></div>';
@@ -154,10 +161,10 @@
     var breakdown = range.tokenBreakdown || {};
     return heatmap(range, today) + summary(range)
       + '<div class="cc-token-breakdown">'
-      + '<span>Input <strong>' + esc(compactNumber(breakdown.input)) + '</strong></span>'
-      + '<span>Output <strong>' + esc(compactNumber(breakdown.output)) + '</strong></span>'
-      + '<span>Cache write <strong>' + esc(compactNumber(breakdown.cacheCreation)) + '</strong></span>'
-      + '<span>Cache read <strong>' + esc(compactNumber(breakdown.cacheRead)) + '</strong></span>'
+      + '<span>' + t('usage.input') + ' <strong>' + esc(compactNumber(breakdown.input)) + '</strong></span>'
+      + '<span>' + t('usage.output') + ' <strong>' + esc(compactNumber(breakdown.output)) + '</strong></span>'
+      + '<span>' + t('usage.cacheWrite') + ' <strong>' + esc(compactNumber(breakdown.cacheCreation)) + '</strong></span>'
+      + '<span>' + t('usage.cacheRead') + ' <strong>' + esc(compactNumber(breakdown.cacheRead)) + '</strong></span>'
       + '</div>';
   }
 
@@ -221,8 +228,8 @@
       var dots = labels.length <= 31 ? (item.values || []).map(function (value, index) {
         if (!(Number(value) || 0)) return '';
         return '<circle cx="' + x(index).toFixed(1) + '" cy="' + y(value).toFixed(1)
-          + '" r="2.5" fill="' + color + '"><title>' + esc(item.label) + ' · '
-          + esc(labels[index]) + ': ' + esc(compactNumber(value)) + ' tokens</title></circle>';
+          + '" r="2.5" fill="' + color + '"><title>' + esc(t('usage.chartPoint', { model: item.label, date: labels[index], value: compactNumber(value) }))
+          + '</title></circle>';
       }).join('') : '';
       return '<polyline points="' + points + '" fill="none" stroke="' + color
         + '" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>' + dots;
@@ -232,9 +239,9 @@
         + esc(item.label) + '</span>';
     }).join('');
     return '<div class="cc-model-chart-block"><div class="cc-model-chart-title">'
-      + '<strong>Model usage over time</strong><span>Tokens</span></div>'
+      + '<strong>' + t('usage.modelChartTitle') + '</strong><span>' + t('usage.tokens') + '</span></div>'
       + '<div class="cc-model-chart-scroll"><svg class="cc-model-chart" viewBox="0 0 '
-      + width + ' ' + height + '" role="img" aria-label="Model token usage over time">'
+      + width + ' ' + height + '" role="img" aria-label="' + t('usage.modelChartLabel') + '">'
       + '<g class="cc-chart-grid">' + yGrid + xTicks + '</g>'
       + '<line class="cc-chart-axis" x1="' + left + '" y1="' + top + '" x2="' + left
       + '" y2="' + (top + plotHeight) + '"></line><line class="cc-chart-axis" x1="'
@@ -245,17 +252,17 @@
 
   function models(range) {
     var list = range.models || [];
-    if (!list.length) return '<div class="cc-empty">No model usage recorded</div>';
+    if (!list.length) return '<div class="cc-empty">' + t('usage.noModelUsage') + '</div>';
     var max = Math.max.apply(null, list.map(function (model) { return Number(model.total) || 0; }));
     return modelChart(range.modelChart) + '<div class="cc-model-list">' + list.map(function (model) {
       var width = max ? Math.max(2, Math.round(((Number(model.total) || 0) / max) * 100)) : 0;
       return '<div class="cc-model-row"><div class="cc-model-heading"><strong>'
-        + esc(model.label || model.id) + '</strong><span>' + esc(compactNumber(model.total))
-        + ' tokens</span></div><div class="cc-model-bar"><i style="width:' + width
+        + esc(model.label || model.id) + '</strong><span>' + esc(t('usage.tokensValue', { value: compactNumber(model.total) }))
+        + '</span></div><div class="cc-model-bar"><i style="width:' + width
         + '%"></i></div><div class="cc-model-detail">'
-        + '<span>in ' + esc(compactNumber(model.input)) + '</span>'
-        + '<span>out ' + esc(compactNumber(model.output)) + '</span>'
-        + '<span>cache ' + esc(compactNumber((model.cacheCreation || 0) + (model.cacheRead || 0)))
+        + '<span>' + esc(t('usage.modelIn', { value: compactNumber(model.input) })) + '</span>'
+        + '<span>' + esc(t('usage.modelOut', { value: compactNumber(model.output) })) + '</span>'
+        + '<span>' + esc(t('usage.modelCache', { value: compactNumber((model.cacheCreation || 0) + (model.cacheRead || 0)) }))
         + '</span></div></div>';
     }).join('') + '</div>';
   }
@@ -264,8 +271,8 @@
     var ranges = panel.stats.ranges || [];
     return '<div class="cc-stats-toolbar">'
       + '<div class="cc-subtabs" role="tablist">'
-      + '<button class="active" type="button" onclick="switchClaudeStatsView(this,\'overview\')">Overview</button>'
-      + '<button type="button" onclick="switchClaudeStatsView(this,\'models\')">Models</button></div>'
+      + '<button class="active" type="button" onclick="switchClaudeStatsView(this,\'overview\')">' + t('usage.overview') + '</button>'
+      + '<button type="button" onclick="switchClaudeStatsView(this,\'models\')">' + t('usage.models') + '</button></div>'
       + '<div class="cc-range-tabs">' + ranges.map(function (range, index) {
         return '<button class="' + (index === 0 ? 'active' : '') + '" type="button" data-range="'
           + esc(range.key) + '" onclick="switchClaudeStatsRange(this,\'' + esc(range.key) + '\')">'
@@ -289,6 +296,7 @@
     var id = 'cc-usage-' + Math.random().toString(36).slice(2, 10);
     panels[id] = panel;
     var tabs = ['status', 'config', 'usage', 'stats'];
+    var tabLabels = { status: t('usage.tabStatus'), config: t('usage.tabConfig'), usage: t('usage.tabUsage'), stats: t('usage.tabStats') };
     var initial = tabs.indexOf(panel.initialTab) === -1 ? 'usage' : panel.initialTab;
     var content = {
       status: statusTab(panel),
@@ -300,9 +308,9 @@
       + '<div class="cc-panel-tabs" role="tablist">' + tabs.map(function (tab) {
         return '<button type="button" class="' + (tab === initial ? 'active' : '')
           + '" onclick="switchClaudeUsageTab(this,\'' + tab + '\')">'
-          + tab.charAt(0).toUpperCase() + tab.slice(1) + '</button>';
-      }).join('') + '</div><button class="cc-panel-copy" type="button" title="Copy as text" '
-      + 'aria-label="Copy as text" onclick="copyClaudeUsagePanel(this)">' + copyIcon()
+          + tabLabels[tab] + '</button>';
+      }).join('') + '</div><button class="cc-panel-copy" type="button" title="' + t('usage.copyText') + '" '
+      + 'aria-label="' + t('usage.copyText') + '" onclick="copyClaudeUsagePanel(this)">' + copyIcon()
       + '</button></div><div class="cc-panel-body">' + tabs.map(function (tab) {
         return '<section class="cc-panel-tab' + (tab === initial ? ' active' : '')
           + '" data-tab="' + tab + '">' + content[tab] + '</section>';
@@ -348,10 +356,10 @@
     if (!data || !navigator.clipboard?.writeText) return;
     navigator.clipboard.writeText(data.rawText || '').then(function () {
       button.classList.add('copied');
-      button.setAttribute('title', 'Copied');
+      button.setAttribute('title', t('common.copied'));
       setTimeout(function () {
         button.classList.remove('copied');
-        button.setAttribute('title', 'Copy as text');
+        button.setAttribute('title', t('usage.copyText'));
       }, 1200);
     }).catch(function () {});
   };

@@ -1,5 +1,12 @@
 // In-app alerts (bridge/notify.mjs), shown like the native push while the app is in front: newest on top,
 // one per Session, at most MAX before "N more"; they stay until closed, swiped away or tapped (opens the Session).
+import { getLocale, t } from '../i18n/index.js';
+
+// The Bridge words alerts in English: "✅ Done · …" / "🟡 Needs input · …"; only that leading word is translated.
+function localizeBody(body) {
+  return String(body).replace(/^(✅ )Done(?= · |$)/u, (m, mark) => mark + t('status.done'))
+    .replace(/^(🟡 )Needs input(?= · |$)/u, (m, mark) => mark + t('status.needsInput'));
+}
 const MAX = 3;
 let stack = null;
 let items = []; // { key, alert, at, id }
@@ -47,13 +54,13 @@ function draw() {
   if (items.length > MAX) {
     const more = document.createElement('button');
     more.className = 'inapp-more';
-    more.textContent = expanded ? 'Collapse' : `${items.length - MAX} more`;
+    more.textContent = expanded ? t('notify.collapse') : t('notify.more', { count: items.length - MAX });
     more.onclick = () => { expanded = !expanded; draw(); };
     const clear = document.createElement('button');
     clear.className = 'inapp-more inapp-clear';
     clear.textContent = '✕';
-    clear.title = 'Clear all';
-    clear.setAttribute('aria-label', 'Clear all');
+    clear.title = t('notify.clearAll');
+    clear.setAttribute('aria-label', t('notify.clearAll'));
     clear.onclick = () => { items = []; draw(); };
     const row = document.createElement('div');
     row.className = 'inapp-actions';
@@ -69,11 +76,11 @@ function card(n) {
   el.setAttribute('role', 'alert');
   el.innerHTML = '<img src="assets/baton-notification-icon.png" alt=""><div class="inapp-head"><div class="inapp-title"></div>'
     + '<span class="inapp-time"></span></div><div class="inapp-subtitle"></div><div class="inapp-body"></div>'
-    + '<button class="inapp-close" aria-label="Close">✕</button>';
+    + '<button class="inapp-close" aria-label="' + t('common.close') + '">✕</button>';
   el.querySelector('.inapp-title').textContent = n.alert.projectName;
-  el.querySelector('.inapp-time').textContent = n.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  el.querySelector('.inapp-time').textContent = n.at.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
   el.querySelector('.inapp-subtitle').textContent = n.alert.sessionTitle || '';
-  el.querySelector('.inapp-body').textContent = n.alert.body;
+  el.querySelector('.inapp-body').textContent = localizeBody(n.alert.body);
   el.querySelector('.inapp-close').onclick = (event) => { event.stopPropagation(); fadeOut(el, n.id); };
   el.onclick = () => {
     if (el.dataset.swiped) return;

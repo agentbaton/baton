@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <libkern/OSByteOrder.h>
+#import <Security/Security.h>
 
 static int _baton_swizzle_attempts = 0;
 static int _baton_cancel_swizzle_attempts = 0;
@@ -88,6 +89,10 @@ static NSString *baton_snapshot_style(NSData *file, uint32_t *width, uint32_t *h
     return rgba[9] + rgba[11] + rgba[13] < 300 ? @"dark" : @"light";
 }
 
+// Snapshots iOS draws for this process come after this; set when the binary loads.
+static CFAbsoluteTime baton_process_start;
+__attribute__((constructor)) static void baton_note_process_start(void) { baton_process_start = CFAbsoluteTimeGetCurrent(); }
+
 static void baton_sync_launch_snapshots(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t once;
@@ -100,6 +105,27 @@ static void baton_sync_launch_snapshots(void) {
         NSString *saved = [library stringByAppendingPathComponent:@"Application Support/BatonLaunchSnapshots"];
         NSArray<NSString *> *names = [[fm contentsOfDirectoryAtPath:live error:nil]
             filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self ENDSWITH '.ktx'"]];
+        // The launch screen is localized: snapshots drawn before the last language change are dropped (and the copy
+        // made from them), so iOS draws the next start in the new language.
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSString *localization = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"";
+        if (![[defaults stringForKey:@"baton-launch-localization"] isEqual:localization]) {
+            if ([defaults stringForKey:@"baton-launch-localization"]) [defaults setObject:[NSDate dateWithTimeIntervalSinceReferenceDate:baton_process_start] forKey:@"baton-launch-language-at"];
+            [defaults setObject:localization forKey:@"baton-launch-localization"];
+        }
+        NSDate *changed = [defaults objectForKey:@"baton-launch-language-at"];
+        if ([changed isKindOfClass:[NSDate class]]) {
+            BOOL stale = NO;
+            for (NSString *name in names) {
+                NSDate *drawn = [fm attributesOfItemAtPath:[live stringByAppendingPathComponent:name] error:nil].fileModificationDate;
+                if (drawn && [drawn compare:changed] == NSOrderedAscending) stale = YES;
+            }
+            if (stale) {
+                for (NSString *name in names) [fm removeItemAtPath:[live stringByAppendingPathComponent:name] error:nil];
+                [fm removeItemAtPath:saved error:nil];
+                return;
+            }
+        }
         if (!names.count) return;
         // Snapshots are kept as the system rendered them; a new set (app update) replaces the copy.
         NSString *manifestPath = [saved stringByAppendingPathComponent:@"manifest.plist"];
@@ -138,6 +164,88 @@ static void baton_sync_launch_snapshots(void) {
         }
     });
 }
+
+// The language chosen in Baton becomes the app's AppleLanguages (iOS's per-app language), so the launch screen,
+// permission prompts and system sheets use it from the next start. "system" removes only the value Baton wrote:
+// a language picked in iOS Settings → Baton stays.
+@interface BatonLocaleHandler : NSObject <WKScriptMessageHandler>
+@end
+
+// The notification extension words pushes in the chosen language; it reads this through the shared keychain group.
+static void baton_share_push_language(NSString *language) {
+    NSString *group = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BatonKeychainGroup"] ?: @"";
+    NSDictionary *item = @{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.batonai.push", (__bridge id)kSecAttrAccount: @"language",
+        (__bridge id)kSecAttrAccessGroup: group};
+    NSMutableDictionary *read = [item mutableCopy];
+    read[(__bridge id)kSecReturnData] = @YES;
+    CFTypeRef found = NULL;
+    NSString *current = nil;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)read, &found) == errSecSuccess && found) {
+        current = [[NSString alloc] initWithData:(__bridge_transfer NSData *)found encoding:NSUTF8StringEncoding];
+    }
+    if ([(current ?: @"") isEqualToString:language]) return;
+    SecItemDelete((__bridge CFDictionaryRef)item);
+    if (!language.length) return;
+    NSMutableDictionary *add = [item mutableCopy];
+    add[(__bridge id)kSecValueData] = [language dataUsingEncoding:NSUTF8StringEncoding];
+    add[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleAfterFirstUnlock;
+    SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+}
+
+// What "System" means for the page: a language picked in iOS Settings → Baton, else the device's. The page's
+// navigator.languages would report the language Baton itself applied.
+static NSString *baton_system_languages_json(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSArray *languages = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    if (!languages || [languages isEqual:[defaults arrayForKey:@"baton-applied-languages"]])
+        languages = [defaults persistentDomainForName:NSGlobalDomain][@"AppleLanguages"];
+    if (![languages isKindOfClass:[NSArray class]]) languages = @[];
+    NSData *json = [NSJSONSerialization dataWithJSONObject:languages options:0 error:nil];
+    return json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"[]";
+}
+
+static NSString *baton_system_languages_script(void) {
+    return [NSString stringWithFormat:@"window.__BATON_SYSTEM_LANGUAGES__=%@;", baton_system_languages_json()];
+}
+
+@implementation BatonLocaleHandler
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if (!message.frameInfo.isMainFrame || ![message.body isKindOfClass:[NSDictionary class]]) return;
+    NSString *preference = ((NSDictionary *)message.body)[@"preference"];
+    NSArray *known = @[@"system", @"en", @"zh-Hans", @"zh-Hant", @"ja", @"ko", @"es", @"pt-BR", @"de", @"fr"];
+    if (![preference isKindOfClass:[NSString class]] || ![known containsObject:preference]) return;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSArray *current = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    NSArray *applied = [defaults arrayForKey:@"baton-applied-languages"];
+    // A language picked in iOS Settings → Baton after Baton applied one is newer: the page follows it as "System".
+    BOOL settingsChanged = applied && ![current isEqual:applied];
+    if (settingsChanged) {
+        [defaults removeObjectForKey:@"baton-applied-languages"];
+        preference = @"system";
+    } else if ([preference isEqual:@"system"]) {
+        if (applied) {
+            [defaults removeObjectForKey:@"baton-applied-languages"];
+            [defaults removeObjectForKey:@"AppleLanguages"];
+            [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
+        }
+    } else if (![current isEqual:@[preference]]) {
+        // Only a value Baton writes is Baton's; one equal to the choice already (iOS Settings) stays the user's.
+        [defaults setObject:@[preference] forKey:@"baton-applied-languages"];
+        [defaults setObject:@[preference] forKey:@"AppleLanguages"];
+        [defaults setObject:[NSDate date] forKey:@"baton-launch-language-at"];
+    }
+    baton_sync_launch_snapshots();
+    // Pushes use the explicit choice, else a language picked in iOS Settings, else the device's (extension default).
+    NSArray *own = [defaults persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"];
+    baton_share_push_language(![preference isEqual:@"system"] ? preference
+        : (own.count && ![own isEqual:[defaults arrayForKey:@"baton-applied-languages"]] ? own.firstObject : @""));
+    NSString *reply = [NSString stringWithFormat:@"window.__batonNativeLanguages&&window.__batonNativeLanguages(%@,%@);",
+        baton_system_languages_json(), settingsChanged ? @"true" : @"false"];
+    [message.webView evaluateJavaScript:reply completionHandler:nil];
+}
+@end
+
 
 @interface BatonAppearanceHandler : NSObject <WKScriptMessageHandler>
 @end
@@ -234,6 +342,7 @@ static void baton_install_appearance_bridge(WKWebView *webview) {
     [webview.configuration.userContentController addScriptMessageHandler:handler name:@"batonAppearance"];
     [webview.configuration.userContentController addScriptMessageHandler:[BatonComposerHandler new] name:@"batonComposer"];
     [webview.configuration.userContentController addScriptMessageHandler:[BatonSplitHandler new] name:@"batonSplit"];
+    [webview.configuration.userContentController addScriptMessageHandler:[BatonLocaleHandler new] name:@"batonLocale"];
     BatonScrollLock *lock = [BatonScrollLock new];
     [webview.scrollView addObserver:lock forKeyPath:@"contentOffset" options:0 context:NULL];
     objc_setAssociatedObject(webview.scrollView, &_baton_scroll_lock_key, lock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -248,7 +357,8 @@ static void baton_install_appearance_bridge(WKWebView *webview) {
             if (_baton_split) baton_split_keyboard(note, weakWebview, NO);
         }];
     objc_setAssociatedObject(webview, &_baton_appearance_installed_key, handler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSString *script = [NSString stringWithFormat:@"window.__BATON_NATIVE_THEME__='%@';", baton_preference()];
+    NSString *script = [NSString stringWithFormat:@"window.__BATON_NATIVE_THEME__='%@';%@", baton_preference(),
+        baton_system_languages_script()];
     [webview.configuration.userContentController addUserScript:[[WKUserScript alloc]
         initWithSource:script injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
     UIColor *background = baton_appearance_color(@"canvas", @"#0d1117");

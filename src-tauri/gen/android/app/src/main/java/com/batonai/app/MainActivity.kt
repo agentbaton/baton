@@ -119,6 +119,17 @@ class MainActivity : TauriActivity() {
       @JavascriptInterface
       fun getTheme(): String = preference
       @JavascriptInterface
+      fun setLaunchLabels(value: String) {
+        val next = try { JSONObject(value) } catch (_: Exception) { return }
+        val active = next.optString("active").take(80)
+        val recent = next.optString("recent").take(80)
+        if (active.isEmpty() || recent.isEmpty()) return
+        appearance.edit().putString("launchActive", active).putString("launchRecent", recent)
+          .putBoolean("launchExplicit", next.optString("preference", "system") != "system")
+          .putString("launchLocale", next.optString("locale").take(16))
+          .putString("launchSystem", resources.configuration.locales[0].toLanguageTag()).apply()
+      }
+      @JavascriptInterface
       fun setTheme(value: String) {
         val next = try { JSONObject(value) } catch (_: Exception) { return }
         val mode = next.optString("mode")

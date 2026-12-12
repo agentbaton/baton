@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="push_running">Baton はバックグラウンドで実行中です</string>
+  <string name="push_status_channel">バックグラウンド</string>
+  <string name="push_alert_channel">セッションの更新</string>
+  <string name="push_placeholder">Baton を開いてこの更新を確認してください。</string>
+  <string name="push_done">完了</string>
+  <string name="push_needs_input">入力待ち</string>
+</resources>

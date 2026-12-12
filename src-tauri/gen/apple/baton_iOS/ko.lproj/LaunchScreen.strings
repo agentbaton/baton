@@ -1,0 +1,3 @@
+/* Launch screen section titles (web: home.activeSessions / home.recentProjects, shown upper-cased) */
+"titleActive.text" = "활성 세션";
+"titleRecent.text" = "최근 프로젝트";

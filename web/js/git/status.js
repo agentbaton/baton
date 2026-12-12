@@ -22,6 +22,7 @@ import {
   renderGitHeader,
   setGitLoading,
 } from './page.js';
+import { t } from '../i18n/index.js';
 import { requestGit } from './rpc.js';
 import { renderGitStatus } from './status-render.js';
 import { clearGitStatusView, saveGitStatusView } from './view-state.js';
@@ -41,7 +42,7 @@ var edgeBack = registerEdgeBackLayer({
 });
 
 function projectHash() { return state.appState.project?.hash || ''; }
-function projectName() { return state.appState.project?.name || 'Project'; }
+function projectName() { return state.appState.project?.name || t('project.defaultName'); }
 
 function snapshotCacheKey() {
   return JSON.stringify([state.SERVER, state.appState.device || '', projectHash()]);

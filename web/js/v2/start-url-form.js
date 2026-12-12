@@ -8,6 +8,7 @@ import '../api.js';
 import { parseLink, recoverAccount, signInWithLink, viaComputer } from './pairing.js';
 import { fromPhrase } from './recovery.js';
 import { forgetAccountKey } from './account-key.js';
+import { t } from '../i18n/index.js';
 import '../../css/start-url.css';
 
 // Tauri/native (non-http origin) shows the QR scanner and accepts Start URLs from any origin.
@@ -22,18 +23,20 @@ const SCAN_ICON = '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/sv
   + '<path d="M832 544 192 544C172.8 544 160 531.2 160 512S172.8 480 192 480l640 0c19.2 0 32 12.8 32 32S851.2 544 832 544z"/>'
   + '</svg>';
 
-const HELP_LINK = '<a class="field-help" href="https://agentbaton.app" target="_blank" rel="noopener" data-external'
-  + ' aria-label="Where to get a Start URL" title="Where to get a Start URL"><svg viewBox="0 0 24 24" fill="none"'
+const text = (key) => t(key).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+const helpLink = () => '<a class="field-help" href="https://agentbaton.app" target="_blank" rel="noopener" data-external'
+  + ' aria-label="' + text('signin.whereToGet') + '" title="' + text('signin.whereToGet') + '"><svg viewBox="0 0 24 24" fill="none"'
   + ' stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/>'
   + '<path d="M12 11v5M12 8h.01"/></svg></a>';
 
-const MARKUP = '<div class="logo"><img src="assets/baton-logo.svg" alt=""></div>'
-  + '<h1>Baton</h1><p class="tagline">Your agents, anywhere.</p>'
+const markup = () => '<div class="logo"><img src="assets/baton-logo.svg" alt=""></div>'
+  + '<h1>Baton</h1><p class="tagline">' + text('signin.tagline') + '</p>'
   + '<div class="input-group"><label>Start URL</label><div class="start-url-row">'
-  + '<input type="url" placeholder="Paste your Baton Start URL" autocomplete="off">'
-  + '<button type="button" class="scan-btn" aria-label="Scan QR code" title="Scan QR code" hidden>' + SCAN_ICON + '</button>'
+  + '<input type="url" placeholder="' + text('signin.placeholder') + '" autocomplete="off">'
+  + '<button type="button" class="scan-btn" aria-label="' + text('signin.scanQr') + '" title="' + text('signin.scanQr') + '" hidden>' + SCAN_ICON + '</button>'
   + '</div></div>'
-  + '<button type="button" class="btn">Connect</button><div class="error"></div>';
+  + '<button type="button" class="btn">' + text('signin.connect') + '</button><div class="error"></div>';
 
 // iOS keeps the keyboard open on taps that land on non-focusable areas.
 if (touch) {
@@ -51,10 +54,10 @@ export async function exchangeToken(server, token) {
     body: JSON.stringify({ token: token }),
   });
   if (!res.ok) {
-    throw new Error(res.status === 401 ? 'Link expired. Get a new one from Setup or re-run deploy.' : 'Connection failed');
+    throw new Error(res.status === 401 ? t('signin.linkExpired') : t('pairing.connectionFailed'));
   }
   var data = await res.json();
-  if (!data || !data.apiKey) throw new Error('Invalid response');
+  if (!data || !data.apiKey) throw new Error(t('signin.invalidResponse'));
   return data.apiKey;
 }
 
@@ -71,15 +74,15 @@ export async function routeAfterLogin(key, server) {
 
 function errorMessage(e) {
   var msg = e && e.message ? String(e.message) : '';
-  if (msg.indexOf('401') === 0) return 'Invalid API key';
-  return msg || 'Connection failed';
+  if (msg.indexOf('401') === 0) return t('signin.invalidKey');
+  return msg || t('pairing.connectionFailed');
 }
 
 // adding: signed in, Add device. onAdded runs after a computer was added (default: home).
 export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
   root.classList.add('start-url-form');
-  root.innerHTML = MARKUP;
-  if (!adding) root.querySelector('label').insertAdjacentHTML('beforeend', HELP_LINK);
+  root.innerHTML = markup();
+  if (!adding) root.querySelector('label').insertAdjacentHTML('beforeend', helpLink());
   var input = root.querySelector('input');
   var btn = root.querySelector('.btn');
   var errEl = root.querySelector('.error');
@@ -88,21 +91,22 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
   var scanModule = null;
   var cancelInFlight = false;
 
-  function showLoading(text) {
+  function showLoading(label) {
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>' + text;
+    btn.innerHTML = '<span class="spinner"></span>';
+    btn.append(label);
     errEl.style.display = 'none';
   }
 
   function showError(text) {
     btn.disabled = false;
-    btn.textContent = 'Connect';
+    btn.textContent = t('signin.connect');
     errEl.textContent = text;
     errEl.style.display = 'block';
   }
 
   function attempt(task) {
-    showLoading('Connecting');
+    showLoading(t('signin.connecting'));
     return Promise.resolve().then(task).catch(function (e) { showError(errorMessage(e)); });
   }
 
@@ -110,10 +114,10 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
   async function applyStartUrl(raw) {
     var link = parseLink(raw);
     if (link) return applyLink(link, adding);
-    if (adding) throw new Error('Log out first to join another account.');
+    if (adding) throw new Error(t('signin.logoutFirst'));
     if (raw.trim().split(/\s+/).length === 24) {
       var k = await fromPhrase(raw);
-      if (!k) throw new Error('Check the recovery phrase: a word is wrong or missing.');
+      if (!k) throw new Error(t('signin.badPhrase'));
       var recoveryServer = localStorage.getItem('_as') || localStorage.getItem('_ls') || state.SERVER;
       setCredentials(await recoverAccount(recoveryServer, k), recoveryServer);
       location.replace('index.html');
@@ -128,16 +132,16 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
       token = u.searchParams.get('t') || '';
       key = u.searchParams.get('key') || '';
     } catch (_) {
-      throw new Error('Invalid Start URL');
+      throw new Error(t('signin.invalidUrl'));
     }
-    if (!token && !key) throw new Error('Start URL is missing ?t= or ?key=');
+    if (!token && !key) throw new Error(t('signin.missingToken'));
     await routeAfterLogin(token ? await exchangeToken(server, token) : key, server);
   }
 
   // Signed in, only a computer's code is accepted: an online computer of the account adds it.
   async function applyLink(link, signedIn) {
     if (signedIn) {
-      if (link.kind !== 'j') throw new Error('This code adds a new phone. To move that computer to your account, run `baton leave` on it (or `~/.baton-bridge/baton leave`; Windows: `baton leave` in a new terminal) and scan the new code.');
+      if (link.kind !== 'j') throw new Error(t('addDevice.notAComputer'));
       var reply = await viaComputer('pair_approve', { link: link.text });
       return finishAdd(reply.deviceName, reply.displayName);
     }
@@ -172,7 +176,7 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
 
   btn.addEventListener('click', function () {
     var raw = (input.value || '').trim();
-    if (!raw) { showError('Please enter your Baton Start URL'); return; }
+    if (!raw) { showError(t('signin.enterUrl')); return; }
     attempt(function () { return applyStartUrl(raw); });
   });
   input.addEventListener('keydown', function (event) { if (event.key === 'Enter') btn.click(); });
@@ -194,7 +198,7 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
         var perm = await mod.checkPermissions();
         if (perm !== 'granted') {
           perm = await mod.requestPermissions();
-          if (perm !== 'granted') { scanModule = null; showError('Camera permission denied'); return; }
+          if (perm !== 'granted') { scanModule = null; showError(t('signin.cameraDenied')); return; }
         }
         // windowed:false → camera fully covers the webview. iOS: native × button
         // injected by main.mm. Android: the system Back cancels (cancelScan).
@@ -204,7 +208,7 @@ export function mountStartUrlForm(root, { adding = false, onAdded } = {}) {
       } catch (e) {
         scanModule = null;
         var msg = (e && e.message) ? String(e.message) : '';
-        if (!/cancel/i.test(msg)) showError(msg || 'Scan failed');
+        if (!/cancel/i.test(msg)) showError(msg || t('signin.scanFailed'));
       }
     });
     // Tauri keeps listeners across page loads, so the sign-in page registers its own Back;

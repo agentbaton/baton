@@ -36,12 +36,12 @@ targets:
       - path: assets
         buildPhase: resources
         type: folder
-      - path: LaunchScreen.storyboard
     info:
       path: baton_iOS/Info.plist
       properties:
         BatonKeychainGroup: $(AppIdentifierPrefix)com.batonai.shared
         BatonPushEnvironment: $(BATON_APNS_ENVIRONMENT)
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, es, pt-BR, de, fr]
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIStatusBarStyle: UIStatusBarStyleDefault
@@ -62,8 +62,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 2.0.3
-        CFBundleVersion: "104"
+        CFBundleShortVersionString: 2.0.4
+        CFBundleVersion: "108"
         NSMicrophoneUsageDescription: Baton uses the microphone for voice input.
         NSSpeechRecognitionUsageDescription: Baton uses speech recognition to convert your voice to text.
         NSPhotoLibraryAddUsageDescription: Baton can save downloaded images or videos when you choose Save in the share sheet.
@@ -133,8 +133,8 @@ targets:
       properties:
         BatonKeychainGroup: $(AppIdentifierPrefix)com.batonai.shared
         CFBundleDisplayName: Baton
-        CFBundleShortVersionString: 2.0.3
-        CFBundleVersion: "104"
+        CFBundleShortVersionString: 2.0.4
+        CFBundleVersion: "108"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

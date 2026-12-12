@@ -1,6 +1,6 @@
-import '../css/text-size.css';
 import { initMacosZoom } from './macos-zoom.js';
 import { layoutPixels } from './page-zoom.js';
+import { t } from './i18n/index.js';
 
 export function mountTextSizeSettings() {
   const macos = initMacosZoom();
@@ -9,7 +9,7 @@ export function mountTextSizeSettings() {
   if (!preference?.enabled || !section) return;
   section.hidden = false;
   const slider = section.querySelector('input');
-  const scroller = section.parentElement;
+  const scroller = section.closest('.setup-content') || section.parentElement;
   const paddingTop = scroller.style.paddingTop;
   const paddingBottom = scroller.style.paddingBottom;
   const value = section.querySelector('.text-size-value');
@@ -21,7 +21,7 @@ export function mountTextSizeSettings() {
     slider.value = String(index);
     const level = preference.levels[index];
     const percent = `${Math.round(level.scale * 100)}%`;
-    slider.setAttribute('aria-valuetext', level.scale === 1 ? `${percent} (default)` : percent);
+    slider.setAttribute('aria-valuetext', level.scale === 1 ? t('settings.textSize.default', { percent }) : percent);
     slider.style.setProperty('--range-progress', `${index / (preference.levels.length - 1) * 100}%`);
     value.textContent = percent;
   };

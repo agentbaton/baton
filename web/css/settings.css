@@ -1,0 +1,56 @@
+/* Settings page: grouped list, one icon tile per row. */
+.settings { width: 100%; max-width: 610px; }
+.settings-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.settings-group { margin-bottom: 24px; }
+.settings-group-title { margin: 0 0 8px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.settings-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-card); overflow: hidden; }
+.settings-card > [hidden] { display: none !important; }
+.settings-group[hidden] { display: none; }
+
+.settings-item {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px;
+  color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+a.settings-item, label.settings-item, label.settings-line { cursor: pointer; }
+/* Hairline between visible rows, starting after the icon column. */
+.settings-card > :not([hidden]) ~ :not([hidden])::before {
+  content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--divider); pointer-events: none;
+}
+@media (hover: hover) {
+  a.settings-item:hover, label.settings-item:hover { background: var(--surface-hover); }
+}
+a.settings-item:active, label.settings-item:active { background: var(--surface-hover); }
+.settings-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.settings-icon {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-raised); color: var(--text-normal);
+}
+.settings-icon svg, .settings-chev { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The GitHub mark fills its whole box; the line icons draw inside a 24-unit grid with padding. */
+.settings-icon svg.github-icon { width: 17px; height: 17px; }
+.settings-icon svg[hidden] { display: none; }
+.settings-label { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; color: var(--text-primary); }
+.settings-value { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.settings-chev { flex: 0 0 auto; width: 16px; height: 16px; margin-right: -4px; color: var(--text-muted); }
+.settings-item .platform-switch { margin: 0 0 0 auto; flex-shrink: 0; }
+/* A label and its control share the row while both fit; a long label moves the control below. */
+#themeSettings { flex-wrap: wrap; row-gap: 8px; }
+#themeSettings .settings-label { flex: 1 0 auto; }
+
+/* A row with a second line (status text, slider) under its label. */
+.settings-stack { flex-direction: column; align-items: stretch; gap: 0; }
+.settings-line { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.settings-stack .hint { margin: 4px 0 2px 42px; }
+.text-size-control { margin: 0 0 -6px 42px; }
+
+.qr-hint { margin-top: 12px; text-align: center; }
+.settings-block { position: relative; display: block; padding: 14px 16px 16px; }
+.settings-block::before { left: 16px !important; }
+
+/* The native picker opens over the whole row. */
+.language-setting select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+
+html.native-mobile .settings-group-title { font-size: 13px; }
+html.native-mobile .settings-label { font-size: 16px; }
+html.native-mobile .settings-value { font-size: 15px; }
