@@ -48,6 +48,7 @@ export default {
   'settings.apps': '휴대폰 및 브라우저',
   'settings.recoveryPhrase': '복구 문구',
   'settings.website': '웹사이트',
+  'settings.feedback': '피드백 보내기',
   'settings.version': '버전',
   'settings.logout': '로그아웃',
   'settings.logoutTitle': '로그아웃할까요?',

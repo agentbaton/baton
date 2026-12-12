@@ -48,6 +48,7 @@ export default {
   'settings.apps': '手機和瀏覽器',
   'settings.recoveryPhrase': '復原短語',
   'settings.website': '官網',
+  'settings.feedback': '回報問題',
   'settings.version': '版本',
   'settings.logout': '登出',
   'settings.logoutTitle': '登出？',

@@ -48,6 +48,7 @@ export default {
   'settings.apps': '手机和浏览器',
   'settings.recoveryPhrase': '恢复短语',
   'settings.website': '官网',
+  'settings.feedback': '反馈问题',
   'settings.version': '版本',
   'settings.logout': '退出登录',
   'settings.logoutTitle': '退出登录？',

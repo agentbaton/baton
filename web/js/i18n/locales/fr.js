@@ -48,6 +48,7 @@ export default {
   'settings.apps': 'Téléphones et navigateurs',
   'settings.recoveryPhrase': 'Phrase de récupération',
   'settings.website': 'Site web',
+  'settings.feedback': 'Envoyer un avis',
   'settings.version': 'Version',
   'settings.logout': 'Se déconnecter',
   'settings.logoutTitle': 'Se déconnecter ?',

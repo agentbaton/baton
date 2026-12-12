@@ -48,6 +48,7 @@ export default {
   'settings.apps': 'Teléfonos y navegadores',
   'settings.recoveryPhrase': 'Frase de recuperación',
   'settings.website': 'Sitio web',
+  'settings.feedback': 'Enviar comentarios',
   'settings.version': 'Versión',
   'settings.logout': 'Cerrar sesión',
   'settings.logoutTitle': '¿Cerrar sesión?',

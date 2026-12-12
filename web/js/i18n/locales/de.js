@@ -48,6 +48,7 @@ export default {
   'settings.apps': 'Handys & Browser',
   'settings.recoveryPhrase': 'Wiederherstellungsphrase',
   'settings.website': 'Website',
+  'settings.feedback': 'Feedback senden',
   'settings.version': 'Version',
   'settings.logout': 'Abmelden',
   'settings.logoutTitle': 'Abmelden?',

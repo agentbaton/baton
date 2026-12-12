@@ -49,6 +49,7 @@ export default {
   'settings.apps': 'Phones & browsers',
   'settings.recoveryPhrase': 'Recovery phrase',
   'settings.website': 'Website',
+  'settings.feedback': 'Send feedback',
   'settings.version': 'Version',
   'settings.logout': 'Log out',
   'settings.logoutTitle': 'Log out?',

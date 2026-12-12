@@ -48,6 +48,7 @@ export default {
   'settings.apps': 'Celulares e navegadores',
   'settings.recoveryPhrase': 'Frase de recuperação',
   'settings.website': 'Site',
+  'settings.feedback': 'Enviar feedback',
   'settings.version': 'Versão',
   'settings.logout': 'Sair',
   'settings.logoutTitle': 'Sair?',

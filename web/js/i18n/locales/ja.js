@@ -48,6 +48,7 @@ export default {
   'settings.apps': 'スマートフォンとブラウザ',
   'settings.recoveryPhrase': 'リカバリーフレーズ',
   'settings.website': 'Web サイト',
+  'settings.feedback': 'フィードバックを送信',
   'settings.version': 'バージョン',
   'settings.logout': 'ログアウト',
   'settings.logoutTitle': 'ログアウトしますか？',
