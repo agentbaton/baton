@@ -894,7 +894,7 @@ Replaced the old tmux send-keys approach (deleted in Phase 2E). Full design: `do
   is kept only once its dictionary loaded (a dictionary not there in 4 s → English); Settings then reloads itself
   and other pages/tabs reload (`storage` event).
 - Not translated: agent/Bridge/CLI output, tool and command names, product names (Baton, Bridge, Start URL, runtime
-  names), thinking (Thinking, Thought for 5s, Thinking… in agent activity), interrupt markers (Interrupted, Tool interrupted, [Interrupted]) and the rotating spinner verbs (Claude Code's style),
+  names), thinking and working (Thinking, Thought for 5s, Thinking… / Writing… / Working… in agent activity, Codex's Working), interrupt markers (Interrupted, Tool interrupted, [Interrupted]) and the rotating spinner verbs (Claude Code's style),
   protocol text the code matches. Logic never compares translated text (data attributes or keys instead).
   Shared words live in `common.*` (also `status.*`, `time.*`); specific messages keep their own keys.
 - Classic scripts (index.html's inline home renderer, markdown.js, mermaid.js, which tests `eval`) use

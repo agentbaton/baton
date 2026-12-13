@@ -17,7 +17,6 @@ export default {
   'common.retry': '重試',
   'common.agent': 'Agent',
   'common.agentCount': '{count} 個 Agent',
-  'common.working': '工作中…',
   'common.noPreview': '無預覽',
   'common.downloadImage': '下載圖片',
   'common.showLess': '顯示較少',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': '等待輸入 · 點一下「開啟」以回答',
   'session.agentThreadsTitle': '{runtime} · Agent 列表',
-  'session.agentWriting': '撰寫中…',
   'session.agentsLoadFailed': '無法載入 Agent',
   'session.closeAgentList': '關閉 Agent 列表',
   'session.closeAgentListCurrent': '關閉 Agent 列表；目前正在檢視主工作階段',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': '正在上傳 {name}',
 
   'component.reconnecting': '正在重新連線',
-  'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行的引號未閉合。',
 

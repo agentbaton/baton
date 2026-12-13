@@ -17,7 +17,6 @@ export default {
   'common.retry': 'Reintentar',
   'common.agent': 'Agente',
   'common.agentCount': { one: '{count} agente', other: '{count} agentes' },
-  'common.working': 'Trabajando…',
   'common.noPreview': 'Sin vista previa',
   'common.downloadImage': 'Descargar imagen',
   'common.showLess': 'Ver menos',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': 'Requiere respuesta · toca Abrir para responder',
   'session.agentThreadsTitle': '{runtime} · Hilos de agentes',
-  'session.agentWriting': 'Escribiendo…',
   'session.agentsLoadFailed': 'No se pudieron cargar los agentes',
   'session.closeAgentList': 'Cerrar lista de agentes',
   'session.closeAgentListCurrent': 'Cerrar lista de agentes; viendo la sesión principal',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': 'Subiendo {name}',
 
   'component.reconnecting': 'Reconectando',
-  'component.working': 'Trabajando',
 
   'csv.unclosedQuote': 'Comilla sin cerrar en la línea {line}.',
 

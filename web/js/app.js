@@ -807,7 +807,7 @@ function agentThreadTitle(sessionId) {
 }
 function linkedChildText(sessionId) {
   var status = linkedChildState.get(sessionId);
-  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || t('common.working');
+  return status === 'needs input' || !status ? status : linkedChildActivity.get(sessionId) || 'Working…'; // like Thinking…: English
 }
 // A running `baton agent run --runtime <rt>` card names no Session until the command ends: it gets a running linked
 // child of that runtime under this Session that no other card has, the one titled by its task, else the least
