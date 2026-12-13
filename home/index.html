@@ -548,10 +548,10 @@ else{inView=true;go()}
 
 })();
 </script>
-<!-- WeChat's browser does not open App Store / download links from web pages: point to its ··· menu instead. -->
+<!-- WeChat's browser does not open the App Store from a web page: the iOS button points to its ··· menu instead. -->
 <div class="wx" id="wx" hidden role="dialog" aria-modal="true"><svg viewBox="0 0 84 84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 78C30 50 48 30 72 12M54 12h18v18"/></svg>
 <p><span class="en">Tap <b>···</b> at the top right, then <b class="o-ios">Open in Safari</b><b class="o-and">Open in Browser</b> to download.</span><span class="zh" lang="zh-CN">点击右上角 <b>···</b>，选择<b class="o-ios">「在 Safari 中打开」</b><b class="o-and">「在浏览器中打开」</b>后再下载</span></p></div>
 <script>(function(){var ua=navigator.userAgent;if(!/MicroMessenger/i.test(ua))return;var wx=document.getElementById('wx');wx.classList.toggle('ios',/iPhone|iPad|iPod/.test(ua));
-document.querySelectorAll('.plat a[data-os]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();wx.hidden=false})});wx.onclick=function(){wx.hidden=true}})()</script>
+document.querySelectorAll('.plat a[data-os="ios"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();wx.hidden=false})});wx.onclick=function(){wx.hidden=true}})()</script>
 </body>
 </html>
