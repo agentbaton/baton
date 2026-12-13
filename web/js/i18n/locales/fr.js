@@ -17,7 +17,6 @@ export default {
   'common.retry': 'Réessayer',
   'common.agent': 'Agent',
   'common.agentCount': { one: '{count} agent', other: '{count} agents' },
-  'common.working': 'Au travail…',
   'common.noPreview': 'Aucun aperçu',
   'common.downloadImage': 'Télécharger l’image',
   'common.showLess': 'Afficher moins',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': 'En attente · touchez Ouvrir pour répondre',
   'session.agentThreadsTitle': '{runtime} · Fils d’agents',
-  'session.agentWriting': 'Rédaction…',
   'session.agentsLoadFailed': 'Impossible de charger les agents',
   'session.closeAgentList': 'Fermer la liste des agents',
   'session.closeAgentListCurrent': 'Fermer la liste des agents ; session principale affichée',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': 'Envoi de {name}',
 
   'component.reconnecting': 'Reconnexion',
-  'component.working': 'Au travail',
 
   'csv.unclosedQuote': 'Guillemet non fermé à la ligne {line}.',
 

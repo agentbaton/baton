@@ -18,7 +18,6 @@ export default {
   'common.retry': 'Retry',
   'common.agent': 'Agent',
   'common.agentCount': { one: '{count} agent', other: '{count} agents' },
-  'common.working': 'Working…',
   'common.noPreview': 'No preview',
   'common.downloadImage': 'Download image',
   'common.showLess': 'Show less',
@@ -237,7 +236,6 @@ export default {
 
   'session.agentNeedsInputOpen': 'Needs input · tap Open to answer',
   'session.agentThreadsTitle': '{runtime} · Agent threads',
-  'session.agentWriting': 'Writing…',
   'session.agentsLoadFailed': 'Unable to load agents',
   'session.closeAgentList': 'Close agent list',
   'session.closeAgentListCurrent': 'Close agent list; currently viewing main session',
@@ -285,7 +283,6 @@ export default {
   'attachment.uploadingName': 'Uploading {name}',
 
   'component.reconnecting': 'Reconnecting',
-  'component.working': 'Working',
 
   'csv.unclosedQuote': 'Unclosed quote on line {line}.',
 

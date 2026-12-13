@@ -630,7 +630,7 @@ function childActivity(msg) {
     : msg.action !== 'stream_block_start' ? null
     // A tool's start keeps the previous command shown until its own input arrives.
     : msg.kind === 'tool_use' ? (_childCommands.has(msg.sessionId) || INTERACTIVE_TOOLS.has(msg.name) ? null : window.toolActivity({ name: msg.name }, runtime) + '…')
-    : msg.kind === 'thinking' ? 'Thinking…' : t('session.agentWriting');
+    : msg.kind === 'thinking' ? 'Thinking…' : 'Writing…';
   // A steered or queued send ends only a part of the turn (`continued`).
   if (msg.action === 'stream_end' && !msg.continued) endChild(msg.sessionId);
   else if (activity != null) {

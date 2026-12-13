@@ -17,7 +17,6 @@ export default {
   'common.retry': '重试',
   'common.agent': 'Agent',
   'common.agentCount': '{count} 个 Agent',
-  'common.working': '工作中…',
   'common.noPreview': '无预览',
   'common.downloadImage': '下载图片',
   'common.showLess': '收起',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': '等待输入 · 点击“打开”回答',
   'session.agentThreadsTitle': '{runtime} · Agent 线程',
-  'session.agentWriting': '撰写中…',
   'session.agentsLoadFailed': '无法加载 Agent',
   'session.closeAgentList': '关闭 Agent 列表',
   'session.closeAgentListCurrent': '关闭 Agent 列表；当前正在查看主会话',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': '正在上传 {name}',
 
   'component.reconnecting': '正在重新连接',
-  'component.working': '工作中',
 
   'csv.unclosedQuote': '第 {line} 行有未闭合的引号。',
 
