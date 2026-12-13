@@ -138,6 +138,9 @@ html[lang|=zh] h2{letter-spacing:0}
 .plat .qr img{width:132px;height:132px}
 .plat a:hover .qr,.plat a:focus-visible .qr{opacity:1;visibility:visible;transform:translate(-50%,0)}
 @media (max-width:767px){.plat a:first-child .qr{left:0;transform:translateY(4px)}.plat a:first-child:hover .qr,.plat a:first-child:focus-visible .qr{transform:none}}}
+.wx{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);color:#fff;display:flex;flex-direction:column;align-items:flex-end;padding:calc(env(safe-area-inset-top) + 8px) 22px 0;font-size:17px;line-height:1.5;text-align:right}
+.wx[hidden]{display:none}.wx svg{width:84px;height:84px;margin-right:6px}.wx p{max-width:300px;margin:8px 0 0}
+.wx.ios .o-and,.wx:not(.ios) .o-ios{display:none}.wx b{white-space:nowrap}
 .plat svg{width:28px;height:28px;color:var(--text)}
 /* features */
 .feats{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:40px}
@@ -545,5 +548,10 @@ else{inView=true;go()}
 
 })();
 </script>
+<!-- WeChat's browser does not open the App Store from a web page: the iOS button points to its ··· menu instead. -->
+<div class="wx" id="wx" hidden role="dialog" aria-modal="true"><svg viewBox="0 0 84 84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 78C30 50 48 30 72 12M54 12h18v18"/></svg>
+<p><span class="en">Tap <b>···</b> at the top right, then <b class="o-ios">Open in Safari</b><b class="o-and">Open in Browser</b> to download.</span><span class="zh" lang="zh-CN">点击右上角 <b>···</b>，选择<b class="o-ios">「在 Safari 中打开」</b><b class="o-and">「在浏览器中打开」</b>后再下载</span></p></div>
+<script>(function(){var ua=navigator.userAgent;if(!/MicroMessenger/i.test(ua))return;var wx=document.getElementById('wx');wx.classList.toggle('ios',/iPhone|iPad|iPod/.test(ua));
+document.querySelectorAll('.plat a[data-os="ios"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();wx.hidden=false})});wx.onclick=function(){wx.hidden=true}})()</script>
 </body>
 </html>
