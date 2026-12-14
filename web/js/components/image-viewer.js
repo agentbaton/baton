@@ -304,7 +304,8 @@ function settleSwipe(dx) {
   pendingSlide = { finish, timer: setTimeout(finish, SWIPE_MS) };
 }
 
-// Native saving needs an HTTPS source; the browser saves the Blob already on screen.
+// The Blob already on screen is saved as it is (its transfer copy may have expired); native saving
+// otherwise needs an HTTPS source.
 async function downloadCurrentImage() {
   const item = items[index];
   if (!item?.key || downloads.has(item.key)) return;
@@ -314,7 +315,9 @@ async function downloadCurrentImage() {
   let objectUrl = '';
   try {
     let url = item.src;
-    if (nativeDownloads()) {
+    if (url.startsWith('blob:')) {
+      // downloadFile saves it, natively too
+    } else if (nativeDownloads()) {
       url = await transfer.url(item.key);
     } else if (!url.startsWith('blob:')) {
       const response = await fetch(url);

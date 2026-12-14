@@ -2345,7 +2345,7 @@ function sendMessage() {
   var images = state.stagedImages.slice();
 
   if (!text && !images.length) return;
-  if (images.some(function (file) { return !file.uploaded || !file.key; })) return;
+  if (images.some(function (file) { return !file.uploaded || !file.key || file.checking; })) return;
   if (!state.activeThreadCanSend) return;
   if (!images.length && handleCodexClientCommand(text, input)) return;
   if (!text && images.length) text = images.some(function (file) { return file.kind === 'file'; })
@@ -2472,7 +2472,7 @@ function updateSendBtn(options) {
   var isNewAgent = state.appState.session === '__new__' && agentCb && agentCb.checked;
   var hasText = textLen >= (isNewAgent ? 4 : 1);
   var hasInput = hasText || state.stagedImages.length > 0;
-  var filesPending = state.stagedImages.some(function (file) { return !file.uploaded || !file.key; });
+  var filesPending = state.stagedImages.some(function (file) { return !file.uploaded || !file.key || file.checking; });
   var cls = !state.activeThreadCanSend || waitingReceipt
     ? ''
     : (hasInput ? 'has-text' : (state.wsRunning ? 'is-stop' : ''));

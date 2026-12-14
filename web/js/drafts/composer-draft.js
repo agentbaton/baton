@@ -1,4 +1,5 @@
 import { state } from '../state.js';
+import { transfer } from '../../../bridge/transfer-store.mjs';
 import {
   createComposerDraftController,
   createComposerDraftStore,
@@ -30,7 +31,21 @@ function applyAttachments(attachments) {
   state.stagedImages = (attachments || []).map(function (item) {
     return Object.assign({}, item, { uploaded: true });
   });
+  state.stagedImages.forEach(restoreImageCopy);
   window.renderStagedImages?.();
+}
+
+// A draft outlives its image's transfer copy (an hour on R2): a missing one is uploaded again from
+// the draft's own copy before the send may go.
+function restoreImageCopy(entry) {
+  if (entry.kind === 'file' || !entry.dataUrl) return;
+  entry.checking = true;
+  transfer.head(entry.key).then(async function (object) {
+    if (!object) await transfer.put(entry.key, await (await fetch(entry.dataUrl)).blob(), { contentType: 'image/jpeg' });
+  }).catch(function () {}).finally(function () {
+    entry.checking = false;
+    window.updateSendBtn?.({ skipSpinner: true });
+  });
 }
 
 function applyInput(text, attachments) {
