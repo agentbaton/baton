@@ -87,7 +87,8 @@ export async function reloadHistoryRow({ device, sessionId, uuid }) {
     if (at === -1) continue;
     const after = rows[at - 1]?.orderKey;
     const before = rows[at + 1]?.orderKey;
-    const reply = await sendRequest(device, 'history', { sessionId, epoch: entry.epoch, limit: 50,
+    // Only `after` known: the newest rows after it, which hold the row unless many came since.
+    const reply = await sendRequest(device, 'history', { sessionId, epoch: entry.epoch, limit: before ? 1 : 50,
       ...(after ? { after } : {}), ...(before ? { before } : {}) });
     return reply.messages.find((row) => row.uuid === uuid) || null;
   }
