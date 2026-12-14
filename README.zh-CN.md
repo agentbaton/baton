@@ -2,7 +2,7 @@
 <p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="README.es-ES.md">Español</a></p>
 <p align="center">在手机上接着处理电脑上的编程 Agent 任务，无缝延续工作进度。</p>
 
-https://github.com/user-attachments/assets/8453ada1-8081-4404-9c34-65490015ef91
+https://github.com/user-attachments/assets/8971e00a-7ca8-4ce2-b6c6-55fc9a8447bd
 
 Baton 以无侵入的方式，在多个设备上实时同步和渲染你的编程 Agent Session。所有内容均端到端加密，对话始终保存在你自己的电脑上。
 

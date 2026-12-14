@@ -2,7 +2,7 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <b>Español</b></p>
 <p align="center">Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.</p>
 
-https://github.com/user-attachments/assets/2418882d-8b59-4455-bba6-e9c607889037
+https://github.com/user-attachments/assets/50b82f39-cb9b-46d1-8744-2f7634f6034a
 
 Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de tus agentes de programación en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
