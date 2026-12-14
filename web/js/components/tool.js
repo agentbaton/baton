@@ -878,9 +878,11 @@ import { t } from '../i18n/index.js';
   }
 
   // Images a tool returned (Read of a png, an MCP screenshot), shown like message images; one gallery per card.
-  function resultImages(result) {
+  // `local`: the file it came from, read again through the Bridge once the transfer copy expired.
+  function resultImages(result, local) {
     const images = Array.isArray(result?.content) ? result.content.filter(b => b?.type === 'image' && b.key) : [];
-    return images.length ? `<div class="msg-attachments tool-images">${images.map(b => `<span class="img-placeholder markdown-image" data-key="${esc(b.key)}" data-alt="">`
+    const localAttr = local ? ` data-local="${esc(local)}"` : '';
+    return images.length ? `<div class="msg-attachments tool-images">${images.map(b => `<span class="img-placeholder markdown-image" data-key="${esc(b.key)}"${localAttr} data-alt="">`
       + `${window.loadingSpinner?.({ label: t('image.loading') }) || ''}</span>`).join('')}</div>` : '';
   }
 
@@ -1156,7 +1158,7 @@ import { t } from '../i18n/index.js';
     const detailPolicy = window.getToolDetailPolicy(runtime);
     const requestedDetailsCollapsed = detailPolicy.enabled && !!options.collapsed;
     const info = toolInfo(name, input, toolResult, runtime, editPending, toolUse.id);
-    const imagesHtml = resultImages(toolResult);
+    const imagesHtml = resultImages(toolResult, name === 'Read' ? input.file_path : '');
     // Store state as data attr for CSS (render.js adds .error/.warning to tl-item)
     window._lastToolState = toolState(toolResult, name);
 
