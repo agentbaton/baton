@@ -171,6 +171,8 @@ function stageImageFile(file) {
         .then(function () {
           entry.uploaded = true;
           renderStagedImages();
+          // The Bridge keeps its own copy now: a send after the transfer copy expired still has the image.
+          window.bridgeRequest?.('stage_image', { key: key }).catch(function () {});
         })
         .catch(function () {
           // Remove failed entry

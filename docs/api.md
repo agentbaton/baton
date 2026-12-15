@@ -168,6 +168,7 @@ base64 `data` is deflated (`z: 1`) only for pages that sent `inflate: 1`
 | `send_message` | the `send_message` payload below, without `device` | the `send_message_result` fields below; sent with `ack` |
 | `interrupt` | `sessionId, turnId?, runtime?` | `{ ok }` |
 | `prewarm` | `sessionId, projectHash` (existing) or `projectHash, runtime` (new) | `{}`; see below |
+| `stage_image` | `key` of a staged image | `{ ok }`: the Bridge keeps it in `~/.baton-bridge/tmp/<key>`, so a send after its transfer copy expired still has it |
 | `permission_reply` | the `permission_reply` payload below | `{ ok }` |
 | `list_commands` | `projectHash, runtime, knownRevision` | the catalog (`commands, skills, revision`) or `{ notModified, revision }` |
 | `list_command_options` | `projectHash, runtime, sessionId, commandName` | `{ commandName, options, error? }` |

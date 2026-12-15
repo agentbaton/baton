@@ -872,6 +872,7 @@ function connect() {
         send_message: (params, caller) => requestSendMessage(params, caller),
         interrupt: async params => { await handleInterrupt(params); return { ok: true }; },
         prewarm: params => { prewarmSession(params).catch((error) => console.error(`[ws] prewarm: ${error.message}`)); return {}; },
+        stage_image: async params => ({ ok: !!(await downloadBridgeImage(String(params.key || ''))) }),
         permission_reply: params => { handlePermissionReply(params); return { ok: true }; },
         threads: params => historyService.threads(params),
         tool_details: async params => { await sessionIndex.readyPromise; return toolDetails(params, id => historyService.resolve(id)); },
@@ -2352,12 +2353,18 @@ async function listCommandOptions({ projectHash, runtime = 'claude', sessionId =
   return { commandName, options, error };
 }
 
+// Keys name their content, so a copy already here (fetched at staging, `stage_image`) is used as it is:
+// the transfer copy may have expired by the time the message is sent.
 async function downloadBridgeImage(key) {
   try {
+    if (path.basename(key) !== key) return null;
     const tmpDir = path.join(os.homedir(), '.baton-bridge', 'tmp');
-    fs.mkdirSync(tmpDir, { recursive: true });
     const localPath = path.join(tmpDir, key);
-    fs.writeFileSync(localPath, await transfer.bytes(key));
+    if (fs.existsSync(localPath)) return localPath;
+    fs.mkdirSync(tmpDir, { recursive: true });
+    const partial = `${localPath}.${process.pid}.part`;
+    fs.writeFileSync(partial, await transfer.bytes(key));
+    fs.renameSync(partial, localPath);
     return localPath;
   } catch { return null; }
 }
