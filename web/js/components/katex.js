@@ -1,10 +1,8 @@
-// Lazy KaTeX (CDN, same on-demand pattern as mermaid.js). markdown.js's math extension calls
+// Lazy KaTeX (CDN via lib-cdn.js, same on-demand pattern as mermaid.js). markdown.js's math extension calls
 // katexHtml() at parse time; if katex isn't loaded yet it emits a .katex-ph placeholder, then
 // renderKatexBlocks() backfills once the CDN module lands (and every stream tick after).
 (function () {
   var KATEX_VER = '0.18.1';
-  var KATEX_JS = 'https://cdn.jsdelivr.net/npm/katex@' + KATEX_VER + '/dist/katex.mjs';
-  var KATEX_CSS = 'https://cdn.jsdelivr.net/npm/katex@' + KATEX_VER + '/dist/katex.min.css';
 
   var _promise = null;
   var _katex = null;
@@ -15,15 +13,17 @@
 
   function loadKatex() {
     if (_promise) return _promise;
-    _promise = import(/* @vite-ignore */ KATEX_JS).then(function (mod) {
-      _katex = mod.default || mod;
+    _promise = window.batonLibUrl('katex', KATEX_VER, 'dist/katex.mjs').then(function (url) {
+      return Promise.all([import(/* @vite-ignore */ url), window.batonLibUrl('katex', KATEX_VER, 'dist/katex.min.css')]);
+    }).then(function (loaded) {
+      _katex = loaded[0].default || loaded[0];
       if (!document.querySelector('link[data-katex]')) {
         var link = document.createElement('link');
-        link.rel = 'stylesheet'; link.href = KATEX_CSS; link.setAttribute('data-katex', '');
+        link.rel = 'stylesheet'; link.href = loaded[1]; link.setAttribute('data-katex', '');
         document.head.appendChild(link);
       }
       return _katex;
-    }).catch(function (e) { _promise = null; throw e; });
+    }).catch(function (e) { _promise = null; window.batonLibFailed(); throw e; });
     return _promise;
   }
 

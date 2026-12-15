@@ -76,6 +76,7 @@ async function loadViewerLibs() {
       import('./components/markdown.js'),
       import('./components/visualization.js'),
       import('../css/visualization.css'),
+      import('./components/lib-cdn.js'),
       import('./components/mermaid.js'),
       import('./components/katex.js'),
       import('./components/tool.js'),

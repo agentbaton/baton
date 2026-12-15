@@ -27,6 +27,7 @@ function setupViewer({ mobile = false, count = 1 } = {}) {
     value: mobile ? 'iPhone' : 'Desktop',
   });
   dom.window.matchMedia = () => ({ matches: mobile });
+  dom.window.batonLibUrl = () => new Promise(() => {});
 
   const observers = [];
   class FakeIntersectionObserver {
