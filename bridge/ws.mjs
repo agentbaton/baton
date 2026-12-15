@@ -872,7 +872,7 @@ function connect() {
         send_message: (params, caller) => requestSendMessage(params, caller),
         interrupt: async params => { await handleInterrupt(params); return { ok: true }; },
         prewarm: params => { prewarmSession(params).catch((error) => console.error(`[ws] prewarm: ${error.message}`)); return {}; },
-        stage_image: async params => ({ ok: !!(await downloadBridgeImage(String(params.key || ''))) }),
+        stage_image: async params => ({ ok: await stageBridgeImage(String(params.key || '')) }),
         permission_reply: params => { handlePermissionReply(params); return { ok: true }; },
         threads: params => historyService.threads(params),
         tool_details: async params => { await sessionIndex.readyPromise; return toolDetails(params, id => historyService.resolve(id)); },
@@ -2353,20 +2353,31 @@ async function listCommandOptions({ projectHash, runtime = 'claude', sessionId =
   return { commandName, options, error };
 }
 
-// Keys name their content, so a copy already here (fetched at staging, `stage_image`) is used as it is:
-// the transfer copy may have expired by the time the message is sent.
-async function downloadBridgeImage(key) {
+const bridgeTmp = (name) => path.join(os.homedir(), '.baton-bridge', 'tmp', name);
+
+async function fetchTransfer(key, target) {
+  const partial = `${target}.${process.pid}.part`;
   try {
-    if (path.basename(key) !== key) return null;
-    const tmpDir = path.join(os.homedir(), '.baton-bridge', 'tmp');
-    const localPath = path.join(tmpDir, key);
-    if (fs.existsSync(localPath)) return localPath;
-    fs.mkdirSync(tmpDir, { recursive: true });
-    const partial = `${localPath}.${process.pid}.part`;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(partial, await transfer.bytes(key));
-    fs.renameSync(partial, localPath);
-    return localPath;
-  } catch { return null; }
+    fs.renameSync(partial, target);
+    return true;
+  } catch { fs.rmSync(partial, { force: true }); return false; }
+}
+
+// A staged image is fetched at once (`stage_image`) and kept until its send. Image keys do not name their
+// whole content, so the send fetches again (the newest upload wins) and falls back to that copy only when
+// the transfer copy has expired.
+async function stageBridgeImage(key) {
+  return path.basename(key) === key && fetchTransfer(key, bridgeTmp(`staged-${key}`));
+}
+
+async function downloadBridgeImage(key) {
+  if (path.basename(key) !== key) return null;
+  const localPath = bridgeTmp(key);
+  const staged = bridgeTmp(`staged-${key}`);
+  if (await fetchTransfer(key, localPath)) { fs.rmSync(staged, { force: true }); return localPath; }
+  try { fs.renameSync(staged, localPath); return localPath; } catch { return null; }
 }
 
 // As Codex's TUI: implement = Default mode + "Implement the plan."; feedback stays in Plan mode.
