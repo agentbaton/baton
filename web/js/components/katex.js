@@ -23,7 +23,7 @@
         document.head.appendChild(link);
       }
       return _katex;
-    }).catch(function (e) { _promise = null; window.batonLibFailed(); throw e; });
+    }).catch(function (e) { _promise = null; throw e; });
     return _promise;
   }
 

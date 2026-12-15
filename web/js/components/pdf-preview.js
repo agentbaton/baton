@@ -1,6 +1,6 @@
 import { MAX_SCALE, MIN_SCALE, attachPinchZoom } from './pdf-pinch.js';
 import { t } from '../i18n/index.js';
-import { libFailed, libUrl } from './lib-cdn.js';
+import { libUrl } from './lib-cdn.js';
 
 let pdfModulesPromise;
 
@@ -18,7 +18,7 @@ function loadScript(url) {
 
 function loadPdfModules() {
   if (!pdfModulesPromise) pdfModulesPromise = (async () => {
-    const base = await libUrl('pdfjs-dist', '3.11.174', '', 'build/pdf.min.js');
+    const base = await libUrl('pdfjs-dist', '3.11.174', '');
     const cssPromise = fetch(`${base}web/pdf_viewer.css`).then(async response => {
       if (!response.ok) throw new Error(t('pdf.stylesLoadFailed'));
       return (await response.text()).replace(
@@ -40,7 +40,7 @@ function loadPdfModules() {
     const pdfjsViewer = globalThis.pdfjsViewer;
     if (!pdfjs || !pdfjsViewer) throw new Error(t('pdf.viewerUnavailable'));
     return { pdfjs, pdfjsViewer, css, worker };
-  })().catch(error => { pdfModulesPromise = null; libFailed(); throw error; });
+  })().catch(error => { pdfModulesPromise = null; throw error; });
   return pdfModulesPromise;
 }
 

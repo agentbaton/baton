@@ -81,7 +81,7 @@ var t = function (key, params) { return window.__i18n ? window.__i18n.t(key, par
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       });
       return mermaid;
-    }).catch(function (e) { _mermaidPromise = null; window.batonLibFailed(); throw e; });
+    }).catch(function (e) { _mermaidPromise = null; throw e; });
     return _mermaidPromise;
   }
 
