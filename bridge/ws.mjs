@@ -874,6 +874,7 @@ function connect() {
         send_message: (params, caller) => requestSendMessage(params, caller),
         interrupt: async params => { await handleInterrupt(params); return { ok: true }; },
         prewarm: params => { prewarmSession(params).catch((error) => console.error(`[ws] prewarm: ${error.message}`)); return {}; },
+        stage_image: async params => ({ ok: await stageBridgeImage(String(params.key || '')) }),
         permission_reply: params => { handlePermissionReply(params); return { ok: true }; },
         threads: params => historyService.threads(params),
         tool_details: async params => { await sessionIndex.readyPromise; return toolDetails(params, id => historyService.resolve(id)); },
@@ -2354,14 +2355,31 @@ async function listCommandOptions({ projectHash, runtime = 'claude', sessionId =
   return { commandName, options, error };
 }
 
-async function downloadBridgeImage(key) {
+const bridgeTmp = (name) => path.join(os.homedir(), '.baton-bridge', 'tmp', name);
+
+async function fetchTransfer(key, target) {
+  const partial = `${target}.${process.pid}.part`;
   try {
-    const tmpDir = path.join(os.homedir(), '.baton-bridge', 'tmp');
-    fs.mkdirSync(tmpDir, { recursive: true });
-    const localPath = path.join(tmpDir, key);
-    fs.writeFileSync(localPath, await transfer.bytes(key));
-    return localPath;
-  } catch { return null; }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(partial, await transfer.bytes(key));
+    fs.renameSync(partial, target);
+    return true;
+  } catch { fs.rmSync(partial, { force: true }); return false; }
+}
+
+// A staged image is fetched at once (`stage_image`) and kept until a send fetches it again. Image keys do not
+// name their whole content, so the send's fetch wins (the newest upload); the staged copy is used only when
+// the transfer copy has expired, and it stays for a resend of the same message.
+async function stageBridgeImage(key) {
+  return path.basename(key) === key && fetchTransfer(key, bridgeTmp(`staged-${key}`));
+}
+
+async function downloadBridgeImage(key) {
+  if (path.basename(key) !== key) return null;
+  const localPath = bridgeTmp(key);
+  const staged = bridgeTmp(`staged-${key}`);
+  if (await fetchTransfer(key, localPath)) { fs.rmSync(staged, { force: true }); return localPath; }
+  try { fs.copyFileSync(staged, localPath); return localPath; } catch { return null; }
 }
 
 // As Codex's TUI: implement = Default mode + "Implement the plan."; feedback stays in Plan mode.
