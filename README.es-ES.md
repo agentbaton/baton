@@ -2,7 +2,7 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <b>Español</b></p>
 <p align="center">Continúa en tu teléfono las tareas de tus agentes de programación justo donde las dejaste en tu ordenador.</p>
 
-https://github.com/user-attachments/assets/2418882d-8b59-4455-bba6-e9c607889037
+https://github.com/user-attachments/assets/50b82f39-cb9b-46d1-8744-2f7634f6034a
 
 Baton transmite y muestra en tiempo real, sin interferir en tu forma de trabajar, las Sessions de tus agentes de programación en todos tus dispositivos. Todo va cifrado de extremo a extremo y tus conversaciones permanecen en tu propio ordenador.
 
@@ -125,6 +125,7 @@ Comparativa completa y la justificación de cada casilla en [agentbaton.app](htt
 - **Subagentes y agentes en segundo plano** — los subagentes se agrupan bajo su Session principal con su progreso en directo; inicia y sigue los agentes en segundo plano de Claude desde el móvil.
 - **Archivos, imágenes y voz** — adjunta archivos e imágenes y dicta en iOS; los mensajes y adjuntos sin enviar se guardan como borrador.
 - **Uso de Claude** — límites de uso, consumo de tokens y uso por modelo.
+- **Nueve idiomas** — English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch y Français; sigue el idioma del sistema o elige uno en Ajustes.
 
 ---
 

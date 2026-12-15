@@ -2,7 +2,7 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="README.es-ES.md">Español</a></p>
 <p align="center">Pick up your coding-agent tasks on your phone, right where you left off on your computer.</p>
 
-https://github.com/user-attachments/assets/2418882d-8b59-4455-bba6-e9c607889037
+https://github.com/user-attachments/assets/50b82f39-cb9b-46d1-8744-2f7634f6034a
 
 Baton provides non-intrusive, real-time streaming and rendering of your coding-agent sessions across your devices. Everything is end-to-end encrypted and your conversations stay on your own computer.
 
@@ -125,6 +125,7 @@ Full comparison and the evidence for each cell at [agentbaton.app](https://agent
 - **Subagents and background agents** — subagents sit under their main session with live progress; start and follow Claude background agents from your phone.
 - **Files, images and voice** — attach files and images, dictate on iOS; unsent messages and attachments are kept as drafts.
 - **Claude usage** — rate limits, token usage and usage per model.
+- **Nine languages** — English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch and Français; follows the system language, or pick one in Settings.
 
 ---
 

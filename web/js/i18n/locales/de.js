@@ -17,7 +17,6 @@ export default {
   'common.retry': 'Wiederholen',
   'common.agent': 'Agent',
   'common.agentCount': { one: '{count} Agent', other: '{count} Agents' },
-  'common.working': 'Arbeitet…',
   'common.noPreview': 'Keine Vorschau',
   'common.downloadImage': 'Bild herunterladen',
   'common.showLess': 'Weniger anzeigen',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': 'Wartet auf Eingabe · zum Antworten auf „Öffnen“ tippen',
   'session.agentThreadsTitle': '{runtime} · Agent-Threads',
-  'session.agentWriting': 'Schreibt…',
   'session.agentsLoadFailed': 'Agents konnten nicht geladen werden',
   'session.closeAgentList': 'Agent-Liste schließen',
   'session.closeAgentListCurrent': 'Agent-Liste schließen; aktuell wird die Hauptsitzung angezeigt',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': '{name} wird hochgeladen',
 
   'component.reconnecting': 'Verbinde neu…',
-  'component.working': 'Arbeitet',
 
   'csv.unclosedQuote': 'Nicht geschlossenes Anführungszeichen in Zeile {line}.',
 

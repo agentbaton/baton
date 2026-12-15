@@ -17,7 +17,6 @@ export default {
   'common.retry': '再試行',
   'common.agent': 'エージェント',
   'common.agentCount': '{count} 個のエージェント',
-  'common.working': '作業中…',
   'common.noPreview': 'プレビューなし',
   'common.downloadImage': '画像をダウンロード',
   'common.showLess': '折りたたむ',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': '入力待ち · 「開く」をタップして回答',
   'session.agentThreadsTitle': '{runtime} · エージェントのスレッド',
-  'session.agentWriting': '書き込み中…',
   'session.agentsLoadFailed': 'エージェントを読み込めません',
   'session.closeAgentList': 'エージェント一覧を閉じる',
   'session.closeAgentListCurrent': 'エージェント一覧を閉じる（現在メインセッションを表示中）',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': '{name} をアップロード中',
 
   'component.reconnecting': '再接続中',
-  'component.working': '作業中',
 
   'csv.unclosedQuote': '{line} 行目の引用符が閉じられていません。',
 

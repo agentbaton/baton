@@ -17,7 +17,6 @@ export default {
   'common.retry': '다시 시도',
   'common.agent': '에이전트',
   'common.agentCount': '에이전트 {count}개',
-  'common.working': '작업 중…',
   'common.noPreview': '미리보기 없음',
   'common.downloadImage': '이미지 다운로드',
   'common.showLess': '간단히 보기',
@@ -236,7 +235,6 @@ export default {
 
   'session.agentNeedsInputOpen': '입력 필요 · 열기를 눌러 답변',
   'session.agentThreadsTitle': '{runtime} · 에이전트 스레드',
-  'session.agentWriting': '작성 중…',
   'session.agentsLoadFailed': '에이전트를 불러올 수 없습니다',
   'session.closeAgentList': '에이전트 목록 닫기',
   'session.closeAgentListCurrent': '에이전트 목록 닫기. 현재 메인 세션 보는 중',
@@ -284,7 +282,6 @@ export default {
   'attachment.uploadingName': '{name} 업로드 중',
 
   'component.reconnecting': '다시 연결하는 중',
-  'component.working': '작업 중',
 
   'csv.unclosedQuote': '{line}번째 줄에 닫히지 않은 따옴표가 있습니다.',
 

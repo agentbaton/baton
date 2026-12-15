@@ -1,8 +1,9 @@
 // Streaming Mermaid: renderMd/renderStreamMd emit a .mermaid-block placeholder; renderMermaidBlocks fills the SVG async, only when the source changed (tagged via data-mcode), swapping just that block's SVG.
 var t = function (key, params) { return window.__i18n ? window.__i18n.t(key, params) : key; }; // classic script: no import
 (function () {
-  // Single knob: swap version/CDN here (pinned exact so the cache key is stable). Browser/WebView HTTP cache handles disk caching.
-  var MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.esm.min.mjs';
+  // Pinned exact so the cache key is stable; host picked by lib-cdn.js. Browser/WebView HTTP cache handles disk caching.
+  var MERMAID_VER = '11.16.0';
+  var MERMAID_ENTRY = 'dist/mermaid.esm.min.mjs';
 
   var _mermaidPromise = null;
   var _themeGeneration = 0;
@@ -69,16 +70,18 @@ var t = function (key, params) { return window.__i18n ? window.__i18n.t(key, par
 
   function loadMermaid() {
     if (_mermaidPromise) return _mermaidPromise;
-    _mermaidPromise = import(/* @vite-ignore */ MERMAID_CDN).then(function (mod) {
+    _mermaidPromise = window.batonLibUrl('mermaid', MERMAID_VER, MERMAID_ENTRY).then(function (url) {
+      return import(/* @vite-ignore */ url);
+    }).then(function (mod) {
       var mermaid = mod.default || mod;
       mermaid.initialize({
         startOnLoad: false,
-        theme: document.documentElement.dataset.theme === 'light' ? 'neutral' : 'dark',
+        theme: document.documentElement.dataset.theme === 'light' ? 'default' : 'dark',
         securityLevel: 'loose',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       });
       return mermaid;
-    }).catch(function (e) { _mermaidPromise = null; throw e; });
+    }).catch(function (e) { _mermaidPromise = null; window.batonLibFailed(); throw e; });
     return _mermaidPromise;
   }
 

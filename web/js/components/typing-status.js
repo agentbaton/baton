@@ -31,7 +31,7 @@ import { t } from '../i18n/index.js';
 
   function startTyping(verbEl) {
     var fixed = _currentRuntime === 'codex';
-    var newVerb = fixed ? t('component.working') : pick();
+    var newVerb = fixed ? 'Working' : pick(); // Codex's fixed verb: English, like the rotating ones
     var newText = newVerb + '...';
     var oldText = !fixed && _currentVerb ? _currentVerb + '...' : '';
     _currentVerb = newVerb;
