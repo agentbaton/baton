@@ -2178,7 +2178,16 @@ async function loadLatestMessages(sessionId, options = {}) {
     }
     _suppressTurnEndRecovery = !barrier.preserveLive && !restError && data.status === 'completed';
     try {
-      for (var event of barrier.events) if (!endedTurns?.has(event.turnId)) routeTurnEvent(event);
+      for (var event of barrier.events) {
+        if (!endedTurns?.has(event.turnId)) routeTurnEvent(event);
+        else {
+          // Its blocks would open a stream row; its rows (live-only notices too) merge as plain rows.
+          if (event.messages?.length) { var { seq, ...row } = event; dispatchWsMessage({ ...row, action: 'messages' }); }
+          consumeExecutionInputs(event);
+          if (event.action === 'stream_end') settlePendingAtTurnEnd(event.turnId, event);
+        }
+      }
+      if (endedTurns?.size && !hasOutstandingTurns()) applyResolvedLiveActivity('completed');
       drainStrictStreamOperations();
     } finally {
       _suppressTurnEndRecovery = false;
