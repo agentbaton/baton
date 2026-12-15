@@ -73,6 +73,7 @@ var _executionRecoveryTimers = new Map();
 var _controlEventTimers = new Map();
 var _gappedEndTimers = new Map();
 var _suppressTurnEndRecovery = false;
+var _endedTurns = null; // while a snapshot replays its load's frames
 var _handledControlEvents = new Set();
 var _controlRequestState = new Map();
 var _preAdoptionTurnEvents = new Map();
@@ -794,6 +795,7 @@ function routeTurnEvent(message) {
     scheduleExecutionRecovery(message);
     return;
   }
+  if (_endedTurns?.has(message.turnId)) return endedTurnFrame(message);
   if ((message.action === 'messages' || message.action === 'stream_end')
     && Array.isArray(message.messages)) {
     message = {
@@ -843,6 +845,14 @@ function routeTurnEvent(message) {
     && !_handledControlEvents.has(strictEventKey(message))) {
     scheduleControlEventFallback(message);
   }
+}
+
+// A turn that ended before the snapshot was read: its blocks would open a stream row below it; its
+// rows (live-only notices too) merge as plain rows and its end settles the send.
+function endedTurnFrame(event) {
+  if (event.messages?.length) { var { seq, ...row } = event; dispatchWsMessage({ ...row, action: 'messages' }); }
+  consumeExecutionInputs(event);
+  if (event.action === 'stream_end') settlePendingAtTurnEnd(event.turnId, event);
 }
 
 // A page that meets a running turn first through its replay already shows the rows the transcript
@@ -2178,19 +2188,13 @@ async function loadLatestMessages(sessionId, options = {}) {
     }
     _suppressTurnEndRecovery = !barrier.preserveLive && !restError && data.status === 'completed';
     try {
-      for (var event of barrier.events) {
-        if (!endedTurns?.has(event.turnId)) routeTurnEvent(event);
-        else {
-          // Its blocks would open a stream row; its rows (live-only notices too) merge as plain rows.
-          if (event.messages?.length) { var { seq, ...row } = event; dispatchWsMessage({ ...row, action: 'messages' }); }
-          consumeExecutionInputs(event);
-          if (event.action === 'stream_end') settlePendingAtTurnEnd(event.turnId, event);
-        }
-      }
+      _endedTurns = endedTurns;
+      for (var event of barrier.events) routeTurnEvent(event);
       if (endedTurns?.size && !hasOutstandingTurns()) applyResolvedLiveActivity('completed');
       drainStrictStreamOperations();
     } finally {
       _suppressTurnEndRecovery = false;
+      _endedTurns = null;
     }
     // The list's title (only non-Claude Sessions have one here), also for a page opened without it (a direct link).
     if (data.preview && state.activeThreadId === state.rootSessionId
