@@ -2365,9 +2365,9 @@ async function fetchTransfer(key, target) {
   } catch { fs.rmSync(partial, { force: true }); return false; }
 }
 
-// A staged image is fetched at once (`stage_image`) and kept until its send. Image keys do not name their
-// whole content, so the send fetches again (the newest upload wins) and falls back to that copy only when
-// the transfer copy has expired.
+// A staged image is fetched at once (`stage_image`) and kept until a send fetches it again. Image keys do not
+// name their whole content, so the send's fetch wins (the newest upload); the staged copy is used only when
+// the transfer copy has expired, and it stays for a resend of the same message.
 async function stageBridgeImage(key) {
   return path.basename(key) === key && fetchTransfer(key, bridgeTmp(`staged-${key}`));
 }
@@ -2377,7 +2377,7 @@ async function downloadBridgeImage(key) {
   const localPath = bridgeTmp(key);
   const staged = bridgeTmp(`staged-${key}`);
   if (await fetchTransfer(key, localPath)) { fs.rmSync(staged, { force: true }); return localPath; }
-  try { fs.renameSync(staged, localPath); return localPath; } catch { return null; }
+  try { fs.copyFileSync(staged, localPath); return localPath; } catch { return null; }
 }
 
 // As Codex's TUI: implement = Default mode + "Implement the plan."; feedback stays in Plan mode.
