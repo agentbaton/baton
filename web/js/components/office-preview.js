@@ -1,12 +1,12 @@
 // Word, PowerPoint and Excel previews with @silurus/ooxml (Rust/WASM parsers, canvas rendering), loaded on
-// demand from jsDelivr like PDF.js and Mermaid. Read-only; legacy .doc/.ppt/.xls go through the
-// experimental companion readers into the same viewers.
+// demand through lib-cdn.js (jsDelivr until npmmirror serves this package). Read-only; legacy .doc/.ppt/.xls
+// go through the experimental companion readers into the same viewers.
 import { attachPinchZoom } from './pdf-pinch.js';
 import { t } from '../i18n/index.js';
+import { importLib } from './lib-cdn.js';
 
 // The companion must match the viewer version exactly.
 const OOXML_VERSION = '0.89.0';
-const OOXML_CDN = `https://cdn.jsdelivr.net/npm/@silurus/ooxml@${OOXML_VERSION}/dist/`;
 const LEGACY_CDN = `https://cdn.jsdelivr.net/npm/@silurus/ooxml-legacy-office@${OOXML_VERSION}/dist/`;
 const VIEWERS = { docx: 'DocxScrollViewer', pptx: 'PptxScrollViewer', xlsx: 'XlsxViewer' };
 const LEGACY = { doc: 'docx', ppt: 'pptx', xls: 'xlsx' };
@@ -15,7 +15,7 @@ const modules = new Map();
 // Replaceable in tests, where the CDN is not reachable. The companion entry imports the viewer package
 // by name, which only jsDelivr's +esm build resolves; its worker module and WASM are passed explicitly.
 export const ooxml = {
-  load: kind => import(/* @vite-ignore */ OOXML_CDN + kind + '.mjs'),
+  load: kind => importLib('@silurus/ooxml', OOXML_VERSION, `dist/${kind}.mjs`),
   loadLegacy: format => import(/* @vite-ignore */ LEGACY_CDN + format + '.mjs/+esm'),
 };
 

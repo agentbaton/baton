@@ -1,7 +1,7 @@
 import { MAX_SCALE, MIN_SCALE, attachPinchZoom } from './pdf-pinch.js';
 import { t } from '../i18n/index.js';
+import { libFailed, libUrl } from './lib-cdn.js';
 
-const PDF_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174';
 let pdfModulesPromise;
 
 function loadScript(url) {
@@ -18,20 +18,21 @@ function loadScript(url) {
 
 function loadPdfModules() {
   if (!pdfModulesPromise) pdfModulesPromise = (async () => {
-    const cssPromise = fetch(`${PDF_CDN}/web/pdf_viewer.css`).then(async response => {
+    const base = await libUrl('pdfjs-dist', '3.11.174', '', 'build/pdf.min.js');
+    const cssPromise = fetch(`${base}web/pdf_viewer.css`).then(async response => {
       if (!response.ok) throw new Error(t('pdf.stylesLoadFailed'));
       return (await response.text()).replace(
         /url\((["']?)images\//g,
-        (_, quote) => `url(${quote}${PDF_CDN}/web/images/`,
+        (_, quote) => `url(${quote}${base}web/images/`,
       );
     });
     const scriptsPromise = (async () => {
-      await loadScript(`${PDF_CDN}/build/pdf.min.js`);
+      await loadScript(`${base}build/pdf.min.js`);
       const pdfjs = globalThis.pdfjsLib;
       if (!pdfjs) throw new Error(t('pdf.viewerUnavailable'));
-      pdfjs.GlobalWorkerOptions.workerSrc = `${PDF_CDN}/build/pdf.worker.min.js`;
+      pdfjs.GlobalWorkerOptions.workerSrc = `${base}build/pdf.worker.min.js`;
       const worker = new pdfjs.PDFWorker({ name: 'baton-pdf' });
-      await Promise.all([loadScript(`${PDF_CDN}/web/pdf_viewer.js`), worker.promise]);
+      await Promise.all([loadScript(`${base}web/pdf_viewer.js`), worker.promise]);
       return worker;
     })();
     const [css, worker] = await Promise.all([cssPromise, scriptsPromise]);
@@ -39,7 +40,7 @@ function loadPdfModules() {
     const pdfjsViewer = globalThis.pdfjsViewer;
     if (!pdfjs || !pdfjsViewer) throw new Error(t('pdf.viewerUnavailable'));
     return { pdfjs, pdfjsViewer, css, worker };
-  })().catch(error => { pdfModulesPromise = null; throw error; });
+  })().catch(error => { pdfModulesPromise = null; libFailed(); throw error; });
   return pdfModulesPromise;
 }
 
