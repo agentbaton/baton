@@ -315,7 +315,8 @@ async function downloadCurrentImage() {
   try {
     let url = item.src;
     if (nativeDownloads()) {
-      url = await transfer.url(item.key);
+      // A transfer copy gone (an hour on R2) leaves the Blob on screen, which downloadFile saves too.
+      url = await transfer.url(item.key).catch((error) => { if (!url.startsWith('blob:')) throw error; return url; });
     } else if (!url.startsWith('blob:')) {
       const response = await fetch(url);
       if (!response.ok) throw new Error(t('image.unavailable'));

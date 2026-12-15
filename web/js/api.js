@@ -15,7 +15,7 @@ import { currentProjectHash, relativeProjectImagePath } from './project/project-
 import { loadHomeV2 } from './v2/home.js';
 import { request as requestBridge, resetDirectTransport } from './v2/direct-transport.js';
 import { forgetAccountKey } from './v2/account-key.js';
-import { loadLatestHistory, loadOlderHistory } from './v2/history.js';
+import { loadLatestHistory, loadOlderHistory, reloadHistoryRow } from './v2/history.js';
 import { transfer } from '../../bridge/transfer-store.mjs';
 import { entryUrl } from './v2/entry.js';
 
@@ -299,11 +299,29 @@ async function getLocalImageUrl(path, context) {
 
 // A sent image's transfer copy expires after a day and was sealed under the account key of its time;
 // the Bridge's own copy (data-local) is then read and sent again like any image on that computer.
+// Any other image came in a Session row the App may have cached: asking for that row again (a tool's
+// result through tool_details) makes the Bridge upload it again from the transcript, under the same key.
 function placeholderImageUrl(el, context) {
-  return getImageUrl(el.dataset.key).catch(function (error) {
-    if (!el.dataset.local) throw error;
-    return getLocalImageUrl(el.dataset.local, context);
+  return getImageUrl(el.dataset.key).catch(async function (error) {
+    if (el.dataset.local) return getLocalImageUrl(el.dataset.local, context);
+    if (!(await reuploadedByBridge(el, context).catch(function () { return false; }))) throw error;
+    return getImageUrl(el.dataset.key);
   });
+}
+
+async function reuploadedByBridge(el, context) {
+  var sessionId = state.wsSessionId;
+  if (!sessionId || !context.device) return false;
+  var tool = el.closest('.tool-node[data-tool-id]');
+  var content;
+  if (tool) {
+    var reply = await requestBridge(context.device, 'tool_details', { sessionId, toolUseIds: [tool.dataset.toolId] });
+    content = reply.details?.find(function (item) { return item.toolUse?.id === tool.dataset.toolId; })?.toolResult?.content;
+  } else {
+    var uuid = el.closest('[data-message-id]')?.dataset.messageId;
+    content = uuid && (await reloadHistoryRow({ device: context.device, sessionId, uuid }))?.content;
+  }
+  return Array.isArray(content) && content.some(function (b) { return b?.type === 'image' && b.key === el.dataset.key; });
 }
 
 function showLoadedImage(el, url) {

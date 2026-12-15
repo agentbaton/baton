@@ -78,6 +78,23 @@ export async function loadLatestHistory({ device, sessionId, subscribe, root, on
     ...(reply.canSend === false ? { canSend: false } : {}) };
 }
 
+// One cached row as the Bridge reads it now (between its cached neighbours); null when it is not cached.
+export async function reloadHistoryRow({ device, sessionId, uuid }) {
+  const entry = await session(device, sessionId);
+  for (const range of entry.ranges) {
+    const rows = entry.rows(range);
+    const at = rows.findIndex((row) => row.uuid === uuid);
+    if (at === -1) continue;
+    const after = rows[at - 1]?.orderKey;
+    const before = rows[at + 1]?.orderKey;
+    // Only `after` known: the newest rows after it, which hold the row unless many came since.
+    const reply = await sendRequest(device, 'history', { sessionId, epoch: entry.epoch, limit: before ? 1 : 50,
+      ...(after ? { after } : {}), ...(before ? { before } : {}) });
+    return reply.messages.find((row) => row.uuid === uuid) || null;
+  }
+  return null;
+}
+
 // The page before `before`: from the cache while it has the rows, else from the Bridge (filling a gap
 // between two cached ranges when there is one).
 export async function loadOlderHistory({ device, sessionId, before }) {
