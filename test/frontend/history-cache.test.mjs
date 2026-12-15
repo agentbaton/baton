@@ -74,3 +74,9 @@ test('a gap fill that comes back after a reset does not touch the new ranges', a
   configureHistory({ store, send: b.send }); // App restart
   assert.deepEqual(await all('d', 's'), range(1, 30));
 });
+
+test('the latest page passes on the turns the Bridge had running', async () => {
+  const b = bridge(); const read = b.read; b.read = (params) => ({ ...read(params), liveTurns: ['t1'] });
+  b.count = 3; configureHistory({ store: createHistoryCache(memoryBackend()), send: b.send });
+  assert.deepEqual((await loadLatestHistory({ device: 'd', sessionId: 's' })).liveTurns, ['t1']);
+});
