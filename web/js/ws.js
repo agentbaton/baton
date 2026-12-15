@@ -2135,6 +2135,8 @@ async function loadLatestMessages(sessionId, options = {}) {
           pending.echoScanFrom = 0;
           return document.getElementById(pending.id);
         }).filter(Boolean);
+        // Frames that came during the load for a turn that ended before the read are older than the snapshot.
+        var endedTurns = Array.isArray(data.liveTurns) ? new Set(_streamCoordinator.activeTurnIds().filter((id) => !data.liveTurns.includes(id))) : null;
         resetStreamSessionState(true);
         commitMessageState(state, snapshot.messages);
         for (var pending of state.pendingSentMessages.slice()) {
@@ -2176,7 +2178,7 @@ async function loadLatestMessages(sessionId, options = {}) {
     }
     _suppressTurnEndRecovery = !barrier.preserveLive && !restError && data.status === 'completed';
     try {
-      for (var event of barrier.events) routeTurnEvent(event);
+      for (var event of barrier.events) if (!endedTurns?.has(event.turnId)) routeTurnEvent(event);
       drainStrictStreamOperations();
     } finally {
       _suppressTurnEndRecovery = false;

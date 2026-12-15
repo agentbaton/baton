@@ -862,7 +862,9 @@ function connect() {
           // A refresh of an open page only renews its lease; the replay and prompt are for opening.
           if (params.subscribe && _subscribers.has(params.sessionId, caller.replyTo)) _subscribers.add(params.sessionId, caller.replyTo, caller.deflate, params.rootSessionId);
           else if (params.subscribe) subscribeCaller(params, caller);
-          const reply = await historyService.history(params);
+          // Turns running before the read; any other turn the page has open ended before it, so its rows are all in the reply.
+          const liveTurns = [...(_liveTurns.get(params.sessionId)?.keys() || [])];
+          const reply = { ...await historyService.history(params), liveTurns };
           if (reply.preview && !_catalogTitles.has(params.sessionId)) _catalogTitles.set(params.sessionId, reply.preview);
           return params.subscribe ? { ...reply, bridgeEpoch: BRIDGE_EPOCH } : reply;
         },
