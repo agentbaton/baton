@@ -1143,7 +1143,10 @@ function dockAgentSession(sessionId, thread) {
   if (!(EMBED || window.sideDockCanDock?.()) || !state.rootSessionId || !state.appState.project) return false;
   if (!EMBED && sessionId === state.rootSessionId) { window.closeLinkedPanel?.(); return false; }
   if (sessionId === state.activeThreadId) return false;
-  closeAgentThreadsModal();
+  // On the page the list stays open beside the panel, so several agents can be looked at in turn.
+  if (EMBED) closeAgentThreadsModal();
+  else if (window.panelSessions?.()[0] === sessionId) return true; // already in the panel: no reload
+  else document.getElementById('agentThreadsModal')?.classList.add('dock-chat');
   var linked = !thread || thread.linked || sessionId === state.rootSessionId;
   var query = new URLSearchParams({ embed: '1' });
   if (!linked) query.set('root', state.rootSessionId);
