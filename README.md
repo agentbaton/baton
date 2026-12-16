@@ -123,7 +123,7 @@ Full comparison and the evidence for each cell at [agentbaton.app](https://agent
 
 - **Slash commands and Skills** — type `/` to complete each agent's commands, Skills and saved prompts.
 - **Subagents and background agents** — subagents sit under their main session with live progress; start and follow Claude background agents from your phone.
-- **Files, images and voice** — attach files and images, dictate on iOS; unsent messages and attachments are kept as drafts.
+- **Files, images and voice** — attach files and images, dictate on iOS; unsent messages and attachments are kept as drafts. While your Bridge is online, it saves staged images so you can send them later.
 - **Claude usage** — rate limits, token usage and usage per model.
 - **Nine languages** — English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch and Français; follows the system language, or pick one in Settings.
 
