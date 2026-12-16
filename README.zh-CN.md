@@ -123,7 +123,7 @@ curl -fsSL https://raw.githubusercontent.com/agentbaton/baton/main/server/instal
 
 - **斜杠命令与 Skills** — 输入 `/` 补全各 Agent 的命令、Skills 和常用提示词。
 - **子代理和后台代理** — 子代理归在主 Session 下，实时看到进度；Claude 后台代理也能在手机上启动和跟进。
-- **发文件、图片和语音** — 可以附加文件和图片，iOS 上可以语音输入；没发出的消息和附件自动保存为草稿。
+- **发文件、图片和语音** — 可以附加文件和图片，iOS 上可以语音输入；没发出的消息和附件自动保存为草稿。Bridge 在线时会先保存你选好的图片，晚点发送也能用。
 - **Claude 用量** — 查看速率限制、Token 用量和各模型的使用情况。
 - **九种语言** — English、简体中文、繁體中文、日本語、한국어、Español、Português (Brasil)、Deutsch 和 Français；默认跟随系统语言，也可以在设置里切换。
 

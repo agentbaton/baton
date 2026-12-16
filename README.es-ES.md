@@ -123,7 +123,7 @@ Comparativa completa y la justificación de cada casilla en [agentbaton.app](htt
 
 - **Comandos con barra y Skills** — escribe `/` para completar los comandos, Skills y prompts guardados de cada agente.
 - **Subagentes y agentes en segundo plano** — los subagentes se agrupan bajo su Session principal con su progreso en directo; inicia y sigue los agentes en segundo plano de Claude desde el móvil.
-- **Archivos, imágenes y voz** — adjunta archivos e imágenes y dicta en iOS; los mensajes y adjuntos sin enviar se guardan como borrador.
+- **Archivos, imágenes y voz** — adjunta archivos e imágenes y dicta en iOS; los mensajes y adjuntos sin enviar se guardan como borrador. Si el Bridge está conectado, guarda las imágenes que adjuntes para que puedas enviarlas más tarde.
 - **Uso de Claude** — límites de uso, consumo de tokens y uso por modelo.
 - **Nueve idiomas** — English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch y Français; sigue el idioma del sistema o elige uno en Ajustes.
 
