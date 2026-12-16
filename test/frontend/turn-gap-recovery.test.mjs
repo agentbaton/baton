@@ -139,3 +139,18 @@ test('a foreground refresh that replaces the silent-turn check still settles the
   assertOrdered();
   assert.equal(h.state.wsRunning, false);
 });
+
+test('a frame the suspended page held for a turn that ended before the read is dropped', async () => {
+  const turn = start('held-frame-session', 'sent-00000000-0000-4000-8000-000000000006');
+  send(turn.events.slice(0, 11));
+  await h.tick(50);
+  setRest(async () => {
+    send(turn.events.slice(11, 12)); // the next block's start, delivered only when the page shows
+    return { messages: turn.ddb, status: 'completed', hasMore: false, liveTurns: [] };
+  });
+  await h.window.refreshSessionMessages({ fresh: true });
+  await h.tick(200);
+  assertOrdered();
+  assert.equal(h.document.querySelector('.stream-preview'), null);
+  assert.equal(h.state.wsRunning, false);
+});

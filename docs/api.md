@@ -161,7 +161,7 @@ base64 `data` is deflated (`z: 1`) only for pages that sent `inflate: 1`
 | `home` | `revision?` | `{ revision, notModified?, device, sessions, recentProjects }` |
 | `projects` | `limit?` (50, ≤100), `cursor?` | `{ projects, hasMore, nextCursor }` |
 | `sessions` | `project`, `limit?`, `cursor?` | `{ sessions, hasMore, nextCursor }` |
-| `history` | `sessionId, before?, after?, epoch?, limit?, subscribe?` | a page (`docs/v2-step3-session-plan.md`); `subscribe` also registers the caller before the file is read |
+| `history` | `sessionId, before?, after?, epoch?, limit?, subscribe?` | a page (`docs/v2-step3-session-plan.md`); `subscribe` also registers the caller before the file is read; `liveTurns` lists the turns running before the read (the App drops frames that came during the load for other turns it had open) |
 | `threads`, `tool_details` | see `docs/v2-step3-session-plan.md` | |
 | `subscribe` | `sessionId, rootSessionId?, renew?, replaces?` | `{ epoch }`; the Session's waiting permission prompt is pushed again and a running turn replayed (`turn_replay`) |
 | `unsubscribe` | `sessionId` | `{}` |
