@@ -40,18 +40,18 @@
   .setup-back-slot { width: 28px; height: 28px; flex: 0 0 28px; display: flex; }
   .setup-bar .title { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-primary); }
   .setup-bar .spacer { width: 28px; flex-shrink: 0; }
-  .platform-switch { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px; margin-bottom: 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; }
+  .platform-switch { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px; margin-bottom: 10px; background: var(--canvas); border-radius: 6px; }
   .platform-option { min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
   .platform-option.active, .platform-option[aria-pressed="true"] { background: var(--border); color: var(--text-primary); }
   .code-block {
-    width: 100%; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px;
+    width: 100%; background: var(--canvas); border-radius: 8px;
     padding: 14px 16px; font-family: 'SF Mono', 'Fira Code', monospace;
     font-size: 12px; line-height: 1.6; overflow-x: auto; white-space: pre-wrap;
     word-break: break-all; position: relative; color: var(--text-primary);
   }
   .code-btn {
     position: absolute; top: 6px; right: 6px; padding: 3px 10px;
-    background: var(--code-button); border: 1px solid var(--border); border-radius: 6px;
+    background: var(--code-button); border: 0; border-radius: 6px;
     color: var(--text-secondary); font-size: 11px; cursor: pointer; backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
   }
@@ -76,7 +76,7 @@
   .qr-wrap:not(:has(.qr-frame.ready)) .qr-frame { display: none; }
   .apps-list .agent-thread-row { cursor: default; display: flex; align-items: center; gap: 10px; }
   .apps-list .agent-thread-copy { flex: 1; }
-  .phrase { position: relative; margin: 4px 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
+  .phrase { position: relative; margin: 4px 0 16px; padding: 12px; border-radius: 8px; background: var(--canvas); }
   .phrase[hidden] { display: none; }
   .phrase p { margin: 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; line-height: 1.7; color: var(--text-primary); word-spacing: 2px; user-select: all; }
   /* Over the text's top-right corner; the text keeps the full width. */
