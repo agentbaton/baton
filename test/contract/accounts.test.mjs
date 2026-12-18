@@ -44,9 +44,9 @@ test('two accounts pair, remove devices, recover and delete apart', { skip }, as
   assert.match(mac.token, /^bt_/);
   await finish(start, 404);
   // Until it expires, the computer's link signs other devices in to the account it joined.
-  const phone = await api('/api/pair/claim', { code: start.code, deviceName: 'ct-phone' });
-  assert.equal(phone.accountId, a.accountId);
-  assert.deepEqual(openPair(start.t, phone.sealed, start.code), a.k);
+  const second = await api('/api/pair/claim', { code: start.code, deviceName: 'ct-phone' });
+  assert.equal(second.accountId, a.accountId);
+  assert.deepEqual(openPair(start.t, second.sealed, start.code), a.k);
   assert.deepEqual(await approve(a.token, a.k, await startComputer('ct-mac'), 409),
     { detail: 'A computer named ct-mac is already in this account; reinstall with another name.' });
   const pc = await joinComputer(mac.token, a.k, 'ct-pc'); // a computer approves another one
