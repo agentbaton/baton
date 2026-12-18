@@ -274,16 +274,16 @@
 </div>
 <script>
 // Modules run after the first paint: the page as entry-setup.js last drew it is put back here, before it.
-// It is used only for this markup and the same language choice.
+// It is used only for this markup, account and language choice.
 (function () {
   var bar = document.querySelector('.setup-bar'), content = document.querySelector('.settings');
+  var hash = function (text) { for (var h = 0, i = 0; i < text.length; i++) h = h * 31 + text.charCodeAt(i) | 0; return h; };
   try {
-    var shell = bar.innerHTML + content.innerHTML, hash = 0;
-    for (var i = 0; i < shell.length; i++) hash = hash * 31 + shell.charCodeAt(i) | 0;
     var system = null;
     try { system = JSON.parse(sessionStorage.getItem('baton-system-languages') || 'null'); } catch (e) {}
     if (!Array.isArray(system)) system = Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
-    var key = window.__setupFrameKey = hash + '|' + (localStorage.getItem('baton-locale') || '') + '|'
+    var key = window.__setupFrameKey = hash(bar.innerHTML + content.innerHTML) + '|' + hash((localStorage.getItem('_ak') || '') + '|' + (localStorage.getItem('_as') || ''))
+      + '|' + (localStorage.getItem('baton-locale') || '') + '|'
       + (system[0] || (navigator.languages && navigator.languages[0]) || navigator.language || '');
     var frame = JSON.parse(localStorage.getItem('baton-settings-frame') || 'null');
     if (frame && frame.key === key) { bar.innerHTML = frame.bar; content.innerHTML = frame.content; return; }

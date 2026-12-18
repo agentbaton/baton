@@ -404,9 +404,6 @@ setNativeTabTitle(t('settings.title'));
       localStorage.setItem('baton-settings-frame', JSON.stringify({ key: window.__setupFrameKey, bar: bar.innerHTML, content: settings.innerHTML }));
     } catch (_) {}
   }
-  document.documentElement.classList.remove('setup-pending');
-  saveFirstFrame();
-  window.addEventListener('pagehide', saveFirstFrame);
 
   // Languages are named in their own script; "System" follows the page's language.
   function mountLanguageSettings() {
@@ -449,8 +446,12 @@ setNativeTabTitle(t('settings.title'));
       }).then(function (buildNumber) {
         if (buildNumber) {
           verEl.textContent = 'v' + __APP_VERSION__ + ' (' + buildNumber + ')';
+          saveFirstFrame();
         }
       }).catch(function () {});
     }
   }
+  document.documentElement.classList.remove('setup-pending');
+  saveFirstFrame();
+  window.addEventListener('pagehide', saveFirstFrame);
 })();
