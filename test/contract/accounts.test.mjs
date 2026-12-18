@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { accountOf, openPair, openRecovery, pairCode, recoveryOf, sealPair } from '../../bridge/e2ee-node.mjs';
-import { GONE, KEY, ORIGIN, api, approve, code, deleteAccount, devices, finish, joinComputer, newAccount, randomIp,
+import { KEY, ORIGIN, api, approve, code, deleteAccount, devices, finish, joinComputer, newAccount, randomIp,
   skip, startComputer } from './client.mjs';
 
 const appCode = async (token, k) => {
@@ -35,7 +35,7 @@ test('two accounts pair, remove devices, recover and delete apart', { skip }, as
   await api('/api/pair/wait', { code: start.code, poll: code() }, { status: 404 });
   assert.deepEqual(await api('/api/pair/wait', { code: start.code, poll: start.poll }), { pending: true });
   assert.deepEqual(await approve(a.token, a.k, start), { deviceName: 'ct-mac' });
-  assert.deepEqual(await approve(b.token, b.k, start, 404), { detail: GONE });
+  assert.deepEqual(await approve(b.token, b.k, start, 409), { detail: 'This computer is already added to an account.' });
   const mac = await finish(start);
   assert.equal(mac.accountId, a.accountId);
   assert.equal(mac.approvedBy, 'ct-iphone');

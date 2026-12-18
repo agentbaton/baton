@@ -366,7 +366,7 @@ function windowsInstallScript(url, server, apiKey, name) {
     "if ($existingConfig.apiKey -and $config.apiKey -ne $existingConfig.apiKey) { Copy-Item $configPath ($configPath + '.bak-' + [DateTimeOffset]::Now.ToUnixTimeMilliseconds()) }",
     "$utf8 = New-Object System.Text.UTF8Encoding($false)",
     "[System.IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), $utf8)",
-    // `pair` joins an account, or shows a paired computer's one-time code for a new phone (a keyed install
+    // `pair` joins an account, or shows a paired computer's link for a new phone (a keyed install
     // without K has none). Windows PowerShell turns a captured native stderr line into an error under 'Stop',
     // so a paired install must not stop there.
     "if (-not $config.apiKey -or $config.accountKey) {",
@@ -513,7 +513,7 @@ export async function installScript({ headers }, apiKey, name, platform, presign
     // A dropped pairing stays recoverable from a backup.
     'if(existing.apiKey&&config.apiKey!==existing.apiKey)fs.writeFileSync(p+".bak-"+Date.now(),JSON.stringify(existing,null,2),{mode:0o600});' +
     'fs.writeFileSync(p,JSON.stringify(config,null,2),{mode:0o600});fs.chmodSync(p,0o600);\' "$DIR/config.json"\n' +
-    // `pair` joins an account (QR code) before the service starts; a paired computer shows a one-time code for a
+    // `pair` joins an account (QR code) before the service starts; a paired computer shows a link for a
     // new phone and continues if it cannot (no terminal); a keyed install without K has no code to show.
     'case $(node -p \'const c=require(process.argv[1]);c.apiKey?(c.accountKey?"paired":"keyed"):"new"\' "$DIR/config.json") in\n' +
     '  new) node "$DIR/bridge.mjs" pair ;;\n' +
