@@ -63,8 +63,11 @@ export async function signInWithLink(link) {
   let token, raw, added = '';
   const server = link.server || await serverOf(link);
   const code = link.code ?? await pairCode(link.t);
-  if (link.kind === 'c') {
-    const reply = await post(server, '/api/pair/claim', { code, ...me() });
+  // A computer's link already approved (opened on another device first) signs in to that account, like an App link.
+  const claimed = link.kind === 'c' ? null : await post(server, '/api/pair/claim', { code, ...me() })
+    .catch((error) => { if (error.status !== 404) throw error; return null; });
+  if (link.kind === 'c' || claimed) {
+    const reply = claimed || await post(server, '/api/pair/claim', { code, ...me() });
     raw = await openPair(link.t, reply.sealed, code);
     // The server names the account's current key (`head`, a fingerprint): K must be that key.
     if (raw?.length !== 32 || (reply.head && (await accountOf(raw)).fp !== reply.head)) throw new Error(t('pairing.codeMismatch'));
