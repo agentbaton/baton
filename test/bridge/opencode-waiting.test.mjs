@@ -21,3 +21,12 @@ test('OpenCode: a busy session the service holds a request for waits, though no 
   assert.deepEqual([interaction.pending('ses_child'), await observeWaiting(), interaction.pending('ses_child')], [false, true, true]);
   server.close();
 });
+
+test('OpenCode: new sessions ask only for actions the user config does not set', async () => {
+  const { askRules } = await import('../../bridge/opencode-service.mjs');
+  const doc = (...actions) => ({ type: 'document', info: { permissions: actions.map((action) => ({ action, resource: '*', effect: 'allow' })) } });
+  assert.deepEqual(askRules([doc('edit', 'shell'), { type: 'directory' }]), []);
+  assert.deepEqual(askRules([doc('*')]), []);
+  assert.deepEqual(askRules([doc('edit')]).map((r) => r.action), ['shell']);
+  assert.deepEqual(askRules([]).map((r) => r.action), ['shell', 'edit']);
+});

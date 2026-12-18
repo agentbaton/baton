@@ -18,6 +18,12 @@ import { publishNotice } from './ws.mjs';
 
 const IDLE_MS = 120_000;
 const ASK_RULES = [{ action: 'shell', resource: '*', effect: 'ask' }, { action: 'edit', resource: '*', effect: 'ask' }];
+// Session rules override the user's config, so ask only for actions no config document sets.
+// GET /api/config lists the documents with `permission` normalized (`bash` → shell, a bare string → `*`).
+export const askRules = (entries) => {
+  const set = new Set(entries.flatMap((e) => e.info?.permissions || []).map((r) => r.action));
+  return set.has('*') ? [] : ASK_RULES.filter((r) => !set.has(r.action));
+};
 const BOOL = [{ label: 'Yes', value: true }, { label: 'No', value: false }];
 const loc = (dir) => `location[directory]=${encodeURIComponent(dir)}`;
 const run = (bin, args) => new Promise((resolve, reject) => execFile(bin, args, { timeout: 60_000 },
@@ -331,7 +337,8 @@ export const interaction = defineInteractionAdapter({
     await service.ensure();
     await connect();
     // No title: OpenCode then names the session itself.
-    const { data } = await request('POST', '/api/session', { location: { directory: cwd }, permissions: ASK_RULES });
+    const permissions = await request('GET', `/api/config?${loc(cwd)}`).then(askRules, () => ASK_RULES);
+    const { data } = await request('POST', '/api/session', { location: { directory: cwd }, permissions });
     await start(data.id, await onCreated({ nativeSessionId: data.id, sessionId: `opencode:${data.id}` }), text, streamId);
   },
   async sendExisting({ nativeSessionId, streamId, text, callbacks }) {
