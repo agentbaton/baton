@@ -1299,7 +1299,7 @@ export class StreamingDomRenderer {
       .join('');
     if (view.block.kind === 'thinking') {
       var body = view.element.querySelector('.thinking-body');
-      if (body) body.textContent = text;
+      if (body) body.textContent = text.trim(); // Claude's thinking ends with "\n\n" (pre-wrap)
       this.refreshThinking();
       return;
     }

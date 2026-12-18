@@ -8,8 +8,12 @@ export function refreshThinkingGroups(container, now = Date.now()) {
     let duration = 0;
     let timed = false;
     let running = false;
+    // Hidden members still count for :last-child, so the head ends the line itself (style.css).
+    const last = group[group.length - 1];
+    const end = group.length > 1 && last.parentElement === group[0].parentElement && !last.nextElementSibling;
     for (const [index, row] of group.entries()) {
       row.classList.toggle('thinking-group-hidden', index > 0);
+      row.classList.toggle('thinking-group-end', index === 0 && end);
       const block = row.querySelector('.thinking-block');
       if (block.hasAttribute('data-thinking-duration-ms')) {
         timed = true;

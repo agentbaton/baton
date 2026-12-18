@@ -231,7 +231,7 @@ import { getLocale, t } from '../i18n/index.js';
     const remote = block.truncated && !block.thinking && ref ? ` data-thinking-ref="${esc(ref)}"` : '';
     return `<div class="thinking-block"${duration}${remote}>
       <div class="thinking-toggle" onclick="toggleThinking(this)"><span class="thinking-label">${label}</span> <span class="thinking-chevron">&#8250;</span></div>
-      <div class="thinking-body">${esc(block.thinking || '')}</div>
+      <div class="thinking-body">${esc((block.thinking || '').trim())}</div>
     </div>`;
   };
 

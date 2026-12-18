@@ -99,5 +99,5 @@ export async function loadToolPreviews(toolIds) {
 export async function loadThinking(id) {
   const cache = currentEntries();
   if (!cache.has(id)) cache.set(id, { key: id, toolUse: { id }, toolResult: null, full: null, preview: null, pending: null });
-  return (await loadToolDetails(id)).toolUse.thinking || '';
+  return ((await loadToolDetails(id)).toolUse.thinking || '').trim();
 }
