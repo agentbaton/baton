@@ -119,7 +119,10 @@ window.addEventListener('message', event => {
   const frame = document.querySelector('#linkedSessionPage > iframe');
   if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
   if (event.data?.type === 'baton-embed-close') closeLinkedPanel();
-  else if (event.data?.type === 'baton-embed-maximize' && active) { maximized = !maximized; sync(); }
+  else if (event.data?.type === 'baton-embed-maximize' && active) {
+    maximized = !maximized; sync();
+    if (maximized) window.closeAgentThreadsModal?.(); // it would cover the panel now
+  }
   else if (event.data?.type === 'baton-embed-open' && typeof event.data.href === 'string' && previewNativeAvailable()) window.openNativeLink?.(event.data.href);
 });
 
