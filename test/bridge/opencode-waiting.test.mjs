@@ -29,4 +29,5 @@ test('OpenCode: new sessions ask only for actions the user config does not set',
   assert.deepEqual(askRules([doc('*')]), []);
   assert.deepEqual(askRules([doc('edit')]).map((r) => r.action), ['shell']);
   assert.deepEqual(askRules([]).map((r) => r.action), ['shell', 'edit']);
+  assert.deepEqual(askRules(null).map((r) => r.action), ['shell', 'edit']);
 });
