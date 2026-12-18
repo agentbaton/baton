@@ -5,8 +5,9 @@ import { HTTPError, compareDigest, length, nowInt, pattern, sha256, tokenUrlsafe
 
 export const LINK_SECONDS = 900; // pairing codes and Setup's start token (Start URL, QR code, install command)
 const MAX_BRIDGES = 10;
-const GONE = 'This code is used or expired.';
+const GONE = 'This code has expired.';
 const LINK_GONE = 'Link expired. Open Settings → Start URL on a signed-in device.';
+const COMPUTER_SECONDS = 12 * 3600; // a computer's code: every device opening it within this time joins its account
 const COLLECT_SECONDS = 60; // an approved computer code stays collectable this long past its expiry (RFC 8628 polling)
 const REGISTER_MARGIN = 30; // a new account needs this long left on its computer's code, for the approval that follows
 const required = { required: true };
@@ -146,12 +147,13 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
 
   const pairKey = async (code) => ({ pk: `PAIR#${await sha256(code)}`, sk: '-' });
 
-  // Deleted on use: a code works once. One made or approved by a device that has since left is void.
+  // A computer's token is collected once; the row stays until it expires, so more devices can still join with its link.
+  // One approved by a device that has since left is void.
   async function take(code, condition, values, grace = 0) {
     const Key = await pairKey(code);
-    const old = await conditional(() => table.deleteItem({ Key, ReturnValues: 'ALL_OLD',
-      ConditionExpression: `attribute_exists(pk) AND #ttl > :now AND ${condition}`, ExpressionAttributeNames: { '#ttl': 'ttl' },
-      ExpressionAttributeValues: { ':now': nowInt() - grace, ...values } }));
+    const old = await conditional(() => table.updateItem({ Key, ReturnValues: 'ALL_NEW', UpdateExpression: 'SET collected = :yes',
+      ConditionExpression: `attribute_exists(pk) AND #ttl > :now AND attribute_not_exists(collected) AND ${condition}`,
+      ExpressionAttributeNames: { '#ttl': 'ttl' }, ExpressionAttributeValues: { ':now': nowInt() - grace, ':yes': true, ...values } }));
     const by = old && old.Attributes.by;
     const byKey = by && tokenKeys(old.Attributes.accountId, by)[env.TOKENS_BY_ACCOUNT ? 1 : 0];
     if (!old || (by && !(await table.getItem({ Key: byKey })).Item)) throw new HTTPError(404, GONE);
@@ -240,8 +242,8 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
   }
 
   // The client picks the code (a hash of its link's secret; format checked by Body); older Bridges let pair/start pick one.
-  async function newCode(code, item) {
-    if (await conditional(async () => table.putItem({ Item: { ...await pairKey(code), ...item, ttl: nowInt() + LINK_SECONDS },
+  async function newCode(code, item, seconds = LINK_SECONDS) {
+    if (await conditional(async () => table.putItem({ Item: { ...await pairKey(code), ...item, ttl: nowInt() + seconds },
       ConditionExpression: 'attribute_not_exists(pk)' })) === false) throw new HTTPError(409, 'Code in use.');
   }
 
@@ -254,10 +256,11 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
 
   async function pairClaim({ body }) {
     need(body, 'code', 'deviceName');
-    // Like a self-hosted Start URL, an App code signs in any number of devices until it expires.
+    // Like a self-hosted Start URL, an App code, or a computer's once approved, signs in any number of devices until it expires.
     const row = (await table.getItem({ Key: await pairKey(body.code), ConsistentRead: true })).Item;
     const by = row?.by && tokenKeys(row.accountId, row.by)[env.TOKENS_BY_ACCOUNT ? 1 : 0];
-    if (row?.kind !== 'app' || Math.trunc(row.ttl ?? 0) <= nowInt() || (by && !(await table.getItem({ Key: by })).Item)) throw new HTTPError(404, LINK_GONE);
+    if (row?.kind === 'bridge' && !row.accountId) throw new HTTPError(404, GONE);
+    if (!(row?.kind === 'app' || row?.kind === 'bridge') || Math.trunc(row.ttl ?? 0) <= nowInt() || (by && !(await table.getItem({ Key: by })).Item)) throw new HTTPError(404, LINK_GONE);
     return joined(row, 'app', body.deviceName, body.install);
   }
 
@@ -268,8 +271,8 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     }
     await perIp('start', request, 10);
     const [code, poll] = [body.code || tokenUrlsafe(16), tokenUrlsafe(16)];
-    await newCode(code, { kind: 'bridge', pollHash: await sha256(poll), deviceName: body.deviceName });
-    return { code, poll, expiresIn: LINK_SECONDS, web: env.WEB_URL ?? '', ...api() };
+    await newCode(code, { kind: 'bridge', pollHash: await sha256(poll), deviceName: body.deviceName }, COMPUTER_SECONDS);
+    return { code, poll, expiresIn: COMPUTER_SECONDS, web: env.WEB_URL ?? '', ...api() };
   }
 
   async function pairApprove({ body, auth: caller }) {

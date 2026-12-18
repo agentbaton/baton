@@ -42,7 +42,7 @@ function show(print, url) {
   print(`Start URL: ${url}`);
 }
 
-// Resolves with the config to save once an App approved this computer; a new code every 15 minutes.
+// Resolves with the config to save once an App approved this computer; a new code every 12 hours.
 export async function join(config, { print = console.log, sleep = pause, fetchImpl = fetch } = {}) {
   // The account is placed near this computer's entry. The host name stays the display name, sealed (ws.mjs).
   config = { ...config, entry: await pickEntry(config.server, fetchImpl),

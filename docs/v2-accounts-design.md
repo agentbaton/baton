@@ -55,7 +55,7 @@ connections (`apigatewaymanagementapi.delete_connection`), so renewal stops.
 | `ACCOUNT#<accountId>` | `TOKEN#<hash>` | `kind` (`app`/`bridge`), `deviceName`, `createdAt`, `lastSeen` | — |
 | `TOKEN#<hash>` | `-` | `accountId`, `kind`, `deviceName` | — |
 | `JOIN#<hash(joinSecret)>` | `-` | `accountId` (written at register and with each new `R`, deleted when a device leaves and with the account) | — |
-| `PAIR#<sha256(code)>` | `-` | `kind` (`app`/`bridge`), `accountId` (set when issued by a signed-in device or approved), `sealed` (K under `t`), `pollHash` (joining computer), `deviceName`, `token` (issued token for a waiting Bridge, deleted on read) | 15 min |
+| `PAIR#<sha256(code)>` | `-` | `kind` (`app`/`bridge`), `accountId` (set when issued by a signed-in device or approved), `sealed` (K under `t`), `pollHash` (joining computer), `deviceName`, `token` (issued token for a waiting Bridge, deleted on read), `collected` | 15 min (a computer's code: 12 h) |
 | `PUSH_DEVICE#<accountId>` | `<environment>:<token>` | (replaces the shared `PUSH_DEVICE` partition) | 30 days (as today) |
 | `RATE#<scope>` | `<window start>` | `n` (atomic `ADD`) | window + 1 h |
 
@@ -72,7 +72,7 @@ devices queries `pk = ACCOUNT#<id>, begins_with(sk, 'TOKEN#')`.
 | `POST /api/account/recovery` | bridge token | `{joinSecret, keySealed, phraseSealed}` → `{ok}` | a new `R` after a removal; the first one is kept (§8) |
 | `POST /api/account/delete` | app token | `{}` → `{}` | §9 |
 | `POST /api/pair/create` | app token or API key or bridge token | `{kind:'app', sealed}` → `{code, expiresIn}` | sealed = K under `t` (§5) |
-| `POST /api/pair/claim` | none | `{code, deviceName}` → `{token, accountId, sealed}` | the PAIR row is read, not deleted: like a self-hosted Start URL, one App code signs in any number of devices until it expires (15 min) |
+| `POST /api/pair/claim` | none | `{code, deviceName}` → `{token, accountId, sealed}` | the PAIR row is read, not deleted: like a self-hosted Start URL, one App code, or a computer's code once approved, signs in any number of devices until it expires (15 min; a computer's 12 h) |
 | `POST /api/pair/start` | none | `{deviceName}` → `{code, poll}` | joining computer; `RATE#ip` ≤ 10 / hour |
 | `POST /api/pair/approve` | app token | `{code, sealed}` → `{}` | binds the PAIR row to the App's account; refuses when the account already has 3 Bridges (free tier, §10); API-key Apps may approve too (self-host) |
 | `POST /api/pair/wait` | none | `{code, poll}` → `{token, accountId, sealed}` or `{pending:true}` | long-poll up to 20 s; `poll` checked by hash; row deleted once read |
@@ -100,7 +100,7 @@ a phone (no empty accounts to expire), and every computer and phone of one perso
 1. **Any new computer.** The install command (hosted: public `curl -sL https://<server>/install | bash`, §6)
    starts Bridge with no credential and no `K`. Bridge calls `pair/start`, prints `…/#j=<p>` as a QR
    code (+ link) **only when stdout is a TTY** (the installer runs `node bridge.mjs pair --once` in the
-   foreground), and waits (`pair/wait`, a new code every 15 minutes while the terminal is open). As in RFC 8628 it
+   foreground), and waits (`pair/wait`, a new code every 12 hours while the terminal is open; once approved, the same link signs other devices in to that account until it expires). As in RFC 8628 it
    polls until the server calls the code expired, not by its own clock: an approval made before expiry is collected
    up to 60 s after it. A new account's `register` sends the code and needs 30 s left on it, so the approval that
    follows still finds it open and an expired link leaves no empty account.
