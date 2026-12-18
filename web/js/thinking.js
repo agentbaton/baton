@@ -8,9 +8,13 @@ export function refreshThinkingGroups(container, now = Date.now()) {
     let duration = 0;
     let timed = false;
     let running = false;
-    // Hidden members still count for :last-child, so the head ends the line itself (style.css).
+    // Hidden members still count for :last-child, so the head ends the line itself (style.css) when
+    // nothing follows them, in their turn or a next turn (the group may run into it).
     const last = group[group.length - 1];
-    const end = group.length > 1 && last.parentElement === group[0].parentElement && !last.nextElementSibling;
+    const turn = last.parentElement?.classList.contains('assistant-turn') ? last.parentElement : null;
+    const next = turn?.nextElementSibling;
+    const end = group.length > 1 && !last.nextElementSibling
+      && !(next && (next.classList.contains('assistant-turn') || next.classList.contains('agent-wake')));
     for (const [index, row] of group.entries()) {
       row.classList.toggle('thinking-group-hidden', index > 0);
       row.classList.toggle('thinking-group-end', index === 0 && end);
