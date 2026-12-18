@@ -11,7 +11,7 @@ export const { BATON_KEY: KEY, BATON_WS: WS, BATON_ORIGIN_SECRET: ORIGIN } = pro
 export const skip = BASE ? false : 'BATON_URL is unset';
 export const randomIp = () => `10.${[...randomBytes(3)].join('.')}`;
 export const code = () => randomBytes(16).toString('base64url');
-export const GONE = 'This code is used or expired.';
+export const GONE = 'This code has expired.';
 export let headers; // the last response's
 
 export async function api(path, body, { token, ip, status = 200, base = BASE } = {}) {
