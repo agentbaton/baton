@@ -262,6 +262,8 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     const row = (await table.getItem({ Key: await pairKey(body.code), ConsistentRead: true })).Item;
     const by = row?.by && tokenKeys(row.accountId, row.by)[env.TOKENS_BY_ACCOUNT ? 1 : 0];
     if (!(row?.kind === 'app' || (row?.kind === 'bridge' && row.accountId)) || Math.trunc(row.ttl ?? 0) <= nowInt() || (by && !(await table.getItem({ Key: by })).Item)) throw new HTTPError(404, LINK_GONE);
+    // A computer's link is void once that computer has left the account.
+    if (row.collected && !(await tokenRows(row.accountId)).some((item) => item.kind === 'bridge' && item.deviceName === row.deviceName)) throw new HTTPError(404, GONE);
     return joined(row, 'app', body.deviceName, body.install);
   }
 
