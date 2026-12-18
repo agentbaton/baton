@@ -380,6 +380,11 @@ html[data-theme="light"] :is(.assistant-text, .md-preview) input[type="checkbox"
 /* === Thinking === */
 .thinking-block { padding: 0; margin: 0; line-height: 21px; }
 .thinking-group-hidden { display: none; }
+/* A merged group's head followed only by its hidden members (thinking.js): ends the line as :last-child would */
+.tl-item.thinking-group-end::after,
+.assistant-turn.has-next-turn > .tl-item.thinking-group-end::after { bottom: calc(100% - 16px); }
+.tl-item.thinking-group-end:first-child::after { display: none; }
+.assistant-turn.follows-turn > .thinking-group-end:first-child::after { display: block; }
 .thinking-empty .thinking-toggle { cursor: default; }
 .thinking-empty .thinking-chevron, .thinking-empty .thinking-body { display: none; }
 .thinking-toggle { cursor: pointer; color: var(--text-secondary); font-size: 12px; user-select: none; }
