@@ -251,7 +251,7 @@ Done:
 - Interaction goes through the user's own background service (`~/.local/state/opencode/service.json`); Baton
   runs `opencode service start` only to send (it resumes suspended sessions), never to read. One `/api/event` SSE
   per Baton turn, closed 120 s after the last ends. Sends never set `delivery` (OpenCode steers them into a running
-  turn). New sessions get `shell`/`edit: ask` rules and no title. Allow → `once`; "for this session" adds the
+  turn). New sessions get `shell`/`edit: ask` rules only for actions the user's config (`/api/config`) does not set, and no title. Allow → `once`; "for this session" adds the
   request's `save` patterns to the session's own rules; deny always carries a message (a bare reject cancels the
   turn); forms map per field key (multiselect → array). A subagent's request joins its root's Baton turn and is
   answered on the subagent's session (subscribe also fetches busy subagents' requests); one record per open request; every way it goes away (reply, reconcile with the service on subscribe / commit) settles it and tells the page. `heldElsewhere`: busy in the DB but not active in the service
