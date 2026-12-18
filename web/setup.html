@@ -90,6 +90,9 @@
     .apps-remove-others { --apps-gap: max(24px, calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 8px)); margin: var(--apps-gap) auto; }
   }
   .hint:empty { display: none; }
+  /* No saved first frame: nothing until the page is drawn (shown anyway after 2 s). */
+  html.setup-pending body { visibility: hidden; animation: setup-reveal 0s 2s forwards; }
+  @keyframes setup-reveal { to { visibility: visible; } }
   .switch { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: var(--switch-track); position: relative; cursor: pointer; transition: background .15s; }
   .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-knob); transition: transform .15s; }
   .switch:checked { background: var(--success-solid); }
@@ -269,6 +272,25 @@
 </section>
 
 </div>
+<script>
+// Modules run after the first paint: the page as entry-setup.js last drew it is put back here, before it.
+// It is used only for this markup and the same language choice.
+(function () {
+  var bar = document.querySelector('.setup-bar'), content = document.querySelector('.settings');
+  try {
+    var shell = bar.innerHTML + content.innerHTML, hash = 0;
+    for (var i = 0; i < shell.length; i++) hash = hash * 31 + shell.charCodeAt(i) | 0;
+    var system = null;
+    try { system = JSON.parse(sessionStorage.getItem('baton-system-languages') || 'null'); } catch (e) {}
+    if (!Array.isArray(system)) system = Array.isArray(window.__BATON_SYSTEM_LANGUAGES__) ? window.__BATON_SYSTEM_LANGUAGES__ : [];
+    var key = window.__setupFrameKey = hash + '|' + (localStorage.getItem('baton-locale') || '') + '|'
+      + (system[0] || (navigator.languages && navigator.languages[0]) || navigator.language || '');
+    var frame = JSON.parse(localStorage.getItem('baton-settings-frame') || 'null');
+    if (frame && frame.key === key) { bar.innerHTML = frame.bar; content.innerHTML = frame.content; return; }
+  } catch (e) {}
+  document.documentElement.classList.add('setup-pending');
+})();
+</script>
 
 <!-- Phones, browsers and desktop Apps of the account (computers are on home); same sheet as the Subagents. -->
 <div id="appsSheet" class="modal-overlay agent-threads-overlay" style="display:none" onclick="if(event.target===this)closeAppsSheet()">
