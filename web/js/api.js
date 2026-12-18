@@ -48,6 +48,7 @@ function clearCachedAccountData() {
   localStorage.removeItem('baton-preview-ports');
   localStorage.removeItem('baton-notification-config');
   localStorage.removeItem('baton-settings-account');
+  localStorage.removeItem('baton-settings-frame');
   sessionStorage.removeItem('baton-nav');
   clearListCaches();
   clearProjectDataCache();

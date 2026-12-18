@@ -98,6 +98,7 @@ setNativeTabTitle(t('settings.title'));
     account = { hosted: !!body.hosted, install: body.install || '' };
     try { localStorage.setItem(accountStore, JSON.stringify(account)); } catch (_) {}
     applyAccount();
+    saveFirstFrame();
   }, function () {});
 
   // Text content only (the device's own name); never inside an attribute.
@@ -371,6 +372,39 @@ setNativeTabTitle(t('settings.title'));
 
   attachPageEdgeBackGesture(leaveSetup, ['.setup-bar', '.setup-content']);
 
+  // The next visit's first frame (setup.html): this page as drawn, form state as attributes, the connect
+  // tabs at their start with every code masked (only a paired account's public install command stays).
+  function saveFirstFrame() {
+    if (!window.__setupFrameKey) return;
+    var bar = document.querySelector('.setup-bar').cloneNode(true);
+    var settings = document.querySelector('.settings').cloneNode(true);
+    var live = document.querySelectorAll('.settings input, .settings option');
+    settings.querySelectorAll('input, option').forEach(function (el, i) {
+      if (el.type === 'checkbox') el.toggleAttribute('checked', live[i].checked);
+      else if (el.tagName === 'OPTION') el.toggleAttribute('selected', live[i].selected);
+      else el.setAttribute('value', live[i].value);
+    });
+    var tab = settings.querySelector('[data-tab="install"]').hidden ? 'url' : 'install';
+    settings.querySelectorAll('.connect-tabs .platform-option').forEach(function (button) {
+      button.classList.toggle('active', button.dataset.tab === tab);
+    });
+    settings.querySelectorAll('.connect [data-panel]').forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== tab;
+      if (!panel.classList.contains('code-block') || (paired && panel.dataset.panel === 'install')) return;
+      panel.classList.add('masked');
+      panel.querySelector('.text').textContent = '••••••••••••••••••••••••••••••••';
+    });
+    settings.querySelectorAll('.connect .code-btn').forEach(function (button) {
+      button.innerHTML = COPY_ICON;
+      button.classList.remove('copied');
+      button.disabled = false;
+    });
+    settings.querySelector('.qr-frame').classList.remove('ready');
+    try {
+      localStorage.setItem('baton-settings-frame', JSON.stringify({ key: window.__setupFrameKey, bar: bar.innerHTML, content: settings.innerHTML }));
+    } catch (_) {}
+  }
+
   // Languages are named in their own script; "System" follows the page's language.
   function mountLanguageSettings() {
     var select = document.getElementById('languageSelect');
@@ -412,8 +446,12 @@ setNativeTabTitle(t('settings.title'));
       }).then(function (buildNumber) {
         if (buildNumber) {
           verEl.textContent = 'v' + __APP_VERSION__ + ' (' + buildNumber + ')';
+          saveFirstFrame();
         }
       }).catch(function () {});
     }
   }
+  document.documentElement.classList.remove('setup-pending');
+  saveFirstFrame();
+  window.addEventListener('pagehide', saveFirstFrame);
 })();
