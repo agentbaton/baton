@@ -62,7 +62,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 2.0.5
+        CFBundleShortVersionString: 2.0.6
         CFBundleVersion: "114"
         NSMicrophoneUsageDescription: Baton uses the microphone for voice input.
         NSSpeechRecognitionUsageDescription: Baton uses speech recognition to convert your voice to text.
@@ -134,7 +134,7 @@ targets:
       properties:
         BatonKeychainGroup: $(AppIdentifierPrefix)com.batonai.shared
         CFBundleDisplayName: Baton
-        CFBundleShortVersionString: 2.0.5
+        CFBundleShortVersionString: 2.0.6
         CFBundleVersion: "114"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
