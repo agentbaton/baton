@@ -126,9 +126,38 @@ export function exposeKnownClaudeSession(filePath, sessionId) {
 }
 
 export function startWatcher(config) {
-  if (!fs.existsSync(CLAUDE_PROJECTS)) return;
   const enqueue = createClaudeFileQueue(config);
+  if (fs.existsSync(CLAUDE_PROJECTS)) return watchProjects(enqueue);
+  // Until Claude Code first runs: its nearest existing parent, not recursive.
+  let parent = null;
+  let done = false;
+  const arm = () => {
+    if (done) return;
+    if (fs.existsSync(CLAUDE_PROJECTS)) {
+      done = true;
+      parent.close();
+      watchProjects(enqueue);
+      // Sessions written before the watch existed.
+      for (const project of fs.readdirSync(CLAUDE_PROJECTS)) {
+        try {
+          for (const file of fs.readdirSync(path.join(CLAUDE_PROJECTS, project))) {
+            if (file.endsWith('.jsonl')) enqueue(path.join(project, file), path.basename(file, '.jsonl'));
+          }
+        } catch {}
+      }
+      return;
+    }
+    let dir = path.dirname(CLAUDE_PROJECTS);
+    while (!fs.existsSync(dir)) dir = path.dirname(dir);
+    if (parent?.dir === dir) return;
+    parent?.close();
+    parent = Object.assign(fs.watch(dir, arm), { dir });
+  };
+  arm();
+  return parent;
+}
 
+function watchProjects(enqueue) {
   if (NEEDS_POLLING) {
     // WSL2: inotify doesn't work on /mnt/ (9P filesystem), use polling
     const mtimes = new Map(); // filePath → mtimeMs
