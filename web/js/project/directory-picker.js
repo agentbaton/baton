@@ -37,6 +37,14 @@ function setPathInput(input, value) {
   input.scrollLeft = input.scrollWidth;
 }
 
+// Desktop only: Enter after a click then creates; a phone tap must not raise the keyboard.
+function focusPathInput() {
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+  const { input } = elements();
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
 function splitDirectoryInput(value) {
   const index = Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\'));
   const prefix = value === '~' ? '' : value.slice(index + 1);
@@ -149,6 +157,7 @@ function renderDirectories(list, entries, directory, prefix = '', newFolder = fa
     button.dataset.path = targetPath;
     button.addEventListener('click', () => {
       browseNewProjectPath(targetPath);
+      focusPathInput();
     });
     list.append(button);
   }
@@ -221,7 +230,10 @@ export function onNewProjectPathInput() {
 }
 
 export function newProjectParentDirectory() {
-  if (currentDirectory) return browseNewProjectPath(currentDirectory.parentPath);
+  if (!currentDirectory) return;
+  const browsing = browseNewProjectPath(currentDirectory.parentPath);
+  focusPathInput();
+  return browsing;
 }
 
 export function closeNewProjectDirectoryPicker() {
