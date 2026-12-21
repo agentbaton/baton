@@ -22,9 +22,13 @@ function elements() {
   };
 }
 
-function joinDirectoryPath(directory, name) {
+function withTrailingSeparator(directory) {
   const separator = directory.startsWith('/') ? '/' : '\\';
-  return directory + (directory.endsWith(separator) ? '' : separator) + name;
+  return directory.endsWith(separator) ? directory : directory + separator;
+}
+
+function joinDirectoryPath(directory, name) {
+  return withTrailingSeparator(directory) + name;
 }
 
 function setPathInput(input, value) {
@@ -180,7 +184,10 @@ export async function browseNewProjectPath(value, preserveInput = false) {
       parentPath: response.path,
       exists: entries.some(entry => entry.name === prefix),
     } : response;
-    if (!preserveInput) setPathInput(ui.input, currentDirectory.targetPath);
+    if (!preserveInput) {
+      const { targetPath, exists } = currentDirectory;
+      setPathInput(ui.input, exists ? withTrailingSeparator(targetPath) : targetPath);
+    }
     ui.up.disabled = currentDirectory.parentPath === currentDirectory.targetPath;
     renderDirectories(ui.list, entries, response.path, prefix, !currentDirectory.exists);
     ui.create.disabled = false;

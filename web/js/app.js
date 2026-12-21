@@ -1966,7 +1966,7 @@ function createNewProject() {
   var modal = document.getElementById('newProjectModal');
   var input = document.getElementById('newProjectInput');
   var err = document.getElementById('newProjectError');
-  input.value = '~';
+  input.value = '~/';
   err.textContent = '';
   showCenteredModal(modal);
   browseNewProjectPath('');
