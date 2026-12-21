@@ -221,12 +221,10 @@ try {
   results.push('Root disables up navigation; missing parent blocks creation');
 
   await typePath(external);
-  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter' });
-  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' });
   await waitFor(ready);
   assert.equal(creations.length, 0);
-  assert.equal(await evaluate('newProjectInput.value'), external + path.sep);
-  results.push('Manual absolute path outside home; Enter navigates without creating');
+  assert.equal(await evaluate('newProjectInput.value'), external);
+  results.push('Manual absolute path outside home browses without creating');
 
   const beforeNewFolderHeight = await evaluate('newProjectModal.querySelector(".modal-box").getBoundingClientRect().height');
   const target = path.join(external, 'new-project');

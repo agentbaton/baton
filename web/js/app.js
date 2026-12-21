@@ -1991,12 +1991,14 @@ function closeNewProjectModal() {
   setButtonLoading(btn);
 }
 
-// Enter creates like the button; while a listing loads it browses instead. IME commits are ignored.
-function newProjectEnter(event) {
+// Enter creates like the button; while a listing loads it browses first and creates once that
+// browse succeeds with no typing in between. IME commits are ignored.
+async function newProjectEnter(event) {
   if (event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
-  if (document.querySelector('#newProjectModal .modal-btn.confirm').disabled) browseNewProjectPath();
-  else submitNewProject();
+  var btn = document.querySelector('#newProjectModal .modal-btn.confirm');
+  if (btn.disabled && !(await browseNewProjectPath())) return;
+  if (!btn.disabled) submitNewProject();
 }
 
 async function submitNewProject() {

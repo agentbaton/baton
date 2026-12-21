@@ -203,6 +203,7 @@ export async function browseNewProjectPath(value, preserveInput = false) {
     ui.up.disabled = currentDirectory.parentPath === currentDirectory.targetPath;
     renderDirectories(ui.list, entries, response.path, prefix, !currentDirectory.exists);
     ui.create.disabled = false;
+    return true;
   } catch (error) {
     if (version !== navigationVersion) return;
     ui.list.replaceChildren();
