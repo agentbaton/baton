@@ -455,7 +455,7 @@ template. S3 bucket / ECR repo / AWS account id are derived automatically by
 ## Key Technical Decisions
 
 ### Bridge
-- Watches `~/.claude/projects/<project-hash>/<session-id>.jsonl`
+- Watches `~/.claude/projects/<project-hash>/<session-id>.jsonl`; until that dir exists (Claude Code never ran), its nearest existing parent, not recursive (Codex retries its missing roots every 2 s)
 - `readableProjectName()` resolves hash back to real path by walking filesystem
 - `preview` / Session title: `custom-title > ai-title > summary > first prompt > last-prompt`, in
   the Bridge list and the open-Session title alike. CC's resume list puts `last-prompt` first;
