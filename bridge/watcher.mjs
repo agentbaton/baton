@@ -127,7 +127,8 @@ export function exposeKnownClaudeSession(filePath, sessionId) {
 
 export function startWatcher(config) {
   const enqueue = createClaudeFileQueue(config);
-  if (fs.existsSync(CLAUDE_PROJECTS)) return watchProjects(enqueue);
+  // WSL's poller already reads a projects dir that appears later.
+  if (NEEDS_POLLING || fs.existsSync(CLAUDE_PROJECTS)) return watchProjects(enqueue);
   // Until Claude Code first runs: its nearest existing parent, not recursive.
   let parent = null;
   let done = false;
@@ -135,7 +136,7 @@ export function startWatcher(config) {
     if (done) return;
     if (fs.existsSync(CLAUDE_PROJECTS)) {
       done = true;
-      parent.close();
+      parent?.close();
       watchProjects(enqueue);
       // Sessions written before the watch existed.
       for (const project of fs.readdirSync(CLAUDE_PROJECTS)) {
@@ -152,6 +153,7 @@ export function startWatcher(config) {
     if (parent?.dir === dir) return;
     parent?.close();
     parent = Object.assign(fs.watch(dir, arm), { dir });
+    arm(); // a level created before the watch began
   };
   arm();
   return parent;
