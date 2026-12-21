@@ -754,7 +754,7 @@
       <button id="newProjectUp" type="button" aria-label="Parent folder" title="Parent folder" data-i18n-attr="aria-label:page.parentFolder;title:page.parentFolder" onclick="newProjectParentDirectory()" disabled>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
       </button>
-      <input id="newProjectInput" class="modal-input" type="text" aria-label="Project folder path" placeholder="e.g. ~/asset/demo" data-i18n-attr="aria-label:page.projectFolderPath;placeholder:page.projectFolderExample" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" oninput="onNewProjectPathInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();browseNewProjectPath();}if(event.key==='Escape')closeNewProjectModal();" />
+      <input id="newProjectInput" class="modal-input" type="text" aria-label="Project folder path" placeholder="e.g. ~/asset/demo" data-i18n-attr="aria-label:page.projectFolderPath;placeholder:page.projectFolderExample" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" oninput="onNewProjectPathInput()" onkeydown="if(event.key==='Enter')newProjectEnter(event);if(event.key==='Escape')closeNewProjectModal();" />
     </div>
     <div id="newProjectDirectories" class="new-project-directories" aria-label="Folders" data-i18n-attr="aria-label:page.folders"></div>
     <div class="modal-error" id="newProjectError"></div>

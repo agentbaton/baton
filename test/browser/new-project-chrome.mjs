@@ -225,7 +225,7 @@ try {
   await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' });
   await waitFor(ready);
   assert.equal(creations.length, 0);
-  assert.equal(await evaluate('newProjectInput.value'), external);
+  assert.equal(await evaluate('newProjectInput.value'), external + path.sep);
   results.push('Manual absolute path outside home; Enter navigates without creating');
 
   const beforeNewFolderHeight = await evaluate('newProjectModal.querySelector(".modal-box").getBoundingClientRect().height');

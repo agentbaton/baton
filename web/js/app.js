@@ -1991,6 +1991,14 @@ function closeNewProjectModal() {
   setButtonLoading(btn);
 }
 
+// Enter creates like the button; while a listing loads it browses instead. IME commits are ignored.
+function newProjectEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (document.querySelector('#newProjectModal .modal-btn.confirm').disabled) browseNewProjectPath();
+  else submitNewProject();
+}
+
 async function submitNewProject() {
   var input = document.getElementById('newProjectInput');
   var err = document.getElementById('newProjectError');
@@ -2762,7 +2770,7 @@ Object.assign(window, {
   showInputBar, saveNav, navigateUp, openActiveSession, openSession, openNotificationSession, shortModel,
   loadDevices, loadProjects, loadSessions,
   refreshForegroundView,
-  createNewProject, closeNewProjectModal, submitNewProject,
+  createNewProject, closeNewProjectModal, submitNewProject, newProjectEnter,
   browseNewProjectPath, newProjectParentDirectory, onNewProjectPathInput,
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
