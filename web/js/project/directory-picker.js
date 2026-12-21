@@ -161,7 +161,7 @@ export async function browseNewProjectPath(value, preserveInput = false) {
   const version = ++navigationVersion;
   const ui = elements();
   const requestedPath = value == null ? ui.input.value.trim() : value;
-  if (!preserveInput && requestedPath) setPathInput(ui.input, requestedPath);
+  if (!preserveInput && requestedPath) setPathInput(ui.input, withTrailingSeparator(requestedPath));
   const { prefix, path: directoryPath } = preserveInput
     ? splitDirectoryInput(requestedPath) : { prefix: '', path: requestedPath };
   ui.error.textContent = '';

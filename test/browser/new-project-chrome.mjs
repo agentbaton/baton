@@ -169,12 +169,12 @@ try {
   heldPath = '';
   await click('[title="New Project"]');
   await waitFor(() => !!releaseHeld);
-  assert.equal(await evaluate('newProjectInput.value'), '~');
+  assert.equal(await evaluate('newProjectInput.value'), '~/');
   releaseHeld();
   releaseHeld = null;
   heldPath = null;
   await waitFor(ready);
-  assert.equal(await evaluate('newProjectInput.value'), home);
+  assert.equal(await evaluate('newProjectInput.value'), home + path.sep);
   assert.equal(await evaluate('document.querySelector("#newProjectModal .modal-title").textContent'), 'Project folder');
   assert.equal(await evaluate('!!document.querySelector("#newProjectModal .modal-desc")'), false);
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#newProjectDirectories .project-file-name")].map(n=>n.textContent)'), ['asset', '.hidden']);
@@ -183,14 +183,14 @@ try {
 
   await waitFor(() => !!releaseAsset);
   await click('#newProjectDirectories button:first-child');
-  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset'));
+  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset') + path.sep);
   assert.equal(await ready(), false);
   await screenshot('folder-loading');
   holdAsset = false;
   releaseAsset();
   releaseAsset = null;
   await waitFor(ready);
-  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset'));
+  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset') + path.sep);
   assert.equal(directoryRequests.filter(value => value === path.join(home, 'asset')).length, 1);
   await typePath(path.join(home, 'asset', 'a'));
   await waitFor(ready);
@@ -202,12 +202,12 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#newProjectDirectories .project-file-name")].map(n=>n.textContent)'), ['account-dev', 'auto', 'aws', 'nested', 'zebra', '.private']);
   await evaluate('[...document.querySelectorAll("#newProjectDirectories button")].find(node=>node.textContent==="nested").click()');
   await waitFor(ready);
-  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset', 'nested'));
+  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset', 'nested') + path.sep);
   assert.match(await evaluate('newProjectDirectories.textContent'), /No folders/);
   const beforeParent = directoryRequests.filter(value => value === path.join(home, 'asset')).length;
   await click('#newProjectUp');
   await waitFor(ready);
-  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset'));
+  assert.equal(await evaluate('newProjectInput.value'), path.join(home, 'asset') + path.sep);
   assert.equal(directoryRequests.filter(value => value === path.join(home, 'asset')).length, beforeParent);
   results.push('Visible folder prefetch shares the click request; returning to the parent uses cached data');
   results.push('Click through nested directories and return to parent');
