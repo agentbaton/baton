@@ -94,10 +94,12 @@ function openLinkedPanel(root, url) {
     delete frame.dataset.embed;
     postEmbed(active);
     if (panelSessions().includes(window.permissionPromptSession?.())) window.dismissChildPermissionPrompt?.(); // asked in the panel
+    markPanelRow(panelSessions()[0]); // also after a step inside the panel
   });
   page.querySelector('iframe')?.remove();
   page.prepend(frame);
   if (!page.isConnected) document.body.appendChild(page);
+  markPanelRow(decodeURIComponent(url.split('#')[1]?.split('/')[2] || ''));
 }
 
 // The Session in the agent panel (side-panel.js openLinkedPanel: index.html?embed=1[&root=…]#device/project/session).
@@ -112,7 +114,15 @@ window.panelSessions = panelSessions;
 // Closes the panel unless it belongs to `keep`; the page asks again for the prompts the panel was showing.
 function closeLinkedPanel(keep) {
   const page = document.getElementById('linkedSessionPage');
-  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); }
+  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); markPanelRow(); }
+}
+
+// The Agents list marks the Session the panel shows (rows keep their focus).
+function markPanelRow(sessionId) {
+  const page = document.getElementById('linkedSessionPage'); if (page) page.dataset.session = sessionId || '';
+  document.querySelectorAll('.agent-thread-row').forEach(row => {
+    row.classList.toggle('selected', row.dataset.sessionId === sessionId || row.dataset.sessionId === state.activeThreadId);
+  });
 }
 
 window.addEventListener('message', event => {

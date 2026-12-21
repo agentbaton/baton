@@ -1022,7 +1022,8 @@ function renderAgentThreadsModal() {
         thread.runtime || state.appState.runtime,
       ));
     }
-    var selected = thread.sessionId === state.activeThreadId;
+    // The Session in the side panel is selected too.
+    var selected = thread.sessionId === state.activeThreadId || thread.sessionId === document.getElementById('linkedSessionPage')?.dataset.session;
     // A running linked child shows what it is doing instead (its title stays).
     var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, true) : '';
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
