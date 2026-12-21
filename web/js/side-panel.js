@@ -94,6 +94,7 @@ function openLinkedPanel(root, url) {
     delete frame.dataset.embed;
     postEmbed(active);
     if (panelSessions().includes(window.permissionPromptSession?.())) window.dismissChildPermissionPrompt?.(); // asked in the panel
+    agentListChanged();
   });
   page.querySelector('iframe')?.remove();
   page.prepend(frame);
@@ -112,7 +113,12 @@ window.panelSessions = panelSessions;
 // Closes the panel unless it belongs to `keep`; the page asks again for the prompts the panel was showing.
 function closeLinkedPanel(keep) {
   const page = document.getElementById('linkedSessionPage');
-  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); }
+  if (page && (!keep || page.dataset.root !== keep)) { page.remove(); window.reannounceChildren?.(); agentListChanged(); }
+}
+
+// An open Agents list marks the Session the panel shows.
+function agentListChanged() {
+  if (document.getElementById('agentThreadsModal')?.classList.contains('open')) window.renderAgentThreadsModal?.();
 }
 
 window.addEventListener('message', event => {

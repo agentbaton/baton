@@ -1022,7 +1022,8 @@ function renderAgentThreadsModal() {
         thread.runtime || state.appState.runtime,
       ));
     }
-    var selected = thread.sessionId === state.activeThreadId;
+    // The Session in the side panel is selected too.
+    var selected = thread.sessionId === state.activeThreadId || thread.sessionId === window.panelSessions?.()[0];
     // A running linked child shows what it is doing instead (its title stays).
     var live = !isMain && thread.linked ? agentActivityHtml(thread.sessionId, true) : '';
     var indent = isMain ? 0 : Math.min(4, Math.max(0, depth));
@@ -2766,7 +2767,7 @@ Object.assign(window, {
   browseNewProjectPath, newProjectParentDirectory, onNewProjectPathInput,
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,
-  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
+  refreshSessionThreads, applyThreadInputState, openAgentThreadsModal, renderAgentThreadsModal, closeAgentThreadsModal, switchAgentThread, openLinkedSession, runtimeIcon,
   embedBack, embedToggleMax, openNativeLink,
   watchLinkedChildren, setLinkedChildState, setLinkedChildActivity, linkedChildState: linkedChildText,
   agentCallSession, agentActivityHtml, watchAgentCall, agentThreadTitle,
