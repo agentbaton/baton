@@ -1966,7 +1966,7 @@ function createNewProject() {
   var modal = document.getElementById('newProjectModal');
   var input = document.getElementById('newProjectInput');
   var err = document.getElementById('newProjectError');
-  input.value = '~';
+  input.value = '~/';
   err.textContent = '';
   showCenteredModal(modal);
   browseNewProjectPath('');
@@ -1989,6 +1989,16 @@ function closeNewProjectModal() {
   var btn = modal.querySelector('.modal-btn.confirm');
   if (input) input.disabled = false;
   setButtonLoading(btn);
+}
+
+// Enter creates like the button; while a listing loads it browses first and creates once that
+// browse succeeds with no typing in between. IME commits are ignored.
+async function newProjectEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  var btn = document.querySelector('#newProjectModal .modal-btn.confirm');
+  if (btn.disabled && !(await browseNewProjectPath())) return;
+  if (!btn.disabled) submitNewProject();
 }
 
 async function submitNewProject() {
@@ -2762,7 +2772,7 @@ Object.assign(window, {
   showInputBar, saveNav, navigateUp, openActiveSession, openSession, openNotificationSession, shortModel,
   loadDevices, loadProjects, loadSessions,
   refreshForegroundView,
-  createNewProject, closeNewProjectModal, submitNewProject,
+  createNewProject, closeNewProjectModal, submitNewProject, newProjectEnter,
   browseNewProjectPath, newProjectParentDirectory, onNewProjectPathInput,
   exitSelectMode, toggleSelected, openDeleteModal, closeDeleteModal, submitDelete,
   startNewSession, onNewAsAgentToggle, toggleNewSessionRuntime, openRuntimePicker, closeRuntimePicker, pickNewSessionRuntime, loadMessages, toggleActiveSessions,

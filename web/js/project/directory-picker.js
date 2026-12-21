@@ -22,15 +22,27 @@ function elements() {
   };
 }
 
-function joinDirectoryPath(directory, name) {
+function withTrailingSeparator(directory) {
   const separator = directory.startsWith('/') ? '/' : '\\';
-  return directory + (directory.endsWith(separator) ? '' : separator) + name;
+  return directory.endsWith(separator) ? directory : directory + separator;
+}
+
+function joinDirectoryPath(directory, name) {
+  return withTrailingSeparator(directory) + name;
 }
 
 function setPathInput(input, value) {
   input.value = value;
   input.setSelectionRange(value.length, value.length);
   input.scrollLeft = input.scrollWidth;
+}
+
+// Desktop only: Enter after a click then creates; a phone tap must not raise the keyboard.
+function focusPathInput() {
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+  const { input } = elements();
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(input.value.length, input.value.length);
 }
 
 function splitDirectoryInput(value) {
@@ -145,6 +157,7 @@ function renderDirectories(list, entries, directory, prefix = '', newFolder = fa
     button.dataset.path = targetPath;
     button.addEventListener('click', () => {
       browseNewProjectPath(targetPath);
+      focusPathInput();
     });
     list.append(button);
   }
@@ -157,7 +170,10 @@ export async function browseNewProjectPath(value, preserveInput = false) {
   const version = ++navigationVersion;
   const ui = elements();
   const requestedPath = value == null ? ui.input.value.trim() : value;
-  if (!preserveInput && requestedPath) setPathInput(ui.input, requestedPath);
+  // Row clicks and ↑ pass an existing absolute directory; Enter (no value) waits for the reply.
+  if (!preserveInput && requestedPath) {
+    setPathInput(ui.input, value == null ? requestedPath : withTrailingSeparator(requestedPath));
+  }
   const { prefix, path: directoryPath } = preserveInput
     ? splitDirectoryInput(requestedPath) : { prefix: '', path: requestedPath };
   ui.error.textContent = '';
@@ -180,10 +196,14 @@ export async function browseNewProjectPath(value, preserveInput = false) {
       parentPath: response.path,
       exists: entries.some(entry => entry.name === prefix),
     } : response;
-    if (!preserveInput) setPathInput(ui.input, currentDirectory.targetPath);
+    if (!preserveInput) {
+      const { targetPath, exists } = currentDirectory;
+      setPathInput(ui.input, exists ? withTrailingSeparator(targetPath) : targetPath);
+    }
     ui.up.disabled = currentDirectory.parentPath === currentDirectory.targetPath;
     renderDirectories(ui.list, entries, response.path, prefix, !currentDirectory.exists);
     ui.create.disabled = false;
+    return true;
   } catch (error) {
     if (version !== navigationVersion) return;
     ui.list.replaceChildren();
@@ -211,7 +231,10 @@ export function onNewProjectPathInput() {
 }
 
 export function newProjectParentDirectory() {
-  if (currentDirectory) return browseNewProjectPath(currentDirectory.parentPath);
+  if (!currentDirectory) return;
+  const browsing = browseNewProjectPath(currentDirectory.parentPath);
+  focusPathInput();
+  return browsing;
 }
 
 export function closeNewProjectDirectoryPicker() {

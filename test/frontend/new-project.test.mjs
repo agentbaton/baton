@@ -51,7 +51,7 @@ test('directory picker navigates, previews creation, pages, and ignores obsolete
     assert.equal(requests[0].projectHash, undefined);
     reply(requests[0]);
     await initial;
-    assert.equal(input.value, '/home/test');
+    assert.equal(input.value, '/home/test/');
     assert.equal(input.selectionStart, input.value.length);
     assert.equal(input.selectionEnd, input.value.length);
     assert.equal(create.disabled, false);
@@ -60,7 +60,7 @@ test('directory picker navigates, previews creation, pages, and ignores obsolete
     assert.equal(requests.length, 1);
     state._pendingCreatePath = null;
     list.querySelector('button').click();
-    assert.equal(input.value, '/home/test/asset');
+    assert.equal(input.value, '/home/test/asset/');
     assert.equal(input.selectionStart, input.value.length);
     assert.equal(input.selectionEnd, input.value.length);
     assert.equal(create.disabled, true);
@@ -73,7 +73,7 @@ test('directory picker navigates, previews creation, pages, and ignores obsolete
     });
     await settle();
     const parent = picker.newProjectParentDirectory();
-    assert.equal(input.value, '/home/test');
+    assert.equal(input.value, '/home/test/');
     assert.equal(create.disabled, false);
     assert.equal(requests.length, 2);
     await parent;
@@ -95,7 +95,7 @@ test('directory picker navigates, previews creation, pages, and ignores obsolete
     await latest;
     reply(requests[3], { path: '/old', targetPath: '/old' });
     await old;
-    assert.equal(input.value, '/latest');
+    assert.equal(input.value, '/latest/');
     assert.equal(list.querySelectorAll('button').length, 2);
     assert.equal(list.querySelector('.project-file-name').textContent, '<safe>');
 
@@ -104,7 +104,7 @@ test('directory picker navigates, previews creation, pages, and ignores obsolete
     picker.closeNewProjectDirectoryPicker();
     reply(requests[6], { path: '/closed', targetPath: '/closed' });
     await closed;
-    assert.equal(input.value, '/closed');
+    assert.equal(input.value, '/closed/');
 
     const unsupported = picker.browseNewProjectPath('');
     await settle();
@@ -244,7 +244,7 @@ test('visible folder preloads are bounded, skip offscreen work, and share foregr
     rows[4].click();
     await settle();
     assert.equal(requests.length, 6);
-    assert.equal(document.getElementById('newProjectInput').value, '/home/test/e');
+    assert.equal(document.getElementById('newProjectInput').value, '/home/test/e/');
     reply(requests[5]);
     await settle();
     reply(requests[2]);
