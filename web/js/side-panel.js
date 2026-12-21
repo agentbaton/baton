@@ -119,6 +119,7 @@ function closeLinkedPanel(keep) {
 
 // The Agents list marks the Session the panel shows (rows keep their focus).
 function markPanelRow(sessionId) {
+  const page = document.getElementById('linkedSessionPage'); if (page) page.dataset.session = sessionId || '';
   document.querySelectorAll('.agent-thread-row').forEach(row => {
     row.classList.toggle('selected', row.dataset.sessionId === sessionId || row.dataset.sessionId === state.activeThreadId);
   });
