@@ -49,7 +49,7 @@ static void run(void){
   js(@"[...document.querySelectorAll('body *')].reverse().find(e=>/Linux · \\d+ projects/.test(e.textContent)&&e.children.length<3).click()");
   until(@"[...document.querySelectorAll('.project-item')].some(e=>e.textContent.includes('uat-notes'))",15);
   js(@"[...document.querySelectorAll('.project-item')].find(e=>e.textContent.includes('uat-notes')).click()");
-  until(@"document.querySelector('.session-item')",15);js(@"document.querySelector('.session-item').click()");until(@"document.querySelector('#msg-input')&&document.querySelector('.messages')",15);spin(3);shot(@"02-session");
+  until(@"document.querySelector('.session-item')",15);spin(2);js(@"document.querySelector('.session-item').click()");if(!until(@"document.querySelector('.messages')&&document.getElementById('input-bar').offsetHeight>0",10)){L(@"  open by href");js(@"location.href=document.querySelector('.session-item').href");until(@"document.querySelector('.messages')&&document.getElementById('input-bar').offsetHeight>0",12);}spin(3);shot(@"02-session");
   NSString*dir=@"/home/ec2-user/projects/uat-notes/lab15/";
   for(NSString*step in [@(getenv("LAB_STEPS")?:"droptxt,dropimg,image,deck") componentsSeparatedByString:@","]){
     int k=crashes;L(@"== %@",step);
