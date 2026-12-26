@@ -1,0 +1,40 @@
+<!doctype html><meta charset=utf-8><body style="font:20px sans-serif"><textarea id=t style="width:600px;height:200px"></textarea><div id=drop style="height:200px;background:#cde">drop</div><img id=i><div id=host style="width:800px;height:600px"></div>
+<script>
+const log=s=>webkit.messageHandlers.log.postMessage(String(s));
+const done=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+let dbp; const db=()=>dbp??=(()=>{const r=indexedDB.open('lab',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'key'}).createIndex('byLastAccess','lastAccessAt');return done(r)})();
+const st=async m=>(await db()).transaction('f',m).objectStore('f');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function put(key,data){const blob=data instanceof Blob?data:new Blob([data]);const f=await st('readwrite');f.put({key,size:blob.size,lastAccessAt:Date.now(),data:blob});
+ const c=f.index('byLastAccess').openCursor(null,'prev');await new Promise((a,b)=>{c.onerror=()=>b(c.error);c.onsuccess=()=>{const r=c.result;if(!r)return a();log(' row '+r.value.key+' '+r.value.size);r.continue()}})}
+const get=async k=>(await done((await st('readonly')).get(k)))?.data;
+const show=url=>new Promise((a,b)=>{i.onload=a;i.onerror=()=>b(new Error('img error'));i.src=url});
+async function png(n=1200){const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');const d=x.createImageData(n,n);for(let k=0;k<d.data.length;k++)d.data[k]=Math.random()*255;x.putImageData(d,0,0);return new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer())}
+const T={
+ async env(){log('UA '+navigator.userAgent+' secure='+isSecureContext+' origin='+origin)},
+ async estimate(){log(JSON.stringify(await navigator.storage?.estimate?.()))},
+ async aes(){const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);const iv=crypto.getRandomValues(new Uint8Array(12));const p=await png(300);for(let a=0;a<60;a++){const e=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new Uint8Array(9)},k,p);await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:new Uint8Array(9)},k,new Uint8Array(e).subarray(0))}},
+ async keyidb(){const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);const r=indexedDB.open('k',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');const d=await done(r);const s=d.transaction('k','readwrite').objectStore('k');await done(s.put({key:k},'a'));await wait(300);log(await done(d.transaction('k').objectStore('k').get('a')).then(v=>String(v.key)))},
+ async bloburl(){const u=URL.createObjectURL(new Blob([await png()],{type:'image/png'}));await show(u);log('shown');const b=await fetch(u).then(r=>r.arrayBuffer());log('fetched '+b.byteLength)},
+ async fetchblob(){const u=URL.createObjectURL(new Blob([await png()],{type:'image/png'}));const b=await fetch(u).then(r=>r.blob());const v=URL.createObjectURL(b.slice(0,b.size,'image/png'));await show(v)},
+ async idbputbuf(){await put('buf.png',await png());log('put ok')},
+ async idbputblob(){const u=URL.createObjectURL(new Blob([await png()],{type:'image/png'}));const b=await fetch(u).then(r=>r.blob());const v=URL.createObjectURL(b.slice(0,b.size,'image/png'));await show(v);log('shown');await put('fb.png',b);log('put ok')},
+ async idbreadbuf(){const b=await get('buf.png');log('got '+b?.size);log('ab '+(await b.arrayBuffer()).byteLength)},
+ async idbreadimg(){const b=await get('buf.png');const u=URL.createObjectURL(b.slice(0,b.size,'image/png'));await show(u);log('shown')},
+ async idbreadfetch(){const b=await get('fb.png');const u=URL.createObjectURL(b);log((await (await fetch(u)).arrayBuffer()).byteLength)},
+ async xhr(){const b=new Blob([await png()]);await new Promise((a,e)=>{const x=new XMLHttpRequest();x.open('PUT','http://127.0.0.1:8099/x');x.upload.onprogress=()=>{};x.onload=()=>{log('status '+x.status);a()};x.onerror=()=>e(new Error('xhr error'));x.send(b)})},
+ async office(){const m=await import('https://cdn.jsdelivr.net/npm/@silurus/ooxml@0.89.0/dist/pptx.mjs');log('module '+Object.keys(m).slice(0,8));const v=new m.PptxScrollViewer(host,{cjkFallback:'sc'});await v.load(await (await fetch('lab.pptx')).arrayBuffer());log('loaded');await wait(3000);log('canvases '+host.querySelectorAll('canvas').length)},
+ async officemod(){const m=await import('https://cdn.jsdelivr.net/npm/@silurus/ooxml@0.89.0/dist/pptx.mjs');log('module ok');await wait(2000)},
+};
+window.runT=async n=>{try{await T[n]();await wait(700);log('END '+n+' ok')}catch(e){log('END '+n+' FAIL '+e.name+': '+e.message)}};
+let mode='';window.setMode=m=>mode=m;
+addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';window._types=[...e.dataTransfer.types]});
+addEventListener('drop',async e=>{e.preventDefault();try{
+ const items=[...e.dataTransfer.items];log('drop types='+JSON.stringify([...e.dataTransfer.types])+' items='+items.map(x=>x.kind+':'+x.type)+' files='+e.dataTransfer.files.length+' dir='+items.map(x=>x.webkitGetAsEntry?.()?.isDirectory));
+ const f=items.filter(x=>x.kind=='file'&&!x.webkitGetAsEntry?.()?.isDirectory).map(x=>x.getAsFile())[0];log('file '+f?.name+' '+f?.size+' '+f?.type);
+ if(mode!='noread')log('slice ab '+(await f.slice(0,4e6).arrayBuffer()).byteLength);
+ if(mode=='idb'){await put('drop',f);log('idb put ok');await wait(500);const b=await get('drop');log('back '+(await b.arrayBuffer()).byteLength)}
+ if(mode=='reader'){await new Promise((a,b)=>{const r=new FileReader();r.onload=()=>show(r.result).then(a,b);r.onerror=()=>b(r.error);r.readAsDataURL(f)});log('image shown')}
+ await wait(700);log('END drop-'+mode+' ok')}catch(x){log('END drop-'+mode+' FAIL '+x.name+': '+x.message)}});
+t.addEventListener('paste',e=>{const c=e.clipboardData;log('paste types='+JSON.stringify([...c.types])+' items='+[...c.items].map(x=>x.kind+':'+x.type)+' files='+[...c.files].map(f=>f.name+':'+f.type+':'+f.size)+' plain='+JSON.stringify(c.getData('text/plain'))+' html='+JSON.stringify(c.getData('text/html').slice(0,300)))});
+</script>
