@@ -1,13 +1,14 @@
 name: debug-mac15
 on: { push: { branches: ['debug/mac15-crash'] } }
 jobs:
-  lab:
+  app:
     runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26] } }
-    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-15-intel, link: LAB_LINK_1 }, { os: macos-15, link: LAB_LINK_2 }] } }
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: debug-lab/run.sh "$RUNNER_TEMP/out"
+      - run: debug-lab/app.sh "$RUNNER_TEMP/out"
+        env: { LAB_LINK: '${{ secrets[matrix.link] }}' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'lab-${{ matrix.os }}', path: '${{ runner.temp }}/out' }
+        with: { name: 'app-${{ matrix.os }}', path: '${{ runner.temp }}/out' }
