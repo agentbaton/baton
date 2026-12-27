@@ -10,8 +10,8 @@ const REGIONS = { enam: 'ATL BOS DEN DFW EWR IAD IAH LAX MIA ORD PDX PHX SEA SJC
   weur: 'AMS ARN BRU BUD CDG CPH DUB DUS FRA HEL LHR LIS MAD MAN MRS MUC MXP OSL OTP PRG SOF VIE WAW ZRH' };
 
 // With R2_REGIONS (`apac,enam,weur`, the first is the default) an account's files go to the bucket `<R2_BUCKET>-<region>` near
-// its object, whose data center `colo()` names; looked up once, so its computers and Apps always share one bucket.
-export function createFiles(env, storage, colo) {
+// its object, whose data center `colo()` names; looked up once, so its computers and Apps always share one bucket. `moved()`: the account's credentials are now for another bucket.
+export function createFiles(env, storage, colo, moved) {
   let pending = null;
   let locating = null;
   const regions = (env.R2_REGIONS || '').split(',').filter(Boolean);
@@ -51,10 +51,11 @@ export function createFiles(env, storage, colo) {
     const bucket = (await info(accountId))?.bucket;
     if (!bucket) return null;
     const cached = await storage.get('r2');
+    const move = cached && cached.bucket !== bucket;
     const now = Date.now() / 1000;
     const usable = cached?.accountId === accountId && cached.bucket === bucket && cached.expiresAt > now;
     if (usable && cached.expiresAt - now > REFRESH_BEFORE) return strip(cached);
-    pending ||= issue(accountId, bucket).finally(() => { pending = null; });
+    pending ||= issue(accountId, bucket).then((value) => { if (move) moved(accountId); return value; }).finally(() => { pending = null; });
     try {
       return await pending;
     } catch (error) {

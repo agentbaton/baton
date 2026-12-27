@@ -24,7 +24,7 @@ export class AccountObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
-    this.files = createFiles(env, ctx.storage, () => this.colo());
+    this.files = createFiles(env, ctx.storage, () => this.colo(), (account) => this.filesMoved(account));
     this.swept = 0;
     this.day = { at: 0, used: 0 };
     this.unsaved = this.awake = 0;
@@ -144,8 +144,7 @@ export class AccountObject extends DurableObject {
 
   async directRpc(ws, me, body) {
     if (body.op === 'credentials') {
-      send(ws, { action: 'direct_rpc', type: 'credentials', transport: 'relay', maxFrameBytes: MAX_FRAME_BYTES,
-        credentials: await this.r2(me.account).catch(() => null), storage: await this.files.info(me.account) });
+      send(ws, await this.credentialsMessage(me.account));
     } else if (body.op === 'bridge_join') {
       this.spend(COST.join);
       const valid = typeof body.pub === 'string' && PUB.test(body.pub) && typeof body.fp === 'string' && /^[0-9a-f]{16}$/.test(body.fp);
@@ -249,6 +248,18 @@ export class AccountObject extends DurableObject {
     await this.block(Math.max(this.cap ?? 0, (this.today() + 1) * DAY_MS));
     await this.ctx.storage.sync();
     this.ctx.abort('daily limit');
+  }
+
+  async credentialsMessage(account) {
+    return { action: 'direct_rpc', type: 'credentials', transport: 'relay', maxFrameBytes: MAX_FRAME_BYTES,
+      credentials: await this.r2(account).catch(() => null), storage: await this.files.info(account) };
+  }
+
+  // Connected computers and Apps keep credentials for up to an hour: after a change of bucket all of them get the new ones at once.
+  async filesMoved(account) {
+    const message = await this.credentialsMessage(account);
+    for (const [bridge] of this.live('bridge')) send(bridge, message);
+    await this.notifyApps(account);
   }
 
   // No storage credentials for a blocked account.
