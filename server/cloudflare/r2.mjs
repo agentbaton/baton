@@ -23,7 +23,7 @@ export function createCredentials(env, storage) {
     if (!result?.accessKeyId) throw new Error(`R2 credentials not issued (${reply.status})`);
     const value = { accessKeyId: result.accessKeyId, secretAccessKey: result.secretAccessKey, sessionToken: result.sessionToken,
       expiresAt: Math.floor(issuedAt + LIFETIME - 30) };
-    await storage.put('r2', { accountId, ...value });
+    await storage.put('r2', { accountId, bucket: env.R2_BUCKET, ...value });
     return value;
   }
 
@@ -32,7 +32,7 @@ export function createCredentials(env, storage) {
     if (!storageInfo(env, accountId)) return null;
     const cached = await storage.get('r2');
     const now = Date.now() / 1000;
-    const usable = cached?.accountId === accountId && cached.expiresAt > now;
+    const usable = cached?.accountId === accountId && cached.bucket === env.R2_BUCKET && cached.expiresAt > now;
     if (usable && cached.expiresAt - now > REFRESH_BEFORE) return strip(cached);
     pending ||= issue(accountId).finally(() => { pending = null; });
     try {
@@ -44,4 +44,4 @@ export function createCredentials(env, storage) {
   };
 }
 
-const strip = ({ accountId, ...value }) => value;
+const strip = ({ accountId, bucket, ...value }) => value;

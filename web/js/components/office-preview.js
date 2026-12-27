@@ -3,7 +3,7 @@
 // go through the experimental companion readers into the same viewers.
 import { attachPinchZoom } from './pdf-pinch.js';
 import { t } from '../i18n/index.js';
-import { importLib } from './lib-cdn.js';
+import { importLib, libUrl } from './lib-cdn.js';
 
 // The companion must match the viewer version exactly.
 const OOXML_VERSION = '0.89.0';
@@ -15,7 +15,11 @@ const modules = new Map();
 // Replaceable in tests, where the CDN is not reachable. The companion entry imports the viewer package
 // by name, which only jsDelivr's +esm build resolves; its worker module and WASM are passed explicitly.
 export const ooxml = {
-  load: kind => importLib('@silurus/ooxml', OOXML_VERSION, `dist/${kind}.mjs`),
+  load: kind => {
+    // The viewer asks for its parser only once it has the file; this puts it in the browser's cache by then.
+    libUrl('@silurus/ooxml', OOXML_VERSION, `dist/${kind}_parser_bg.wasm`).then(url => fetch(url)).then(r => r.arrayBuffer()).catch(() => {});
+    return importLib('@silurus/ooxml', OOXML_VERSION, `dist/${kind}.mjs`);
+  },
   loadLegacy: format => import(/* @vite-ignore */ LEGACY_CDN + format + '.mjs/+esm'),
 };
 

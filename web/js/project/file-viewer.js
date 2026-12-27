@@ -69,10 +69,25 @@ function uploadedKey(target) {
   if (!target.keyPromise) {
     target.keyPromise = target.key ? Promise.resolve(target.key) : requestProjectFiles('download', {
       projectHash: target.projectHash, path: target.path, device: target.device,
-    }, { timeout: 30 * 60_000 }).then(result => (target.key = result.key));
+    }, { timeout: 30 * 60_000 }).then(result => {
+      if (result.sealed && result.stored) target.known = { size: result.stored, sealed: true };
+      return (target.key = result.key);
+    });
     target.keyPromise.catch(() => { target.keyPromise = null; });
   }
   return target.keyPromise;
+}
+
+// What the Bridge's reply said about the file it just stored.
+function knownFile(key) {
+  return _downloadTarget?.key === key ? _downloadTarget.known : null;
+}
+
+// The viewer library downloads while the file is still on its way.
+function preloadViewer(path) {
+  const office = officeKind(path);
+  if (office) loadOfficeViewer(office).catch(() => {});
+  else if (/\.pdf$/i.test(path)) import('../components/pdf-preview.js').then(m => m.loadPdfModules()).catch(() => {});
 }
 
 // A stored copy expires: the Bridge uploads the project file, or its copy of an attachment, again.
@@ -331,6 +346,7 @@ function setFileViewMode(mode) {
       + (viaAttachment ? '<span class="file-loading-content">' : '')
       + loadingSpinner({ label: t('viewer.loadingFile') })
       + (viaAttachment ? '</span>' : '') + '</div>');
+    preloadViewer(_view.path);
     if (attachment) return showAttachment(_view.path.slice('baton-file:'.length));
     if (uploaded) return showUploadedProjectFile(_downloadTarget);
     return sendFileRequest(_view.path, _view.line, _view.snippet, 1);
@@ -877,7 +893,7 @@ async function showAttachment(key, again, uncached) {
     usedCache = !!blob;
     const file = blob
       ? { name: _view?.name || key, size: blob.size, contentType: blob.type, previewType: previewType(key), blob }
-      : await transfer.fileInfo(key, _view?.name);
+      : await transfer.fileInfo(key, _view?.name, knownFile(key));
     if (token !== _fileRequestToken) return;
     document.getElementById('fileOverlayTitle').textContent = file.name;
     if (isTextAttachment(file)) {
@@ -914,13 +930,13 @@ async function showAttachment(key, again, uncached) {
       // The newest stored copy; ranges that miss together share one upload of the next.
       let current = file;
       let fresh = null;
-      const source = file.sealed ? async function range(begin, end, retry = true) {
+      const source = file.sealed ? async function range(begin, end, signal, retry = true) {
         try {
-          return await transfer.range(current.key, begin, end, current.stored);
+          return await transfer.range(current.key, begin, end, current.stored, signal);
         } catch (error) {
           if (!error.missing || !retry) throw error;
           current = await (fresh ??= attachmentAgain(key)().finally(() => { fresh = null; }));
-          return range(begin, end, false);
+          return range(begin, end, signal, false);
         }
       } : file.previewUrl;
       const data = file.blob && await file.blob.arrayBuffer();
@@ -989,16 +1005,14 @@ async function attachmentText(key, file) {
   return new TextDecoder().decode(bytes);
 }
 
-// Office files are parsed in the page: a cached copy opens without any request, otherwise the viewer
-// module, the URL request and the download all run at once.
+// Office files are parsed in the page: a cached copy opens without any request.
 async function showOfficeAttachment(key, kind, token) {
-  loadOfficeViewer(kind).catch(() => {});
   const cached = await cachedAttachment(key);
   if (token !== _fileRequestToken) return;
   let source = cached?.data;
   let name = _view?.name || cached?.name;
   if (!cached) {
-    const file = await transfer.fileInfo(key, _view?.name);
+    const file = await transfer.fileInfo(key, _view?.name, knownFile(key));
     if (token !== _fileRequestToken) return;
     name = file.name;
     source = downloadAttachment(key, file);

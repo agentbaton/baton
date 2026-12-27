@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Development deploy of the hosted service through the Cloudflare API (no wrangler). Idempotent.
 //   node server/cloudflare/deploy.mjs --name pr2-baton --bucket pr2-baton-files --api-domain api.agentbaton.app \
-//     [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
+//     [--bucket-location apac] [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
 //     [--relay] [--skip-build] [--rate-limit [--rate-limit-hosts <host,...>]] [--rate-limit-namespace 1001] [--max-apps 20] [--max-bridges 5] [--max-day 600000] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
 // The API host serves REST, /ws and the Bridge package. A web host of its own gets the web app from <name>-web, a Worker of
 // static files only, whose requests (missing files too) are free; the install domain's routes /install and /install.ps1 (the
@@ -21,7 +21,7 @@ import { installScript } from '../core/install.mjs';
 import { releaseKeyModule, releaseKeys, sha256, sign, verify } from '../../scripts/sign-bridge.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' },
+const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' }, 'bucket-location': { type: 'string', default: 'apac' },
   'api-domain': { type: 'string' }, 'web-domain': { type: 'string' }, 'install-domain': { type: 'string' }, zone: { type: 'string', default: '387d3d961b05753a9bb536e6545f817b' }, secrets: { type: 'string' },
   relay: { type: 'boolean', default: false }, 'skip-build': { type: 'boolean', default: false }, 'rate-limit': { type: 'boolean', default: false },
   'rate-limit-hosts': { type: 'string', default: '' }, 'max-apps': { type: 'string' }, 'max-day': { type: 'string' }, 'max-bridges': { type: 'string' }, 'rate-limit-namespace': { type: 'string', default: '1001' }, 'relay-domain': { type: 'string' },
@@ -196,8 +196,9 @@ async function zoneRule(phase, rule) {
   else await cf('POST', `${zone}/${entry.id}/rules`, rule);
 }
 
+// A bucket's place is fixed when it is created: near the computers, which upload what the App opens.
 async function bucket() {
-  if (!(await cf('GET', `/r2/buckets/${flags.bucket}`, undefined, { ok404: true }))) await cf('POST', '/r2/buckets', { name: flags.bucket });
+  if (!(await cf('GET', `/r2/buckets/${flags.bucket}`, undefined, { ok404: true }))) await cf('POST', '/r2/buckets', { name: flags.bucket, locationHint: flags['bucket-location'] });
   await cf('PUT', `/r2/buckets/${flags.bucket}/cors`, { rules: [{ allowed: { origins: ['*'], methods: ['GET', 'PUT', 'HEAD', 'POST', 'DELETE'], headers: ['*'] },
     exposeHeaders: ['ETag', 'Content-Length', 'Content-Type', 'x-amz-checksum-sha256', 'x-amz-meta-filename', 'x-amz-meta-content-type',
       'x-amz-meta-sealed'], maxAgeSeconds: 3600 }] });
@@ -205,6 +206,9 @@ async function bucket() {
   await cf('PUT', `/r2/buckets/${flags.bucket}/lifecycle`, { rules: [{ id: 'transfers-1-hour', enabled: true, conditions: { prefix: 't/' },
     deleteObjectsTransition: { condition: { type: 'Age', maxAge: 3600 } },
     abortMultipartUploadsTransition: { condition: { type: 'Age', maxAge: 86400 } } }] });
+  // The parent key may belong to another bucket: stop here, not with every transfer failing.
+  if (secrets.R2_API_TOKEN) await cf('POST', '/r2/temp-access-credentials', { bucket: flags.bucket, parentAccessKeyId: secrets.R2_PARENT_KEY_ID,
+    permission: 'object-read-only', ttlSeconds: 900, prefixes: ['t/deploy-check/'] }, { auth: secrets.R2_API_TOKEN });
 }
 
 // $BATON_SIGNING_KEY or ~/.baton-signing/<name>.pem signs here; without one, sign-bridge.yml does once its environment
@@ -242,7 +246,8 @@ async function bridgePackage() {
   // The deploy time, signed with the package: Bridges refuse an older package served again, any later deploy is newer.
   const built = Math.floor(Date.now() / 1000);
   const online = await fetch(`https://${API_HOST}/api/version`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => ({}));
-  if (online.bridgeVersion === version) return version; // unchanged: nothing to sign or upload
+  const stored = await cf('GET', `/r2/buckets/${flags.bucket}/objects?prefix=install/bridge.tar.gz.sig`);
+  if (online.bridgeVersion === version && stored.length) return version; // unchanged: nothing to sign or upload
   const publicKey = releaseKeys()[flags.name]; // none: unsigned, its Bridges take any package
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-bridge-'));
   try {

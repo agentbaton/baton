@@ -16,7 +16,7 @@ function loadScript(url) {
   });
 }
 
-function loadPdfModules() {
+export function loadPdfModules() {
   if (!pdfModulesPromise) pdfModulesPromise = (async () => {
     const base = await libUrl('pdfjs-dist', '3.11.174', '');
     const cssPromise = fetch(`${base}web/pdf_viewer.css`).then(async response => {
@@ -48,6 +48,8 @@ let activePreview = null;
 const RANGE_CHUNK_SIZE = 64 * 1024;
 // Below this size one request beats PDF.js's many sequential range round trips.
 const WHOLE_FILE_LIMIT = 8 * 1024 * 1024;
+// Up to this size the whole file downloads beside those ranges, and whichever arrives first is used.
+const BACKGROUND_LIMIT = 32 * 1024 * 1024;
 const RANGE_CACHE_LIMIT = 16 * 1024 * 1024;
 const rangeCache = new Map();
 const readingPositions = new Map();
@@ -79,7 +81,7 @@ async function fetchPdfRange(url, begin, end, signal, cacheKey) {
   });
   if (response && response.status !== 200 && response.status !== 206) throw new Error(t('pdf.downloadFailed', { status: response.status }));
   const result = response ? { bytes: new Uint8Array(await response.arrayBuffer()), partial: response.status === 206 }
-    : { bytes: await url(begin, end), partial: true };
+    : { bytes: await url(begin, end, signal), partial: true };
   if (id && result.bytes.length <= RANGE_CACHE_LIMIT) {
     const previous = rangeCache.get(id);
     if (previous) {
@@ -242,14 +244,30 @@ export async function mountPdfPreview(body, url, size, signal, cacheKey, { data,
   let loadingTask;
   let failRange;
   const rangeFailure = new Promise((_, reject) => { failRange = reject; });
-  async function readRange(begin, end) {
+  async function readRange(begin, end, key = cacheKey) {
     const controller = new AbortController();
     controllers.add(controller);
     try {
-      return await fetchPdfRange(url, begin, end, controller.signal, cacheKey);
+      return await fetchPdfRange(url, begin, end, controller.signal, key);
     } finally {
       controllers.delete(controller);
     }
+  }
+  let whole = null;
+  let wholeRead = null;
+  function readWhole() {
+    if (size > BACKGROUND_LIMIT) return;
+    wholeRead = readRange(0, size, '').then(({ bytes }) => {
+      whole = bytes;
+      onFile?.(bytes);
+    });
+    wholeRead.catch(() => { wholeRead = null; });
+  }
+  async function readPart(begin, end) {
+    const fromWhole = () => ({ bytes: whole.slice(begin, end), partial: true });
+    if (whole) return fromWhole();
+    const range = readRange(begin, end);
+    return wholeRead ? Promise.any([range, wholeRead.then(fromWhole)]).catch(() => range) : range;
   }
 
   const ready = (async () => {
@@ -262,7 +280,7 @@ export async function mountPdfPreview(body, url, size, signal, cacheKey, { data,
       } else {
         const transport = new class extends pdfjs.PDFDataRangeTransport {
           requestDataRange(begin, end) {
-            readRange(begin, end).then(({ bytes, partial }) => {
+            readPart(begin, end).then(({ bytes, partial }) => {
               if (!disposed) this.onDataRange(partial ? begin : 0, bytes);
             }).catch(error => {
               if (!disposed) failRange(error);
@@ -272,6 +290,7 @@ export async function mountPdfPreview(body, url, size, signal, cacheKey, { data,
             for (const controller of controllers) controller.abort();
           }
         }(size, first.bytes);
+        readWhole();
         loadingTask = pdfjs.getDocument({
           range: transport,
           worker,
