@@ -930,13 +930,13 @@ async function showAttachment(key, again, uncached) {
       // The newest stored copy; ranges that miss together share one upload of the next.
       let current = file;
       let fresh = null;
-      const source = file.sealed ? async function range(begin, end, retry = true) {
+      const source = file.sealed ? async function range(begin, end, signal, retry = true) {
         try {
-          return await transfer.range(current.key, begin, end, current.stored);
+          return await transfer.range(current.key, begin, end, current.stored, signal);
         } catch (error) {
           if (!error.missing || !retry) throw error;
           current = await (fresh ??= attachmentAgain(key)().finally(() => { fresh = null; }));
-          return range(begin, end, false);
+          return range(begin, end, signal, false);
         }
       } : file.previewUrl;
       const data = file.blob && await file.blob.arrayBuffer();

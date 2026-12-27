@@ -394,11 +394,11 @@ export function createTransferStore(access, fetchFn = (...args) => fetch(...args
     },
 
     // Plain bytes [begin, end) of a sealed file stored with `stored` bytes: only the records needed.
-    async range(key, begin, end, stored) {
+    async range(key, begin, end, stored, signal) {
       const first = Math.floor(begin / RECORD);
       const last = Math.floor((end - 1) / RECORD);
       const response = await fetchFn(await this.url(key, { plain: true }),
-        { headers: { Range: `bytes=${first * SEALED_RECORD}-${Math.min(stored, (last + 1) * SEALED_RECORD) - 1}` } });
+        { headers: { Range: `bytes=${first * SEALED_RECORD}-${Math.min(stored, (last + 1) * SEALED_RECORD) - 1}` }, signal });
       if (response.status === 404 || response.status === 403) throw Object.assign(new Error('File not found'), { missing: true });
       if (response.status !== 206 && response.status !== 200) throw new Error(`Storage read failed (${response.status})`);
       let bytes = new Uint8Array(await response.arrayBuffer());
