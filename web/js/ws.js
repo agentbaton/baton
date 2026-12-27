@@ -487,6 +487,7 @@ function newSessionRequest(projectHash) {
 function resumeSessionForeground() {
   if (!state.appState.session) return false;
   refreshSessionMessages({ fresh: true });
+  queueAgentThreadRefresh();
   return true;
 }
 
@@ -587,6 +588,7 @@ function resyncSession(device) {
   if (device && device !== state.appState.device) return;
   resendUnreceiptedSends();
   if (!state.wsSessionId) return;
+  queueAgentThreadRefresh(); // an agent's end may be among the missed pushes
   if (state.wsHistoryPhase === 'offline' || state.wsHistoryPhase === 'stale') window.retrySessionHistory();
   else if (_historyFetchBarriers.current(state.wsSessionId)) subscribeSession(state.wsSessionId);
   else refreshSessionMessages();
@@ -1691,7 +1693,8 @@ function resetStreamSessionState(keepHistoryRequest = false) {
   _queuedTurnIds.clear();
   _activeExecutionIds.clear();
   _goalContinuationIds.clear();
-  // A snapshot refresh keeps execution order: frames after it continue the same executionSeq.
+  // A snapshot refresh keeps execution order (frames after it continue the same executionSeq) and a
+  // queued thread list refresh.
   if (!keepHistoryRequest) {
     _replayBatches.clear();
     _executionEvents.reset();
@@ -1699,6 +1702,9 @@ function resetStreamSessionState(keepHistoryRequest = false) {
     _executionRecoveryTimers.clear();
     _lastTurnEventAt = 0;
     _silentTurnCheckAt = 0;
+    clearTimeout(_agentThreadRefreshTimer);
+    _agentThreadRefreshTimer = null;
+    _agentThreadRefreshVersion++;
   }
   _turnSendOrder.clear();
   for (var timer of _controlEventTimers.values()) clearTimeout(timer);
@@ -1710,9 +1716,6 @@ function resetStreamSessionState(keepHistoryRequest = false) {
   _handledControlEvents.clear();
   _controlRequestState.clear();
   _preAdoptionTurnEvents.clear();
-  clearTimeout(_agentThreadRefreshTimer);
-  _agentThreadRefreshTimer = null;
-  _agentThreadRefreshVersion++;
   resetTurnLifecycle();
   _strictStatusAuthority = false;
 }

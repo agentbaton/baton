@@ -25,17 +25,23 @@ function onImagePicked(input) {
   input.value = '';
 }
 
+// Office apps put a picture of the copied text beside the text: the text is what was copied. A copied
+// file (its name as text) or web image (its address, or HTML without words) stays an attachment.
+function pastesText(data, files) {
+  const text = data.getData('text/plain').trim();
+  if (!text || !files.every(file => file.type.startsWith('image/'))) return false;
+  if (text.split(/[\r\n]+/).every(line => files.some(file => line.trim().split(/[\\/]/).pop() === file.name))) return false;
+  const html = data.getData('text/html');
+  if (html) return !!new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
+  return !/^(https?|file|data|blob):\S+$/i.test(text);
+}
+
 function onInputPaste(e) {
-  var items = e.clipboardData && e.clipboardData.items;
-  if (!items) return;
-  var hasImage = false;
-  for (var i = 0; i < items.length; i++) {
-    if (items[i].kind === 'file') {
-      hasImage = true;
-      stagePickedFile(items[i].getAsFile());
-    }
-  }
-  if (hasImage) e.preventDefault();
+  const files = Array.from(e.clipboardData?.items || []).filter(item => item.kind === 'file')
+    .map(item => item.getAsFile()).filter(Boolean);
+  if (!files.length || pastesText(e.clipboardData, files)) return;
+  e.preventDefault();
+  files.forEach(stagePickedFile);
 }
 
 // Let the browser deliver Files, exactly like the picker and clipboard do.
