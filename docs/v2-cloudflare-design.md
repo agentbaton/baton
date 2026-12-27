@@ -65,9 +65,11 @@ request) and requests; idle hibernated sockets and auto-answered pings cost noth
   again. A 6th distinct Bridge is closed with 4429 `too_many_bridges` and retries every 10 minutes; the same device
   still replaces its old socket. `monthly_limit` uses the same code (no App reconnect until restart).
 - **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host:
-  over 200 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
-  Sign-in, recovery and pairing starts are also limited per address by the Worker's `RATE_LIMIT` binding (3 per minute per
-  Cloudflare location, `--rate-limit-namespace`; a failing binding lets the request through); self-hosted AWS keeps hourly `RATE#` rows.
+  over 60 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
+  Every route that needs no credential and reaches an object is also limited per address, per minute and Cloudflare location:
+  register and recover 3 (`RATE_LIMIT`, `--rate-limit-namespace`), pair/start, claim, wait (its socket and its POST each) and
+  start tokens 10 (`RATE_LIMIT_10`, that namespace + 100). Made-up tokens have
+  only the zone rule: refusing their address would also refuse real accounts behind it (a failing binding lets the request through); self-hosted AWS keeps hourly `RATE#` rows.
 - **Code updates**: hibernated connections survive deploys; requests may reach the old version for ~20 s after a
   deploy (measured), so the protocol stays backward compatible within a release.
 

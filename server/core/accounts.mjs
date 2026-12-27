@@ -9,7 +9,7 @@ const GONE = 'This code has expired.';
 const ADDED = 'This computer is already added to an account.';
 const LINK_GONE = 'Link expired. Open Settings → Start URL on a signed-in device.';
 const COMPUTER_SECONDS = 12 * 3600; // a computer's code: every device opening it within this time joins its account
-const COLLECT_SECONDS = 60; // an approved computer code stays collectable this long past its expiry (RFC 8628 polling)
+export const COLLECT_SECONDS = 60; // an approved computer code stays collectable this long past its expiry (RFC 8628 polling)
 const REGISTER_MARGIN = 30; // a new account needs this long left on its computer's code, for the approval that follows
 const required = { required: true };
 
@@ -69,6 +69,7 @@ export function need(body, ...fields) {
 // sockets: { query(account, role, device?), post(endpoint, id, data), deleteConnection(endpoint, id), handleDisconnect(id) }
 export function createAccounts({ env, table, auth, devices, sockets, log, place, limit }) {
   const open = () => env.OPEN_REGISTRATION === 'true';
+  const push = !!env.PAIR_PUSH;
   // Cloudflare: the Web App (WEB_URL) is on another origin than the API, which pairing links then name.
   const api = () => (env.API_URL ? { api: env.API_URL } : {});
 
@@ -94,12 +95,12 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
   // The mainland-China relay (docs/v2-cn-relay.md) hides its users' addresses.
   const relayed = (request) => (env.RELAY_IPS ?? '').split(',').includes(ip(request));
   // Through the relay a signed address (x-baton-ip) counts, at `own` times the limit; without one, the relay's.
-  // With a `limit` port (Cloudflare's rate limiter, its own fixed limit) no row is written.
+  // `max` is per hour; with a `limit` port (Cloudflare's rate limiter, its own limits per minute) no row is written.
   async function perIp(name, request, max, own = 1) {
     const signed = relayed(request) && await readIpToken(env.IP_TOKEN_KEY, request.headers.get('x-baton-ip'));
     const key = `${name}#${signed ? signed.ip : ip(request)}`;
     if (!limit) return rate(key, signed ? max * own : max);
-    if (!(await limit(key))) throw new HTTPError(429, TOO_MANY);
+    if (!(await limit(key, max))) throw new HTTPError(429, TOO_MANY);
   }
   // /api/version signs direct callers' addresses, only where a relay is configured.
   async function ipToken(request) {
@@ -256,8 +257,9 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     return { expiresIn: LINK_SECONDS, web: env.WEB_URL ?? '', ...api() };
   }
 
-  async function pairClaim({ body }) {
+  async function pairClaim({ body, ...request }) {
     need(body, 'code', 'deviceName');
+    await perIp('claim', request, 60);
     // Like a self-hosted Start URL, an App code, or a computer's once approved, signs in any number of devices until it expires.
     const row = (await table.getItem({ Key: await pairKey(body.code), ConsistentRead: true })).Item;
     const by = row?.by && tokenKeys(row.accountId, row.by)[env.TOKENS_BY_ACCOUNT ? 1 : 0];
@@ -275,7 +277,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     await perIp('start', request, 10);
     const [code, poll] = [body.code || tokenUrlsafe(16), tokenUrlsafe(16)];
     await newCode(code, { kind: 'bridge', pollHash: await sha256(poll), deviceName: body.deviceName }, COMPUTER_SECONDS);
-    return { code, poll, expiresIn: COMPUTER_SECONDS, web: env.WEB_URL ?? '', ...api() };
+    return { code, poll, expiresIn: COMPUTER_SECONDS, web: env.WEB_URL ?? '', ...(push && { push }), ...api() };
   }
 
   async function pairApprove({ body, auth: caller }) {
@@ -293,13 +295,16 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     return { deviceName: row.Attributes.deviceName };
   }
 
-  async function pairWait({ body }) {
+  // With `push` (Cloudflare) the computer holds a socket and asks once, when told of the approval (IndexObject); elsewhere it polls.
+  async function pairWait({ body, ...request }) {
     // The computer's token is issued only here, so no row ever holds one.
     need(body, 'code', 'poll');
+    if (push) await perIp('wait', request, 10);
     let row = (await table.getItem({ Key: await pairKey(body.code), ConsistentRead: true })).Item || {};
     const approved = 'accountId' in row; // an approval made in time is collected even just after the code expired
     if (row.kind !== 'bridge' || Math.trunc(row.ttl ?? 0) + (approved ? COLLECT_SECONDS : 0) <= Date.now() / 1000
       || !compareDigest(row.pollHash ?? '', await sha256(body.poll))) throw new HTTPError(404, GONE);
+    if (!approved && push) throw new HTTPError(404, GONE);
     if (!approved) return { pending: true };
     row = await take(body.code, 'pollHash = :poll AND attribute_exists(accountId)', { ':poll': await sha256(body.poll) }, COLLECT_SECONDS);
     await roomFor(row.accountId, row.deviceName, row.nameTag); // again: other codes may have been approved meanwhile
@@ -410,5 +415,5 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     ['/api/pair/wait', pairWait], ['/api/tokens/revoke', revoke], ['/api/account/recovery', setRecovery],
   ].map(([path, handler]) => ({ method: 'POST', path, body: Body, handler }));
   routes.push({ method: 'POST', path: '/api/account/delete', handler: deleteAccount });
-  return { routes, remove, computerTokens, listTokens, meta, isHosted, ipToken };
+  return { routes, remove, computerTokens, listTokens, meta, isHosted, ipToken, perIp };
 }

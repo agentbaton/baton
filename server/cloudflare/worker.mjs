@@ -3,9 +3,9 @@
 // `bt_<account>_…`, the deployment key → ACCOUNT_ID); public routes run here.
 import { PUBLIC } from '../core/app.mjs';
 import { TOKEN } from '../core/auth.mjs';
-import { compareDigest } from '../core/util.mjs';
+import { compareDigest, sha256 } from '../core/util.mjs';
 import { refuse, server, toResponse } from './ports.mjs';
-import { createTable } from './store.mjs';
+import { createTable, indexObject } from './store.mjs';
 
 export { AccountObject, IndexObject } from './account.mjs';
 
@@ -26,6 +26,7 @@ function accountOf(credential, env) {
   return env.API_KEY && env.ACCOUNT_ID && credential && compareDigest(credential, env.API_KEY) ? env.ACCOUNT_ID : null;
 }
 
+const tooMany = () => Response.json({ error: 'rate_limited' }, { status: 429 });
 const notFound = () => new Response('Not Found', { status: 404 });
 
 // Hosts: API_URL serves REST, /ws and the Bridge package; WEB_URL the web app (`/`; files come from static
@@ -65,9 +66,19 @@ export default {
     const hops = (headers.get('x-forwarded-for') ?? '').split(',').map((hop) => hop.trim()).filter(Boolean);
     if (hops.at(-1) !== ip) headers.set('x-forwarded-for', [...hops, ip].join(', '));
 
+    const upgrade = request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+    publicServer ||= server(env, { table: createTable(env), sockets: remote(env), rpcInfo: async () => null,
+      place: (account, hint) => env.ACCOUNT.get(env.ACCOUNT.idFromName(account), hint ? { locationHint: hint } : {}).colo() });
+    if (path === '/api/pair/wait' && upgrade) {
+      if (await publicServer.perIp('waiting', { headers, clientIp: ip }, 10).catch(() => true)) return tooMany();
+      const pk = `PAIR#${await sha256(headers.get('x-pair-code') ?? '')}`;
+      headers.set('x-pair-key', pk);
+      return indexObject(env, pk).fetch(new Request(url, { headers }));
+    }
+
     let account;
     if (path === '/ws') {
-      if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+      if (!upgrade) return new Response('Expected a WebSocket upgrade', { status: 426 });
       const credential = url.searchParams.get('apiKey') ?? '';
       account = accountOf(credential, env);
       if (!account) return credential.startsWith('bt_') ? new Response('Unauthorized', { status: 401 }) : refuse(4401, 'unauthorized');
@@ -77,8 +88,6 @@ export default {
     if (account) headers.set('x-baton-account', account);
     const forwarded = new Request(url, { method: request.method, headers, body: request.body });
     if (account) return env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded);
-    publicServer ||= server(env, { table: createTable(env), sockets: remote(env), rpcInfo: async () => null,
-      place: (account, hint) => env.ACCOUNT.get(env.ACCOUNT.idFromName(account), hint ? { locationHint: hint } : {}).colo() });
     return toResponse(await publicServer.handle(forwarded, { path, clientIp: ip, scheme: 'https' }), request.method);
   },
 };
