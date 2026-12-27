@@ -5,7 +5,7 @@ import { validateAlert } from '../core/notifications.mjs';
 import { COLLECT_SECONDS } from '../core/accounts.mjs';
 import { compareDigest, nowInt, randomHex, sha256 } from '../core/util.mjs';
 import { MAX_FRAME_BYTES, bridgesFull, leastActive, limits, refusal, server, toResponse } from './ports.mjs';
-import { createCredentials, storageInfo } from './r2.mjs';
+import { createFiles } from './r2.mjs';
 import { LIMITED, createItems, createTable, serve } from './store.mjs';
 
 const SILENT_MS = 75_000; // three missed 25 s text pings
@@ -24,7 +24,7 @@ export class AccountObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
-    this.credentials = createCredentials(env, ctx.storage);
+    this.files = createFiles(env, ctx.storage, () => this.colo());
     this.swept = 0;
     this.day = { at: 0, used: 0 };
     this.unsaved = this.awake = 0;
@@ -55,7 +55,7 @@ export class AccountObject extends DurableObject {
     const out = await this.core(account).handle(request, { path, clientIp: request.headers.get('cf-connecting-ip') ?? '', scheme: 'https' });
     // A deleted account's rows are gone (core); its object's own keys (the cap's block, the day's use, cached R2 credentials) go too.
     if (path === '/api/account/delete' && out.status === 200) {
-      await this.ctx.storage.delete(['cap', 'day', 'r2']);
+      await this.ctx.storage.delete(['cap', 'day', 'r2', 'region']);
       this.cap = 0;
     } else if (out.status !== 401) this.spend(COST.request);
     return toResponse(out, request.method);
@@ -145,7 +145,7 @@ export class AccountObject extends DurableObject {
   async directRpc(ws, me, body) {
     if (body.op === 'credentials') {
       send(ws, { action: 'direct_rpc', type: 'credentials', transport: 'relay', maxFrameBytes: MAX_FRAME_BYTES,
-        credentials: await this.r2(me.account).catch(() => null), storage: storageInfo(this.env, me.account) });
+        credentials: await this.r2(me.account).catch(() => null), storage: await this.files.info(me.account) });
     } else if (body.op === 'bridge_join') {
       this.spend(COST.join);
       const valid = typeof body.pub === 'string' && PUB.test(body.pub) && typeof body.fp === 'string' && /^[0-9a-f]{16}$/.test(body.fp);
@@ -252,7 +252,7 @@ export class AccountObject extends DurableObject {
   }
 
   // No storage credentials for a blocked account.
-  async r2(account) { return await this.blocked() ? null : this.credentials(account); }
+  async r2(account) { return await this.blocked() ? null : this.files.credentials(account); }
 
   // The account's Apps with a token now (removed ones are gone): the monitor's App count.
   async appCount(account) {
@@ -303,9 +303,9 @@ export class AccountObject extends DurableObject {
       ...(a.joined ? { rpcDataId: a.id, rpcPub: a.pub, rpcFp: a.fp } : {}) };
   }
 
-  // Where this object runs (register checks a new account's placement).
+  // Where this object runs (register checks a new account's placement, r2.mjs picks its bucket).
   async colo() {
-    return (await (await fetch('https://cloudflare.com/cdn-cgi/trace')).text()).match(/colo=(\w+)/)?.[1] ?? '';
+    return (await (await fetch('https://cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(3000) })).text()).match(/colo=(\w+)/)?.[1] ?? '';
   }
 
   async rpcInfo(account, bridges) {
@@ -313,7 +313,7 @@ export class AccountObject extends DurableObject {
       bridges: bridges.filter((b) => b.rpcDataId).map((b) => ({ device: b.deviceName ?? '', dataId: b.rpcDataId,
         ...(b.rpcPub ? { pub: b.rpcPub } : {}), ...(b.rpcFp ? { fp: b.rpcFp } : {}) })),
       credentials: await this.r2(account).catch((error) => { console.log(error.message); return null; }),
-      storage: storageInfo(this.env, account) };
+      storage: await this.files.info(account) };
   }
 
   async notifyApps(account) {

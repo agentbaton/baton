@@ -105,6 +105,8 @@ single-threaded object, and costs the same per call.
   Range 206, response overrides.
 - Credentials: the Worker issues R2 temporary credentials scoped to `t/<accountId>/` (Cloudflare API, 1 h), cached
   per account in the object; outside the prefix → 403 (verified).
+- Regions: with `--bucket-regions apac,enam,weur` there is one bucket per region (R2 has no finer hint). An account uses the
+  one nearest its Durable Object (by data center, kept in the object as `region`); both sides learn it from the server.
 - Retention (hosted): lifecycle 1 day; the Bridge deletes a phone → computer upload once it has stored it. Self-host
   on AWS keeps 7 days. Old attachments fall back to the Bridge's local copy (check every entry point); a missing
   Bridge → App object is simply uploaded again on the next open (content-hash HEAD misses).
