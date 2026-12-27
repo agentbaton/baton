@@ -40,7 +40,11 @@ class AlertService : Service() {
     @Volatile var openSession = ""
 
     fun start(context: Context, server: String, apiKey: String, notifyKey: String, relay: String) {
-      prefs(context).edit().putString("server", server).putString("apiKey", apiKey).putString("notifyKey", notifyKey).putString("relay", relay).apply()
+      val saved = prefs(context)
+      // An empty notifyKey (the page could not read K) keeps this login's saved one.
+      val key = if (notifyKey.isEmpty() && saved.getString("server", "") == server && saved.getString("apiKey", "") == apiKey)
+        saved.getString("notifyKey", "") else notifyKey
+      saved.edit().putString("server", server).putString("apiKey", apiKey).putString("notifyKey", key).putString("relay", relay).apply()
       ContextCompat.startForegroundService(context, Intent(context, AlertService::class.java))
     }
 

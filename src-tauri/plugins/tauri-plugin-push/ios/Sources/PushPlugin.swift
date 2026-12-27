@@ -23,12 +23,26 @@ enum SharedServer {
     kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "BatonKeychainGroup") as? String ?? "",
   ]
 
+  // An empty notifyKey (the page could not read K) keeps this login's saved one.
   static func save(server: String, apiKey: String, notifyKey: String) {
+    var notifyKey = notifyKey
+    if notifyKey.isEmpty, let saved = load(), saved["server"] == server, saved["apiKey"] == apiKey {
+      notifyKey = saved["notifyKey"] ?? ""
+    }
     clear()
     var add = item
     add[kSecValueData as String] = try? JSONSerialization.data(withJSONObject: ["server": server, "apiKey": apiKey, "notifyKey": notifyKey])
     add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
     SecItemAdd(add as CFDictionary, nil)
+  }
+
+  private static func load() -> [String: String]? {
+    var query = item
+    query[kSecReturnData as String] = true
+    query[kSecMatchLimit as String] = kSecMatchLimitOne
+    var result: AnyObject?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
   }
 
   static func clear() {
