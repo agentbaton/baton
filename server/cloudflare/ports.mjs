@@ -47,8 +47,8 @@ export function server(env, ports) {
   return { ...createServer(all), auth: createAuth(all), devices: createDevices(all.table), notifications: createNotifications(all) };
 }
 
-// Hosted per-account socket limits (Worker vars MAX_APPS, MAX_BRIDGES).
-export const limits = (env) => ({ apps: Number(env.MAX_APPS) || 20, bridges: Number(env.MAX_BRIDGES) || 5 });
+// Hosted per-account limits (Worker vars MAX_APPS, MAX_BRIDGES, MAX_DAY): sockets, and a day's incoming frames (account.mjs spend).
+export const limits = (env) => ({ apps: Number(env.MAX_APPS) || 20, bridges: Number(env.MAX_BRIDGES) || 5, day: Number(env.MAX_DAY) || 600_000 });
 // The `[ws, attachment]` Apps beyond `max`, least recently active first: closed to admit a new one.
 export const leastActive = (apps, max) => [...apps].sort(([, a], [, b]) => (a.activeAt ?? a.connectedAt) - (b.activeAt ?? b.connectedAt))
   .slice(0, Math.max(0, apps.length - max));
@@ -64,4 +64,12 @@ export function refuse(code, reason = '') {
   socket.accept();
   socket.close(code, reason);
   return new Response(null, { status: 101, webSocket: client });
+}
+
+// An object's refusal, turned into refuse() by the Worker: a socket accepted in the object, or a body it waits for, would keep the
+// object awake (billed) for as long as the client likes.
+export const refusal = (code, reason = '') => new Response(null, { status: 403, headers: { 'x-baton-refuse': `${code} ${reason}` } });
+export function answer(response) {
+  const [code, reason] = (response.headers.get('x-baton-refuse') ?? '').split(' ');
+  return code ? refuse(Number(code), reason) : response;
 }

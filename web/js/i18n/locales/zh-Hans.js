@@ -750,6 +750,7 @@ export default {
   'home.time.now': '刚刚',
   'home.viewAll': '查看全部',
 
+  'limit.daily': '今日用量已达上限，将于 {time} 重置',
   'limit.disconnected': '已被服务器断开',
   'limit.monthly': '本月用量已达上限，将于下月 1 日重置',
   'limit.reconnect': '重新连接',

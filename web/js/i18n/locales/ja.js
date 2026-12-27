@@ -750,6 +750,7 @@ export default {
   'home.time.now': '今',
   'home.viewAll': 'すべて表示',
 
+  'limit.daily': '今日の使用量の上限に達しました。{time} にリセットされます',
   'limit.disconnected': 'サーバーにより切断されました',
   'limit.monthly': '今月の使用量の上限に達しました。毎月 1 日にリセットされます',
   'limit.reconnect': '再接続',
