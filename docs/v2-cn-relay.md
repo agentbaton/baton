@@ -38,7 +38,7 @@ Only REST and `/ws` go through it; R2 transfers, `dl.`, the homepage and the Web
   Registration through the relay gets 3× the limit (a sign-in may take three attempts, see placement).
   A caller without a valid token counts as the relay's one address, and a 429 through the relay
   is retried on `api.` from the caller's own address. The per-account limits and the monthly cost cap still apply.
-  The rate-limiting rule covers `api.` only (on the Free plan it cannot exempt an address); the relay limits its
+  The rate-limiting rule covers the entry too, so all relay users share its limit (on the Free plan it cannot exempt an address); the relay limits its
   callers itself.
 
 ## Relay limits (on the instance)

@@ -2,13 +2,13 @@
 // Development deploy of the hosted service through the Cloudflare API (no wrangler). Idempotent.
 //   node server/cloudflare/deploy.mjs --name pr2-baton --bucket pr2-baton-files --api-domain api.agentbaton.app \
 //     [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
-//     [--relay] [--skip-build] [--rate-limit] [--rate-limit-namespace 1001] [--max-apps 20] [--max-bridges 5] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
-// One Worker on every domain: the API host serves REST, /ws and the Bridge package; the web host the web app (default:
-// the API host); on the install domain only the routes /install and /install.ps1 (the scripts always name the API host), the
-// rest of that host stays someone else's (the homepage).
+//     [--relay] [--skip-build] [--rate-limit [--rate-limit-hosts <host,...>]] [--rate-limit-namespace 1001] [--max-apps 20] [--max-bridges 5] [--max-day 600000] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
+// The API host serves REST, /ws and the Bridge package. A web host of its own gets the web app from <name>-web, a Worker of
+// static files only, whose requests (missing files too) are free; the install domain's routes /install and /install.ps1 (the
+// scripts always name the API host) go there as well, the rest of that host stays someone else's (the homepage).
 // env: CF_ACCOUNT_ID, CF_API_TOKEN. --secrets: { API_KEY, API_KEY_NAME, ORIGIN_SECRET?, R2_API_TOKEN?, R2_PARENT_KEY_ID? }.
-// --rate-limit adds the zone's rate-limiting rule for the API host; --rate-limit-namespace: the RATE_LIMIT binding's id (Workers on one id share their counts). --relay-domain: the mainland-China relay's host (docs/v2-cn-relay.md),
-// a DNS-only record per --relay-ips address, answered only from those. --zero-rtt turns on the zone's TLS 0-RTT. --max-apps / --max-bridges: sockets per account (defaults in ports.mjs).
+// --rate-limit adds the zone's rate-limiting rule for the API hosts and --rate-limit-hosts (others of the zone that run Workers; the plan has one rule); --rate-limit-namespace: the RATE_LIMIT binding's id (Workers on one id share their counts). --relay-domain: the mainland-China relay's host (docs/v2-cn-relay.md),
+// a DNS-only record per --relay-ips address, answered only from those. --zero-rtt turns on the zone's TLS 0-RTT. --max-apps / --max-bridges / --max-day: an account's sockets and daily frames (defaults in ports.mjs).
 // --relay first deploys push-relay/worker.mjs as <name>-push with the APNs key read from stdin (the relay's SSM JSON).
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -16,13 +16,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { PUBLIC } from '../core/app.mjs';
+import { installScript } from '../core/install.mjs';
 import { releaseKeyModule, releaseKeys, sha256, sign, verify } from '../../scripts/sign-bridge.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' },
   'api-domain': { type: 'string' }, 'web-domain': { type: 'string' }, 'install-domain': { type: 'string' }, zone: { type: 'string', default: '387d3d961b05753a9bb536e6545f817b' }, secrets: { type: 'string' },
   relay: { type: 'boolean', default: false }, 'skip-build': { type: 'boolean', default: false }, 'rate-limit': { type: 'boolean', default: false },
-  'max-apps': { type: 'string' }, 'max-bridges': { type: 'string' }, 'rate-limit-namespace': { type: 'string', default: '1001' }, 'relay-domain': { type: 'string' },
+  'rate-limit-hosts': { type: 'string', default: '' }, 'max-apps': { type: 'string' }, 'max-day': { type: 'string' }, 'max-bridges': { type: 'string' }, 'rate-limit-namespace': { type: 'string', default: '1001' }, 'relay-domain': { type: 'string' },
   'relay-ips': { type: 'string', default: '' }, 'zero-rtt': { type: 'boolean', default: false } } });
 const { CF_ACCOUNT_ID: ACCOUNT, CF_API_TOKEN: TOKEN } = process.env;
 if (!ACCOUNT || !TOKEN) throw new Error('CF_ACCOUNT_ID and CF_API_TOKEN are required');
@@ -32,11 +34,13 @@ const INSTALL_HOST = flags['install-domain'];
 const RELAY_HOST = flags['relay-domain'];
 const RELAY_IPS = flags['relay-ips'].split(',').filter(Boolean);
 if (RELAY_HOST && !RELAY_IPS.length) throw new Error('--relay-domain needs --relay-ips');
+const API_HOSTS = [API_HOST, RELAY_HOST].filter(Boolean).map((host) => `"${host}"`).join(' ');
 const domains = [...new Set([API_HOST, WEB_HOST])];
 if (!API_HOST || [...domains, INSTALL_HOST ?? 'x.y'].some((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) throw new Error('--api-domain (and valid hostnames) required');
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}`;
 const DATE = '2026-04-07';
 const RELAY = `${flags.name}-push`;
+const WEB = WEB_HOST === API_HOST ? flags.name : `${flags.name}-web`;
 // Tokens travel in WebSocket URL queries: logs must never record them. Not persisted (live tail only): nothing about users is kept.
 const OBSERVABILITY = { enabled: true, redact_query_string: true, logs: { enabled: true, invocation_logs: false, persist: false, head_sampling_rate: 1 } };
 const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...opts }) ?? '').trim();
@@ -103,7 +107,7 @@ async function installRoutes() {
   if (!(await cf('GET', `${zone}/dns_records?name=${INSTALL_HOST}`)).length) {
     await cf('POST', `${zone}/dns_records`, { type: 'AAAA', name: INSTALL_HOST, content: '100::', proxied: true });
   }
-  await routes([`${INSTALL_HOST}/install`, `${INSTALL_HOST}/install.ps1`]);
+  await routes([`${INSTALL_HOST}/install`, `${INSTALL_HOST}/install.ps1`], WEB);
 }
 
 // IP_TOKEN_KEY signs the relay's address tokens: the file's, else the live one (inherit), else a new one.
@@ -114,18 +118,18 @@ async function ipTokenKey() {
     : { type: 'secret_text', name: 'IP_TOKEN_KEY', text: randomBytes(32).toString('base64url') };
 }
 
-async function routes(patterns) {
+async function routes(patterns, script = flags.name) {
   const zone = `https://api.cloudflare.com/client/v4/zones/${flags.zone}`;
   const existing = await cf('GET', `${zone}/workers/routes`);
   for (const pattern of patterns) {
     const route = existing.find((r) => r.pattern === pattern);
-    if (!route) await cf('POST', `${zone}/workers/routes`, { pattern, script: flags.name });
-    else if (route.script !== flags.name) await cf('PUT', `${zone}/workers/routes/${route.id}`, { pattern, script: flags.name });
+    if (!route) await cf('POST', `${zone}/workers/routes`, { pattern, script });
+    else if (route.script !== script) await cf('PUT', `${zone}/workers/routes/${route.id}`, { pattern, script });
   }
 }
 
 // DNS-only records point the host at the relays, which pass TLS through unopened; a custom rule refuses everyone else, so
-// the relay's address is the only way in (the rate-limiting rule cannot exempt an address on the Free plan, and covers api only).
+// the relay's address is the only way in (the rate-limiting rule cannot exempt an address on the Free plan).
 async function relayDomain() {
   const zone = `https://api.cloudflare.com/client/v4/zones/${flags.zone}`;
   const want = RELAY_IPS.map((ip) => ({ type: ip.includes(':') ? 'AAAA' : 'A', content: ip }));
@@ -139,11 +143,26 @@ async function relayDomain() {
   console.log(`relay domain: ${RELAY_HOST} -> ${RELAY_IPS.join(', ')}`);
 }
 
-// One rule for the API host (the Free plan allows one per zone): over 60 requests in 10 s from one IP → 429 for 10 s.
+// Refused before the Worker, so not counted against the plan: on the API hosts, everything but the routes clients use, which
+// carry an account token unless public (core/app.mjs PUBLIC). A new public route or /auth path belongs here too.
+async function apiRule() {
+  const both = (...paths) => `{${paths.flatMap((p) => [`"${p}"`, `"/v1${p}"`]).join(' ')}}`;
+  const [method, uri] = ['http.request.method', 'http.request.uri.path'];
+  const rest = `(starts_with(${uri}, "/api/") or starts_with(${uri}, "/v1/api/"))`;
+  await zoneRule('http_request_firewall_custom', { ref: `baton_routes_${API_HOST.replace(/\W/g, '_')}`, description: `Baton API routes ${API_HOST}`, action: 'block',
+    expression: `(http.host in {${API_HOSTS}} and not (`
+      + `(${method} eq "OPTIONS" and ${rest})`
+      + ` or (${method} in {"GET" "POST"} and ${rest} and any(http.request.headers["x-api-key"][*] contains "bt_"))`
+      + ` or (${method} eq "GET" and ${uri} in ${both('/ws')} and http.request.uri.query contains "apiKey=bt_")`
+      + ` or (${method} eq "GET" and ${uri} in ${both('/api/version', '/api/pair/wait', '/bridge.tar.gz', '/install', '/install.ps1')})`
+      + ` or (${method} eq "POST" and ${uri} in ${both(...[...PUBLIC].filter((p) => p !== '/api/version'))})))` });
+}
+
+// One rule for the API hosts (the Free plan allows one per zone): over 60 requests in 10 s from one IP → 429 for 10 s.
 // WebSocket frames are no requests; only upgrades count.
 async function rateLimit() {
   await zoneRule('http_ratelimit', { ref: `baton_${API_HOST.replace(/\W/g, '_')}`, description: `Baton API ${API_HOST}`,
-    expression: `(http.host eq "${API_HOST}")`, action: 'block',
+    expression: `(http.host in {${[API_HOSTS, ...flags['rate-limit-hosts'].split(',').filter(Boolean).map((h) => `"${h}"`)].join(' ')}})`, action: 'block',
     action_parameters: { response: { status_code: 429, content_type: 'application/json', content: '{"error":"rate_limited"}' } },
     ratelimit: { characteristics: ['cf.colo.id', 'ip.src'], period: 10, requests_per_period: 60, mitigation_timeout: 10 } });
   console.log(`rate limit: ${API_HOST}`);
@@ -236,10 +255,11 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=u
   ico: 'image/vnd.microsoft.icon', wasm: 'application/wasm', woff2: 'font/woff2', webp: 'image/webp', jpg: 'image/jpeg', gif: 'image/gif',
   txt: 'text/plain; charset=utf-8', map: 'application/json' };
 // HTML may be read from any origin: a native App learns the API server of a link's page from its <meta name="baton-api">.
-const HEADERS = '/*\n  ! Cache-Control\n/*.html\n  Cache-Control: no-cache\n  Access-Control-Allow-Origin: *\n/assets/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
+// Files without an extension (`/`, /install) keep Cloudflare's default, revalidated on each load.
+const HEADERS = Object.keys(MIME).map((ext) => `/*.${ext}\n  ! Cache-Control\n`).join('') + '/*.html\n  Cache-Control: no-cache\n  Access-Control-Allow-Origin: *\n/assets/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
   + '/assets/*.css\n  Cache-Control: public, max-age=31536000, immutable\n';
 
-async function assets(name) {
+async function assets(name, extra = {}, config = {}) {
   const dist = path.join(ROOT, 'dist');
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const files = {};
@@ -255,6 +275,12 @@ async function assets(name) {
     files[hash] = { b64, type: MIME[path.extname(file).slice(1)] ?? 'application/octet-stream' };
     manifest[`/${path.relative(dist, file).split(path.sep).join('/')}`] = { hash, size: bytes.length };
   }
+  for (const [file, text] of Object.entries(extra)) {
+    const b64 = Buffer.from(text).toString('base64');
+    const hash = createHash('sha256').update(b64 + file).digest('hex').slice(0, 32);
+    files[hash] = { b64, type: MIME.txt };
+    manifest[file] = { hash, size: Buffer.byteLength(text) };
+  }
   const session = await cf('POST', `/workers/scripts/${name}/assets-upload-session`, { manifest });
   let jwt = session.jwt;
   for (const group of session.buckets ?? []) {
@@ -263,7 +289,15 @@ async function assets(name) {
     jwt = (await cf('POST', '/workers/assets/upload?base64=true', form, { auth: jwt }))?.jwt ?? jwt;
   }
   console.log(`assets: ${Object.keys(manifest).length} files, ${(session.buckets ?? []).flat().length} uploaded`);
-  return { jwt, config: { html_handling: 'none', not_found_handling: 'none', _headers: HEADERS } };
+  return { jwt, config: { html_handling: 'none', not_found_handling: 'none', _headers: HEADERS, ...config } };
+}
+
+// Static files only: no code runs, so no request counts against the plan (with code, `/` and every missing file would).
+async function deployWeb() {
+  const script = async (platform) => (await installScript({ headers: new Headers({ host: API_HOST, 'x-forwarded-proto': 'https' }) }, '', null, platform,
+    async () => `https://${API_HOST}/bridge.tar.gz`)).text;
+  await upload(WEB, { compatibility_date: DATE, assets: await assets(WEB, { '/install': await script(''), '/install.ps1': await script('windows') },
+    { _redirects: '/ /index.html 200\n', _headers: `${HEADERS}/\n  Cache-Control: no-cache\n  Access-Control-Allow-Origin: *\n` }) }, []);
 }
 
 const secrets = flags.secrets ? JSON.parse(fs.readFileSync(flags.secrets, 'utf8')) : {};
@@ -277,7 +311,7 @@ const bridgeVersion = await bridgePackage();
 const accountId = secrets.API_KEY ? createHash('sha256').update(secrets.API_KEY).digest('hex').slice(0, 16) : '';
 const vars = { API_URL: `https://${API_HOST}`, WEB_URL: `https://${WEB_HOST}`, APP_VERSION: version, BRIDGE_VERSION: bridgeVersion, OPEN_REGISTRATION: 'true',
   CF_ACCOUNT_ID: ACCOUNT, R2_BUCKET: flags.bucket, ACCOUNT_ID: secrets.ACCOUNT_ID ?? accountId, API_KEY_NAME: secrets.API_KEY_NAME ?? '',
-  R2_PARENT_KEY_ID: secrets.R2_PARENT_KEY_ID ?? '', MAX_APPS: flags['max-apps'], MAX_BRIDGES: flags['max-bridges'], ...(INSTALL_HOST && { INSTALL_URL: `https://${INSTALL_HOST}` }),
+  R2_PARENT_KEY_ID: secrets.R2_PARENT_KEY_ID ?? '', MAX_APPS: flags['max-apps'], MAX_BRIDGES: flags['max-bridges'], MAX_DAY: flags['max-day'], ...(INSTALL_HOST && { INSTALL_URL: `https://${INSTALL_HOST}` }),
   ...(RELAY_HOST && { API_ENTRIES: `https://${RELAY_HOST}`, RELAY_IPS: RELAY_IPS.join(',') }) };
 const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name: 'FILES', bucket_name: flags.bucket },
   { type: 'durable_object_namespace', name: 'ACCOUNT', class_name: 'AccountObject' },
@@ -293,8 +327,12 @@ const modules = [...fs.readdirSync(path.join(ROOT, 'server/core')).filter((f) =>
   ...['worker', 'account', 'store', 'ports', 'r2'].map((f) => `server/cloudflare/${f}.mjs`)].map((f) => [f, f]);
 await upload(flags.name, { main_module: 'server/cloudflare/worker.mjs', compatibility_date: DATE, bindings, assets: await assets(flags.name),
   observability: OBSERVABILITY }, modules, { new_tag: 'v1', new_sqlite_classes: ['AccountObject', 'IndexObject'] });
-for (const hostname of domains) await cf('PUT', '/workers/domains', { hostname, service: flags.name, zone_id: flags.zone, environment: 'production' });
+if (WEB !== flags.name) await deployWeb();
+for (const hostname of domains) await cf('PUT', '/workers/domains', { hostname, service: hostname === WEB_HOST ? WEB : flags.name, zone_id: flags.zone, environment: 'production',
+  override_existing_origin: true }); // a web host that was the service's moves to <name>-web
 if (INSTALL_HOST) await installRoutes();
+// Not with a deployment key (it may look like anything), nor where the API host serves the web app too.
+if (!secrets.API_KEY && WEB !== flags.name) await apiRule();
 if (flags['rate-limit']) await rateLimit();
 if (RELAY_HOST) await relayDomain();
 if (flags['zero-rtt']) await cf('PATCH', `https://api.cloudflare.com/client/v4/zones/${flags.zone}/settings/0rtt`, { value: 'on' });

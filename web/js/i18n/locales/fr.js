@@ -750,6 +750,7 @@ export default {
   'home.time.now': '< 1 min',
   'home.viewAll': 'Tout voir',
 
+  'limit.daily': 'La limite d’utilisation du jour est atteinte ; elle se réinitialise à {time}',
   'limit.disconnected': 'Déconnecté par le serveur',
   'limit.monthly': 'La limite d’utilisation du mois est atteinte ; elle se réinitialise le 1er',
   'limit.reconnect': 'Reconnecter',

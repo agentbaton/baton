@@ -5,6 +5,7 @@ import { HTTPError, compareDigest, length, nowInt, pattern, sha256, tokenUrlsafe
 
 export const LINK_SECONDS = 900; // pairing codes and Setup's start token (Start URL, QR code, install command)
 const MAX_BRIDGES = 10;
+const MAX_APPS = 10; // signed-in Apps of a hosted account
 const GONE = 'This code has expired.';
 const ADDED = 'This computer is already added to an account.';
 const LINK_GONE = 'Link expired. Open Settings → Start URL on a signed-in device.';
@@ -61,6 +62,9 @@ export async function readIpToken(secret, token) {
   return Number(expiry) > nowInt() ? { ip, country, asn } : null;
 }
 
+// An IPv6 client has a whole /64, so that is its address for the limits.
+export const network = (ip) => (ip.includes(':') ? [...ip.split('::')[0].split(':'), 0, 0, 0].slice(0, 4).join(':') : ip);
+
 export function need(body, ...fields) {
   const missing = fields.filter((name) => !body[name]);
   if (missing.length) throw new HTTPError(422, `Missing: ${missing.join(', ')}`);
@@ -98,7 +102,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
   // `max` is per hour; with a `limit` port (Cloudflare's rate limiter, its own limits per minute) no row is written.
   async function perIp(name, request, max, own = 1) {
     const signed = relayed(request) && await readIpToken(env.IP_TOKEN_KEY, request.headers.get('x-baton-ip'));
-    const key = `${name}#${signed ? signed.ip : ip(request)}`;
+    const key = `${name}#${network(signed ? signed.ip : ip(request))}`;
     if (!limit) return rate(key, signed ? max * own : max);
     if (!(await limit(key, max))) throw new HTTPError(429, TOO_MANY);
   }
@@ -130,11 +134,16 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     ExpressionAttributeNames: { '#pk': 'pk', '#sk': 'sk' }, ExpressionAttributeValues: { ':pk': `ACCOUNT#${account}`, ':sk': 'TOKEN#' } })).Items;
   const tokenKeys = (account, digest) => [{ pk: `TOKEN#${digest}`, sk: '-' }, { pk: `ACCOUNT#${account}`, sk: `TOKEN#${digest}` }];
 
-  async function issue(account, kind, name, install = '') {
+  async function issue(account, kind, name, install = '', recovering = false) {
     const token = `bt_${account}_${tokenUrlsafe(32)}`; // the account routes the token (Cloudflare)
     name = truncate(name, 64);
     install = install && await sha256(install);
     if (install) await drop(account, (await tokenRows(account)).filter((row) => row.install === install).map((row) => row.sk.slice(6)));
+    const apps = kind === 'app' && open() ? (await tokenRows(account)).filter((row) => row.kind === 'app') : [];
+    if (apps.length >= MAX_APPS) {
+      if (!recovering) throw new HTTPError(409, `This account is signed in on ${MAX_APPS} devices already; remove some in Settings.`);
+      await drop(account, [apps.sort((a, b) => a.createdAt - b.createdAt)[0].sk.slice(6)]); // maybe no device is left to remove one
+    }
     const [index, listed] = tokenKeys(account, await tokenHash(token));
     // Listed first: a token whose index write failed is visible and removable, never a hidden credential.
     await table.putItem({ Item: { ...listed, kind, deviceName: name, install, createdAt: nowInt() } });
@@ -226,7 +235,7 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
       throw new HTTPError(403, 'Recovery phrase does not match an account.');
     }
     await rate(`recover#${account}`, 5);
-    return { token: await issue(account, 'app', body.deviceName, body.install), accountId: account, keySealed: current.keySealed };
+    return { token: await issue(account, 'app', body.deviceName, body.install, true), accountId: account, keySealed: current.keySealed };
   }
 
   // A new R from a computer (it holds K raw; an App's K is not extractable) after a device left; the first one wins.

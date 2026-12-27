@@ -68,15 +68,23 @@ function applyUpdate(item, text, names = {}, values = {}) {
 }
 
 // ---- One object's items table ----
-export function createItems(sql) {
-  sql.exec('CREATE TABLE IF NOT EXISTS items(pk TEXT NOT NULL, sk TEXT NOT NULL, v TEXT NOT NULL, ttl INTEGER, PRIMARY KEY(pk, sk)) WITHOUT ROWID');
-  sql.exec('CREATE INDEX IF NOT EXISTS items_ttl ON items(ttl) WHERE ttl IS NOT NULL');
+// Created by the first write (`now`: at once): an object woken by a made-up account ID stores nothing.
+export function createItems(sql, now = false) {
+  let ready = sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'items'").toArray().length > 0;
+  const create = () => {
+    if (ready) return;
+    ready = true;
+    sql.exec('CREATE TABLE IF NOT EXISTS items(pk TEXT NOT NULL, sk TEXT NOT NULL, v TEXT NOT NULL, ttl INTEGER, PRIMARY KEY(pk, sk)) WITHOUT ROWID');
+    sql.exec('CREATE INDEX IF NOT EXISTS items_ttl ON items(ttl) WHERE ttl IS NOT NULL');
+  };
+  if (now) create();
   let purged = 0;
-  const read = (pk, sk) => { const row = sql.exec('SELECT v FROM items WHERE pk = ? AND sk = ?', pk, sk).toArray()[0]; return row && JSON.parse(row.v); };
+  const read = (pk, sk) => { if (!ready) return undefined; const row = sql.exec('SELECT v FROM items WHERE pk = ? AND sk = ?', pk, sk).toArray()[0]; return row && JSON.parse(row.v); };
   const write = (item) => {
+    create();
     sql.exec('INSERT OR REPLACE INTO items VALUES(?, ?, ?, ?)', item.pk, item.sk, JSON.stringify(item), typeof item.ttl === 'number' ? item.ttl : null);
   };
-  const remove = (pk, sk) => sql.exec('DELETE FROM items WHERE pk = ? AND sk = ?', pk, sk);
+  const remove = (pk, sk) => ready && sql.exec('DELETE FROM items WHERE pk = ? AND sk = ?', pk, sk);
   const check = (params, item) => {
     if (params.ConditionExpression && !parseCondition(params.ConditionExpression, params.ExpressionAttributeNames, params.ExpressionAttributeValues)(item ?? {})) {
       throw fail('ConditionalCheckFailedException', 'The conditional request failed');
@@ -116,6 +124,7 @@ export function createItems(sql) {
       const match = parseCondition(params.KeyConditionExpression, params.ExpressionAttributeNames, params.ExpressionAttributeValues);
       const after = params.ExclusiveStartKey?.sk ?? '';
       const Items = [];
+      if (!ready) return { Items };
       for (const row of sql.exec('SELECT v FROM items WHERE pk = ? AND sk > ? ORDER BY sk', pk, after)) {
         const item = JSON.parse(row.v);
         if (!match(item)) continue;

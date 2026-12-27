@@ -750,6 +750,7 @@ export default {
   'home.time.now': '지금',
   'home.viewAll': '모두 보기',
 
+  'limit.daily': '오늘 사용량 한도에 도달했습니다. {time}에 초기화됩니다',
   'limit.disconnected': '서버에서 연결을 끊었습니다',
   'limit.monthly': '이번 달 사용량 한도에 도달했습니다. 매월 1일에 초기화됩니다',
   'limit.reconnect': '다시 연결',
