@@ -168,6 +168,14 @@ async function dropApiRule() {
   if (old) await cf('DELETE', `${zone}/${entry.id}/rules/${old.id}`);
 }
 
+// `_headers` also apply to the 404 of an assets-only Worker, and right after a deploy some locations miss the new files: a
+// browser would keep that 404 for a year. So only a found file gets the long lifetime here.
+async function assetsRule() {
+  await zoneRule('http_response_headers_transform', { ref: `baton_assets_${WEB_HOST.replace(/\W/g, '_')}`, description: `Baton hashed files ${WEB_HOST}`,
+    expression: `(http.host eq "${WEB_HOST}" and starts_with(http.request.uri.path, "/assets/") and http.request.uri.path.extension in {"js" "css"} and http.response.code in {200 206 304})`,
+    action: 'rewrite', action_parameters: { headers: { 'Cache-Control': { operation: 'set', value: IMMUTABLE } } } });
+}
+
 // One rule (the Free plan allows one per zone), not for the relay entry: its users share the relay's address, and it limits them itself. Over 60 requests in 10 s from one IP → 429 for 10 s.
 // WebSocket frames are no requests; only upgrades count.
 async function rateLimit() {
@@ -266,8 +274,9 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=u
   txt: 'text/plain; charset=utf-8', map: 'application/json' };
 // HTML may be read from any origin: a native App learns the API server of a link's page from its <meta name="baton-api">.
 // Files without an extension (`/`, /install) keep Cloudflare's default, revalidated on each load.
-const HEADERS = Object.keys(MIME).map((ext) => `/*.${ext}\n  ! Cache-Control\n`).join('') + '/*.html\n  Cache-Control: no-cache\n  Access-Control-Allow-Origin: *\n/assets/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
-  + '/assets/*.css\n  Cache-Control: public, max-age=31536000, immutable\n';
+const HEADERS = Object.keys(MIME).map((ext) => `/*.${ext}\n  ! Cache-Control\n`).join('') + '/*.html\n  Cache-Control: no-cache\n  Access-Control-Allow-Origin: *\n';
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+const HASHED = `/assets/*.js\n  Cache-Control: ${IMMUTABLE}\n/assets/*.css\n  Cache-Control: ${IMMUTABLE}\n`;
 
 async function assets(name, extra = {}, config = {}) {
   const dist = path.join(ROOT, 'dist');
@@ -299,7 +308,7 @@ async function assets(name, extra = {}, config = {}) {
     jwt = (await cf('POST', '/workers/assets/upload?base64=true', form, { auth: jwt }))?.jwt ?? jwt;
   }
   console.log(`assets: ${Object.keys(manifest).length} files, ${(session.buckets ?? []).flat().length} uploaded`);
-  return { jwt, config: { html_handling: 'none', not_found_handling: 'none', _headers: HEADERS, ...config } };
+  return { jwt, config: { html_handling: 'none', not_found_handling: 'none', _headers: HEADERS + HASHED, ...config } };
 }
 
 // Static files only: no code runs, so no request counts against the plan (with code, `/` and every missing file would).
@@ -337,7 +346,10 @@ const modules = [...fs.readdirSync(path.join(ROOT, 'server/core')).filter((f) =>
   ...['worker', 'account', 'store', 'ports', 'r2'].map((f) => `server/cloudflare/${f}.mjs`)].map((f) => [f, f]);
 await upload(flags.name, { main_module: 'server/cloudflare/worker.mjs', compatibility_date: DATE, bindings, assets: await assets(flags.name),
   observability: OBSERVABILITY }, modules, { new_tag: 'v1', new_sqlite_classes: ['AccountObject', 'IndexObject'] });
-if (WEB !== flags.name) await deployWeb();
+if (WEB !== flags.name) {
+  await assetsRule();
+  await deployWeb();
+}
 for (const hostname of domains) await cf('PUT', '/workers/domains', { hostname, service: hostname === WEB_HOST ? WEB : flags.name, zone_id: flags.zone, environment: 'production',
   override_existing_origin: true }); // a web host that was the service's moves to <name>-web
 if (INSTALL_HOST) await installRoutes();
