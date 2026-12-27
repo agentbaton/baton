@@ -3,7 +3,7 @@
 // go through the experimental companion readers into the same viewers.
 import { attachPinchZoom } from './pdf-pinch.js';
 import { t } from '../i18n/index.js';
-import { importLib } from './lib-cdn.js';
+import { importLib, libUrl } from './lib-cdn.js';
 
 // The companion must match the viewer version exactly.
 const OOXML_VERSION = '0.89.0';
@@ -25,7 +25,11 @@ export function officeKind(name) {
 
 async function loadModules(kind) {
   const target = LEGACY[kind];
-  if (!target) return { mod: await ooxml.load(kind), options: {} };
+  if (!target) {
+    // The viewer asks for its parser only once it has the file; this puts it in the browser's cache by then.
+    libUrl('@silurus/ooxml', OOXML_VERSION, `dist/${kind}_parser_bg.wasm`).then(url => fetch(url)).then(r => r.arrayBuffer()).catch(() => {});
+    return { mod: await ooxml.load(kind), options: {} };
+  }
   const name = kind[0].toUpperCase() + kind.slice(1);
   const [mod, legacy] = await Promise.all([ooxml.load(target), ooxml.loadLegacy(kind)]);
   const source = legacy['createLegacy' + name]({

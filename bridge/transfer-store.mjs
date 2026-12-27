@@ -381,6 +381,7 @@ export function createTransferStore(access, fetchFn = (...args) => fetch(...args
     // a file that does not open is taken as written before K, within PLAIN_GRACE_MS of it.
     async bytes(key, sealed) {
       const response = await fetchFn(await this.url(key, { plain: true }));
+      if (response.status === 404 || response.status === 403) throw new Error('File not found');
       if (!response.ok) throw new Error(`Storage read failed (${response.status})`);
       const bytes = new Uint8Array(await response.arrayBuffer());
       const keys = await fileKeys();
@@ -418,8 +419,9 @@ export function createTransferStore(access, fetchFn = (...args) => fetch(...args
     },
 
     // What a file card needs: its name, size and type, a download URL and an inline preview URL.
-    async fileInfo(key, name = '') {
-      const object = await head(key);
+    // `known` ({size, sealed}, just stored by the Bridge) saves the HEAD.
+    async fileInfo(key, name = '', known = null) {
+      const object = known || await head(key);
       if (!object) throw new Error('File not found');
       // Deduplicated files keep the first uploader's name; the caller's own name wins.
       const shown = name && name.length <= 255 && !/[\u0000-\u001f/\\]/.test(name) ? name : object.name || key;

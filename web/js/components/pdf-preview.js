@@ -16,7 +16,7 @@ function loadScript(url) {
   });
 }
 
-function loadPdfModules() {
+export function loadPdfModules() {
   if (!pdfModulesPromise) pdfModulesPromise = (async () => {
     const base = await libUrl('pdfjs-dist', '3.11.174', '');
     const cssPromise = fetch(`${base}web/pdf_viewer.css`).then(async response => {
@@ -45,7 +45,8 @@ function loadPdfModules() {
 }
 
 let activePreview = null;
-const RANGE_CHUNK_SIZE = 64 * 1024;
+// PDF.js asks for one range after another, so small ones add up to seconds of round trips.
+const RANGE_CHUNK_SIZE = 512 * 1024;
 // Below this size one request beats PDF.js's many sequential range round trips.
 const WHOLE_FILE_LIMIT = 8 * 1024 * 1024;
 const RANGE_CACHE_LIMIT = 16 * 1024 * 1024;
@@ -274,6 +275,7 @@ export async function mountPdfPreview(body, url, size, signal, cacheKey, { data,
         }(size, first.bytes);
         loadingTask = pdfjs.getDocument({
           range: transport,
+          rangeChunkSize: RANGE_CHUNK_SIZE,
           worker,
           disableAutoFetch: true,
           disableStream: true,

@@ -35,7 +35,7 @@ not part of this flow.
    `--secrets` JSON path; ask if missing):
    ```
    npm ci
-   node server/cloudflare/deploy.mjs --name baton --bucket baton-files --api-domain api.agentbaton.app \
+   node server/cloudflare/deploy.mjs --name baton --bucket baton-files-apac --api-domain api.agentbaton.app \
      --web-domain web.agentbaton.app --install-domain agentbaton.app --zone 387d3d961b05753a9bb536e6545f817b \
      --secrets "$BATON_PROD_SECRETS" --rate-limit --zero-rtt \
      --relay-domain api-jp.agentbaton.app --relay-ips <A>,<AAAA of api-jp.agentbaton.app>
