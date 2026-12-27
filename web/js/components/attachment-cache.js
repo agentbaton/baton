@@ -46,12 +46,16 @@ const scoped = key => state.SERVER + '|' + state.KEY + '|' + key;
 // Files uploaded from this page, until their IndexedDB copy is written (a picked File stops
 // reading once the original changes; the stored copy keeps the uploaded bytes).
 const uploads = new Map();
+// A copy goes through memory: one upload at a time, and larger files stay a reference to the picked File.
+const MAX_UPLOAD_COPY = 32 * 1024 * 1024;
+let copying = Promise.resolve();
 
 export function rememberUpload(key, name, file) {
   if (file.size > MAX_FILE_BYTES || /^(video|audio)\//.test(file.type)) return;
   const id = scoped(key);
   uploads.set(id, { name, data: file });
-  cacheAttachment(key, name, file).finally(() => uploads.delete(id));
+  if (file.size > MAX_UPLOAD_COPY) return;
+  copying = copying.then(() => cacheAttachment(key, name, file)).finally(() => uploads.delete(id));
 }
 
 async function cachedEntry(key) {
