@@ -279,13 +279,20 @@ static NSString *baton_system_languages_script(void) {
 @end
 
 // WebKit reveals the Session composer a few frames late; scrolled in the keyboard's animation it rises with it.
+// On New Session (composer in mid-page) WebKit seems to centre it only for the first height a keyboard reports;
+// one that grows after it appears (some third-party keyboards) needs it centred again.
 static BOOL _baton_composer_focused = NO;
+static CGFloat _baton_composer_center = 0, _baton_composer_bottom = 0; // New Session: fractions of the page height
 @interface BatonComposerHandler : NSObject <WKScriptMessageHandler>
 @end
 
 @implementation BatonComposerHandler
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
-    if (message.frameInfo.isMainFrame) _baton_composer_focused = [message.body isEqual:@YES];
+    if (!message.frameInfo.isMainFrame) return;
+    NSArray *place = [message.body isKindOfClass:NSArray.class] && [message.body count] == 2 ? message.body : nil;
+    _baton_composer_focused = place || [message.body isEqual:@YES];
+    _baton_composer_center = [place.firstObject doubleValue];
+    _baton_composer_bottom = [place.lastObject doubleValue];
 }
 @end
 
@@ -295,7 +302,13 @@ static void baton_follow_keyboard(NSNotification *note, WKWebView *wv) {
     // iPad: only a docked keyboard; a floating or split one does not reach the window's bottom.
     if (CGRectGetMaxY(end) < CGRectGetMaxY([wv convertRect:wv.window.bounds fromView:wv.window]) - 0.5) return;
     UIScrollView *sv = wv.scrollView;
-    CGFloat target = CGRectGetMaxY(wv.bounds) - CGRectGetMinY(end) - sv.adjustedContentInset.top;
+    CGFloat overlap = CGRectGetMaxY(wv.bounds) - CGRectGetMinY(end), pan = overlap;
+    if (_baton_composer_center > 0) {
+        CGFloat height = wv.bounds.size.height, visible = height - overlap;
+        if (_baton_composer_bottom * height <= visible) return; // not covered
+        pan = MIN(overlap, _baton_composer_center * height - visible / 2);
+    }
+    CGFloat target = pan - sv.adjustedContentInset.top;
     if (target <= 0 || sv.contentOffset.y >= target - 0.5) return;
     UIViewAnimationOptions curve = [note.userInfo[UIKeyboardAnimationCurveUserInfoKey] unsignedIntegerValue] << 16;
     [UIView animateWithDuration:[note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue] delay:0
@@ -369,6 +382,11 @@ static void baton_install_appearance_bridge(WKWebView *webview) {
         queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
             if (_baton_split) baton_split_keyboard(note, weakWebview, YES);
             else baton_follow_keyboard(note, weakWebview);
+        }];
+    // A keyboard already up may only report its new height.
+    [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillChangeFrameNotification object:nil
+        queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+            if (!_baton_split) baton_follow_keyboard(note, weakWebview);
         }];
     [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillHideNotification object:nil
         queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
