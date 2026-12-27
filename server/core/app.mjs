@@ -148,7 +148,7 @@ export function createServer(ports) {
     } },
     { method: 'GET', path: '/auth/install', query: [['t', { default: '' }], ['name', { default: null }], ['platform', { default: '' }]],
       handler: async (context) => {
-        await accounts.perIp('exchange', context, 60);
+        if (await accounts.perIp('exchange', context, 60).catch((error) => error)) return text("echo 'Too many requests, try again later.' >&2\nexit 1\n", 429);
         const key = await redeemToken(context.query.t);
         if (!key) return text("echo 'Install command expired. Copy a new one from Baton Setup.' >&2\nexit 1\n", 403);
         return asText(await script(context, key, context.query), { 'cache-control': 'no-store' });

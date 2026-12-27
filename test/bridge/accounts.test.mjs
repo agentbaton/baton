@@ -57,10 +57,15 @@ test('a server with push is asked once, after the approval, across a dropped soc
   });
   let p, waits = 0;
   const print = (line) => { if (line.includes('#j=')) p = Buffer.from(new URLSearchParams(line.split('#')[1]).get('j'), 'base64url'); };
-  const fetchImpl = async (url, { body }) => ({ ok: true, json: async () => (url.endsWith('/version') ? {} : url.endsWith('/start')
+  let fetchImpl = async (url, { body }) => ({ ok: true, json: async () => (url.endsWith('/version') ? {} : url.endsWith('/start')
     ? { code: JSON.parse(body).code, poll: 'poll-1', expiresIn: 600, push: true } : (waits++, { token: 'bt_x', approvedBy: 'iPhone', sealed: node.sealPair(p, k, node.pairCode(p)) })) });
   const run = () => join({ server: `http://localhost:${server.address().port}/v1`, deviceName: 'Mac' }, { print, sleep: async () => {}, fetchImpl });
   assert.equal((await run()).apiKey, 'bt_x');
   await assert.rejects(run(), /expired/);
   assert.deepEqual([waits, sent], [1, []]);
+  // A lost reply (the token is given once) shows a new code instead of failing the installer.
+  sent.push('approved', 'approved');
+  const answer = fetchImpl;
+  fetchImpl = async (url, options) => { if (url.endsWith('/wait') && waits < 3) throw Object.assign(new Error('lost'), waits++ === 2 ? { status: 404 } : {}); return answer(url, options); };
+  assert.equal((await run()).apiKey, 'bt_x');
 });

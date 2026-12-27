@@ -47,12 +47,12 @@ function show(print, url) {
 const listen = (base, { code, poll }, end) => new Promise((resolve) => {
   const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/pair/wait`, { handshakeTimeout: 15_000,
     headers: { 'x-pair-code': code, 'x-pair-poll': poll, ...(vouched.token ? { 'x-baton-ip': vouched.token } : {}) } });
-  let heard = true;
-  const timer = setInterval(() => {
+  let heard = true, timer;
+  ws.on('open', () => { timer = setInterval(() => {
     if (!heard || Date.now() > end) return ws.terminate(); // a dead network may never close it
     heard = false;
     ws.send('{"action":"realtime_ping"}');
-  }, 25_000);
+  }, 10_000); });
   const done = (result) => { clearInterval(timer); resolve(result); ws.terminate(); };
   ws.on('message', (data) => { heard = true; if (String(data).includes('"approved"')) done('approved'); });
   ws.on('unexpected-response', (_request, response) => done(response.statusCode));
@@ -77,6 +77,7 @@ async function approval(config, pair, end, sleep) {
 // Resolves with the config to save once an App approved this computer; rejects when the code expires (12 hours). A server with
 // `push` (Cloudflare) tells it of the approval, so an unused code costs nothing; a self-hosted AWS one is asked.
 export async function join(config, { print = console.log, sleep = pause, fetchImpl = fetch } = {}) {
+  const original = config;
   // The account is placed near this computer's entry. The host name stays the display name, sealed (ws.mjs).
   config = { ...config, entry: await pickEntry(config.server, fetchImpl),
     deviceDisplayName: [...(config.deviceDisplayName || config.deviceName || '')].slice(0, 64).join(''), deviceName: `pc-${randomBytes(4).toString('hex')}` };
@@ -88,11 +89,18 @@ export async function join(config, { print = console.log, sleep = pause, fetchIm
   // Until the server calls the code expired (RFC 8628), not by this clock: an approval made at the end is collected.
   const start = Date.now(), end = start + (expiresIn + 120) * 1000;
   if (push && !(await approval(config, { code, poll }, end, sleep))) throw expired;
-  for (; Date.now() < end; await sleep(!push && Date.now() - start > 600_000 ? 10_000 : 2000)) {
+  let failed = 0; // the last request's error status (-1: no reply)
+  for (; Date.now() < end; await sleep(failed === 429 || (!push && Date.now() - start > 600_000) ? 10_000 : 2000)) {
     // Approved but refused (409: the account has no room) is final; anything else is asked again.
     const reply = await call(config, '/api/pair/wait', { code, poll }, fetchImpl)
-      .catch((error) => { if (error.status === 404) throw expired; if (error.status === 409) throw error; return { pending: true }; });
-    if (reply.pending) continue;
+      .catch((error) => ({ error }));
+    const status = reply.error && (reply.error.status ?? -1);
+    // The token is given once: a reply lost on its way needs a new code.
+    if (status === 404 && failed && failed !== 429) { print('\nThe connection dropped while joining; scan once more.'); return join(original, { print, sleep, fetchImpl }); }
+    if (status === 404) throw expired;
+    if (status === 409) throw reply.error;
+    failed = status ?? 0;
+    if (reply.error || reply.pending) continue;
     const k = openPair(t, reply.sealed, code);
     // The server names the account's current key (`head`, a fingerprint): K must be that key.
     if (k?.length !== 32 || (reply.head && fingerprint(k) !== reply.head)) throw new Error('the key received is not the account\'s; not joining');
