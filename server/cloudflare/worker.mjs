@@ -4,7 +4,7 @@
 import { PUBLIC } from '../core/app.mjs';
 import { TOKEN } from '../core/auth.mjs';
 import { compareDigest, sha256 } from '../core/util.mjs';
-import { UNAUTHORIZED, rateLimit, refuse, server, toResponse } from './ports.mjs';
+import { refuse, server, toResponse } from './ports.mjs';
 import { createTable, indexObject } from './store.mjs';
 
 export { AccountObject, IndexObject } from './account.mjs';
@@ -24,17 +24,6 @@ let publicServer;
 function accountOf(credential, env) {
   if (credential.startsWith('bt_')) return TOKEN.exec(credential)?.[1] ?? null;
   return env.API_KEY && env.ACCOUNT_ID && credential && compareDigest(credential, env.API_KEY) ? env.ACCOUNT_ID : null;
-}
-
-// A made-up token still wakes an account's object (billed): an address with over 10 bad ones a minute is refused here for a
-// minute, before any object. Kept per isolate; accounts that signed in here go on (others may share the address), and the
-// relay's address, many users', is never refused.
-const refusedUntil = new Map();
-const signedIn = new Set();
-async function refused(env, ip) {
-  if ((env.RELAY_IPS ?? '').split(',').includes(ip) || await rateLimit(env, `auth#${ip}`, 10)) return;
-  if (refusedUntil.size > 1000) refusedUntil.clear();
-  refusedUntil.set(ip, Date.now() + 60_000);
 }
 
 const tooMany = () => Response.json({ error: 'rate_limited' }, { status: 429 });
@@ -98,13 +87,7 @@ export default {
     }
     if (account) headers.set('x-baton-account', account);
     const forwarded = new Request(url, { method: request.method, headers, body: request.body });
-    if (account) {
-      if (refusedUntil.get(ip) > Date.now() && !signedIn.has(account)) return tooMany();
-      const response = await env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded);
-      if (response.status === 401 || response.headers.has(UNAUTHORIZED)) await refused(env, ip);
-      else if (request.method !== 'OPTIONS' && signedIn.size < 10_000) signedIn.add(account);
-      return response;
-    }
+    if (account) return env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded);
     return toResponse(await publicServer.handle(forwarded, { path, clientIp: ip, scheme: 'https' }), request.method);
   },
 };

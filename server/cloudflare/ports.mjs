@@ -28,7 +28,7 @@ async function relayPost(env, body, timeoutSec) {
 }
 
 // 3 or 10 a minute, whichever core's `max` allows. A failing limiter lets the request through (no key or address logged).
-export async function rateLimit(env, key, max) {
+async function rateLimit(env, key, max) {
   try {
     return (await (max >= 10 ? env.RATE_LIMIT_10 : env.RATE_LIMIT).limit({ key })).success;
   } catch (error) {
@@ -59,11 +59,9 @@ export const toResponse = (out, method) => new Response(method === 'HEAD' || NO_
   { status: out.status, headers: out.headers });
 
 // Accepted, then closed: browsers and Node cannot read an upgrade's status (4401 bad credential, 4403 wrong role).
-// UNAUTHORIZED tells the Worker of a bad credential (worker.mjs `refused`).
-export const UNAUTHORIZED = 'x-baton-unauthorized';
 export function refuse(code, reason = '') {
   const [client, socket] = Object.values(new WebSocketPair());
   socket.accept();
   socket.close(code, reason);
-  return new Response(null, { status: 101, webSocket: client, headers: code === 4401 ? { [UNAUTHORIZED]: '1' } : {} });
+  return new Response(null, { status: 101, webSocket: client });
 }

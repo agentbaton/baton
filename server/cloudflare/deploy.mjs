@@ -284,7 +284,7 @@ const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name:
   { type: 'durable_object_namespace', name: 'INDEX', class_name: 'IndexObject' },
   // Per-address limits of sign-in and pairing (accounts.mjs perIp), counted per Cloudflare location; no rows.
   { type: 'ratelimit', name: 'RATE_LIMIT', namespace_id: flags['rate-limit-namespace'], simple: { limit: 3, period: 60 } }, // a sign-in through the relay may take 3 (placement retries)
-  { type: 'ratelimit', name: 'RATE_LIMIT_10', namespace_id: String(Number(flags['rate-limit-namespace']) + 100), simple: { limit: 10, period: 60 } }, // pairing, start tokens, bad credentials
+  { type: 'ratelimit', name: 'RATE_LIMIT_10', namespace_id: String(Number(flags['rate-limit-namespace']) + 100), simple: { limit: 10, period: 60 } }, // pairing, start tokens
   ...((await exists(RELAY)) ? [{ type: 'service', name: 'PUSH', service: RELAY }] : []),
   ...Object.entries(vars).filter(([, v]) => v).map(([name, text]) => ({ type: 'plain_text', name, text })),
   ...['API_KEY', 'ORIGIN_SECRET', 'R2_API_TOKEN'].filter((n) => secrets[n]).map((name) => ({ type: 'secret_text', name, text: secrets[name] })),
