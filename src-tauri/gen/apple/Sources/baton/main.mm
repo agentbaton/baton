@@ -283,6 +283,7 @@ static NSString *baton_system_languages_script(void) {
 // one that grows after it appears (some third-party keyboards) needs it centred again.
 static BOOL _baton_composer_focused = NO;
 static CGFloat _baton_composer_center = 0, _baton_composer_bottom = 0; // New Session: fractions of the page height
+static CGFloat _baton_composer_width = 0; // measured at this width; after a rotation WebKit alone places it
 @interface BatonComposerHandler : NSObject <WKScriptMessageHandler>
 @end
 
@@ -293,6 +294,7 @@ static CGFloat _baton_composer_center = 0, _baton_composer_bottom = 0; // New Se
     _baton_composer_focused = place || [message.body isEqual:@YES];
     _baton_composer_center = [place.firstObject doubleValue];
     _baton_composer_bottom = [place.lastObject doubleValue];
+    _baton_composer_width = message.webView.bounds.size.width;
 }
 @end
 
@@ -304,6 +306,7 @@ static void baton_follow_keyboard(NSNotification *note, WKWebView *wv) {
     UIScrollView *sv = wv.scrollView;
     CGFloat overlap = CGRectGetMaxY(wv.bounds) - CGRectGetMinY(end), pan = overlap;
     if (_baton_composer_center > 0) {
+        if (wv.bounds.size.width != _baton_composer_width) return;
         CGFloat height = wv.bounds.size.height, visible = height - overlap;
         if (_baton_composer_bottom * height <= visible) return; // not covered
         pan = MIN(overlap, _baton_composer_center * height - visible / 2);
@@ -879,8 +882,8 @@ static NSArray *baton_window_regions(UIWindow *window) {
 @implementation BatonPageLoadObserver
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
                         change:(NSDictionary *)change context:(void *)context {
-    // A new document starts without a split layout until it reports one (batonSplit).
-    if ([(WKWebView *)object isLoading]) _baton_split = NO;
+    // A new document starts without a split layout or a focused composer until it reports one.
+    if ([(WKWebView *)object isLoading]) _baton_split = _baton_composer_focused = NO;
     else baton_request_viewport_refresh();
 }
 @end

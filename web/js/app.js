@@ -2386,7 +2386,7 @@ async function loadMessages(sessionId, preview, options) {
   var content = document.getElementById('content');
   // New Session keeps the bar inside #content: replacing it would delete the bar (a push opened from there).
   var bar = document.getElementById('input-bar');
-  if (bar && bar.parentElement !== document.body) document.body.appendChild(bar);
+  if (bar && bar.parentElement !== document.body) { document.getElementById('msg-input')?.blur(); document.body.appendChild(bar); }
   content.innerHTML = skeletonMessages();
   showInputBar(true);
   saveNav(); // before the await: a stale-chunk reload must come back to this Session
