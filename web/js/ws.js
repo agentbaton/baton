@@ -312,8 +312,16 @@ if (window.visualViewport && _isMobile) {
       }, 700);
     };
     var composerFocus = function (focused) {
-      var dock = focused && !document.body.classList.contains('new-session'); // New Session: WebKit centres it
-      window.webkit?.messageHandlers?.batonComposer?.postMessage(dock); // main.mm: rises with the keyboard
+      var centred = focused && document.body.classList.contains('new-session');
+      var dock = focused && !centred;
+      var place = dock;
+      if (centred) {
+        // New Session: the composer's centre and bottom in the unpanned page, as fractions of its height.
+        var page = document.body.getBoundingClientRect(), input = messageInput.getBoundingClientRect();
+        var pill = document.getElementById('input-bar').getBoundingClientRect();
+        place = [((input.top + input.bottom) / 2 - page.top) / _vpBaseHeight, (pill.bottom - page.top) / _vpBaseHeight];
+      }
+      window.webkit?.messageHandlers?.batonComposer?.postMessage(place); // main.mm: rises with the keyboard
       dockComposer(dock && !_split);
     };
     messageInput.addEventListener('focus', function () {
