@@ -2,7 +2,8 @@
 // own sockets (WebSocket Hibernation API), so frames can never cross accounts (docs/v2-cloudflare-design.md).
 import { DurableObject } from 'cloudflare:workers';
 import { validateAlert } from '../core/notifications.mjs';
-import { nowInt, randomHex } from '../core/util.mjs';
+import { COLLECT_SECONDS } from '../core/accounts.mjs';
+import { compareDigest, nowInt, randomHex, sha256 } from '../core/util.mjs';
 import { MAX_FRAME_BYTES, bridgesFull, leastActive, limits, refuse, server, toResponse } from './ports.mjs';
 import { createCredentials, storageInfo } from './r2.mjs';
 import { createItems, createTable, serve } from './store.mjs';
@@ -297,10 +298,12 @@ export class AccountObject extends DurableObject {
 }
 
 // Pairing codes, recovery index, token index, start tokens and rate counters; 16 shards by key.
+// A computer waiting to be paired holds a hibernated socket here (tag: its code's row key), so waiting costs nothing.
 export class IndexObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.store = serve(createItems(ctx.storage.sql), (fn) => ctx.storage.transactionSync(fn));
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"action":"realtime_ping"}', '{"action":"realtime_pong"}'));
     // Once: earlier versions kept per-address rate rows (RATE#<scope>#<ip>) and pairing codes' location (edge).
     ctx.blockConcurrencyWhile(async () => {
       if (await ctx.storage.get('no-addresses')) return;
@@ -311,6 +314,27 @@ export class IndexObject extends DurableObject {
   }
 
   op(name, params) {
-    return this.store(name, params);
+    const reply = this.store(name, params);
+    const row = reply.result?.Attributes; // pairApprove asks for ALL_NEW
+    if (row?.pk.startsWith('PAIR#') && row.accountId && !row.collected) for (const ws of this.ctx.getWebSockets(row.pk)) send(ws, { action: 'approved' });
+    return reply;
   }
+
+  // The Worker's /api/pair/wait upgrade. Only a wake-up is sent: the computer then collects its token with POST /api/pair/wait.
+  async fetch(request) {
+    const pk = request.headers.get('x-pair-key');
+    const pollHash = await sha256(request.headers.get('x-pair-poll') ?? '');
+    const row = this.store('getItem', { Key: { pk, sk: '-' } }).result.Item; // no await from here: an approval cannot fall in between
+    if (row?.kind !== 'bridge' || row.collected || row.ttl + (row.accountId ? COLLECT_SECONDS : 0) <= nowInt()
+      || !compareDigest(row.pollHash ?? '', pollHash)) return refuse(4404, 'expired');
+    for (const old of this.ctx.getWebSockets(pk)) { try { old.close(1000, 'replaced'); } catch {} }
+    const [client, socket] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(socket, [pk]);
+    if (row.accountId) send(socket, { action: 'approved' });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage() {}
+
+  webSocketClose(ws) { try { ws.close(1000, 'closed'); } catch {} }
 }

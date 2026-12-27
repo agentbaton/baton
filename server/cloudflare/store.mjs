@@ -174,6 +174,8 @@ export function home(pk, sk = '') {
   return ['index', hashed ? hashed[2] : hexDigit(pk)];
 }
 
+export const indexObject = (env, pk) => env.INDEX.get(env.INDEX.idFromName(`index:${home(pk)[1]}`));
+
 // The `table` port: { getItem, putItem, updateItem, deleteItem, query, transactWriteItems }. `self` is the
 // calling object ({ kind, name, call }) so its own keys need no RPC.
 export function createTable(env, self = null) {

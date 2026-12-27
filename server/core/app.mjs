@@ -26,7 +26,7 @@ const KINDS = { '/api/auth/start-token': ['key'], '/api/install': ['key', 'bridg
  *   rpcInfo(account, bridges): direct-channel addresses and credentials for /devices,
  *   presign(): the Bridge package URL or null, relayPost(url, body, timeoutSec): one push relay POST,
  *   web?(context): the web app's files, place?(account, hint): creates the account's object near hint, its colo (Cloudflare),
- *   limit?(key): false once a per-address limit is reached (Cloudflare's rate limiter; without it, RATE# rows),
+ *   limit?(key, max): false once a per-address limit is reached (Cloudflare's rate limiter; without it, RATE# rows),
  * }
  */
 export function createServer(ports) {
@@ -141,12 +141,14 @@ export function createServer(ports) {
       return { token, expiresIn: LINK_SECONDS };
     } },
     // Outside /api/, so API Gateway does not require the key; the token stands in for it.
-    { method: 'POST', path: '/auth/exchange-token', body: [['token', { required: true }]], handler: async ({ body }) => {
+    { method: 'POST', path: '/auth/exchange-token', body: [['token', { required: true }]], handler: async ({ body, ...request }) => {
+      await accounts.perIp('exchange', request, 60);
       const key = await redeemToken(body.token);
       return key ? { apiKey: key } : json({ error: 'invalid or expired' }, 401);
     } },
     { method: 'GET', path: '/auth/install', query: [['t', { default: '' }], ['name', { default: null }], ['platform', { default: '' }]],
       handler: async (context) => {
+        await accounts.perIp('exchange', context, 60);
         const key = await redeemToken(context.query.t);
         if (!key) return text("echo 'Install command expired. Copy a new one from Baton Setup.' >&2\nexit 1\n", 403);
         return asText(await script(context, key, context.query), { 'cache-control': 'no-store' });
@@ -162,5 +164,5 @@ export function createServer(ports) {
 
   const handle = createHttp({ routes, authenticate, web: ports.web, onError: (error) => log(error.stack || String(error)),
     keyUnavailable: (error) => error instanceof KeyUnavailable });
-  return { handle };
+  return { handle, perIp: accounts.perIp };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import WebSocket from 'ws';
-import { KEY, WS, api, deleteAccount, devices, joinComputer, newAccount, skip } from '../contract/client.mjs';
+import { KEY, WS, api, approve, deleteAccount, devices, finish, joinComputer, newAccount, skip, startComputer } from '../contract/client.mjs';
 
 const off = skip || (!WS && 'BATON_WS is unset');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -131,4 +131,23 @@ test('a silent App is swept at the next frame after 75 s and its Bridges get pee
   console.log(`swept after ${Math.round((Date.now() - start) / 1000)} s`);
   closeAll(bridge);
   await deleteAccount(a.token);
+});
+
+test('a waiting computer is told of the approval, also on a socket opened after it; a wrong secret is refused', { skip: off }, async () => {
+  const app = await newAccount('ct-push');
+  const start = await startComputer('ct-push-pc');
+  const wait = (poll) => new Promise((resolve) => {
+    const ws = new WebSocket(WS.replace(/\/ws$/, '/api/pair/wait'), { headers: { 'x-pair-code': start.code, 'x-pair-poll': poll } });
+    ws.on('message', (data) => { resolve(JSON.parse(data).action); ws.terminate(); });
+    ws.on('close', resolve);
+  });
+  assert.equal(await wait('wrong'), 4404);
+  const waiting = wait(start.poll);
+  await sleep(1500);
+  await approve(app.token, app.k, start);
+  assert.equal(await waiting, 'approved');
+  assert.equal(await wait(start.poll), 'approved');
+  assert.ok((await finish(start)).token);
+  assert.equal(await wait(start.poll), 4404);
+  await deleteAccount(app.token);
 });

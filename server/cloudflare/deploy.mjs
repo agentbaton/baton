@@ -139,13 +139,13 @@ async function relayDomain() {
   console.log(`relay domain: ${RELAY_HOST} -> ${RELAY_IPS.join(', ')}`);
 }
 
-// One rule for the API host (the Free plan allows one per zone): over 200 requests in 10 s from one IP → 429 for 10 s.
+// One rule for the API host (the Free plan allows one per zone): over 60 requests in 10 s from one IP → 429 for 10 s.
 // WebSocket frames are no requests; only upgrades count.
 async function rateLimit() {
   await zoneRule('http_ratelimit', { ref: `baton_${API_HOST.replace(/\W/g, '_')}`, description: `Baton API ${API_HOST}`,
     expression: `(http.host eq "${API_HOST}")`, action: 'block',
     action_parameters: { response: { status_code: 429, content_type: 'application/json', content: '{"error":"rate_limited"}' } },
-    ratelimit: { characteristics: ['cf.colo.id', 'ip.src'], period: 10, requests_per_period: 200, mitigation_timeout: 10 } });
+    ratelimit: { characteristics: ['cf.colo.id', 'ip.src'], period: 10, requests_per_period: 60, mitigation_timeout: 10 } });
   console.log(`rate limit: ${API_HOST}`);
 }
 
@@ -284,6 +284,7 @@ const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name:
   { type: 'durable_object_namespace', name: 'INDEX', class_name: 'IndexObject' },
   // Per-address limits of sign-in and pairing (accounts.mjs perIp), counted per Cloudflare location; no rows.
   { type: 'ratelimit', name: 'RATE_LIMIT', namespace_id: flags['rate-limit-namespace'], simple: { limit: 3, period: 60 } }, // a sign-in through the relay may take 3 (placement retries)
+  { type: 'ratelimit', name: 'RATE_LIMIT_10', namespace_id: String(Number(flags['rate-limit-namespace']) + 100), simple: { limit: 10, period: 60 } }, // pairing, start tokens, bad credentials
   ...((await exists(RELAY)) ? [{ type: 'service', name: 'PUSH', service: RELAY }] : []),
   ...Object.entries(vars).filter(([, v]) => v).map(([name, text]) => ({ type: 'plain_text', name, text })),
   ...['API_KEY', 'ORIGIN_SECRET', 'R2_API_TOKEN'].filter((n) => secrets[n]).map((name) => ({ type: 'secret_text', name, text: secrets[name] })),

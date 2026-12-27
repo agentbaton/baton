@@ -33,7 +33,9 @@ test('two accounts pair, remove devices, recover and delete apart', { skip }, as
   const start = await startComputer('ct-mac');
   await api('/api/pair/start', { deviceName: 'ct-mac', code: start.code }, { status: 409 });
   await api('/api/pair/wait', { code: start.code, poll: code() }, { status: 404 });
-  assert.deepEqual(await api('/api/pair/wait', { code: start.code, poll: start.poll }), { pending: true });
+  // Cloudflare tells the computer over a socket (test/cloudflare); a POST before the approval is not answered.
+  if (start.push) await api('/api/pair/wait', { code: start.code, poll: start.poll }, { status: 404 });
+  else assert.deepEqual(await api('/api/pair/wait', { code: start.code, poll: start.poll }), { pending: true });
   assert.deepEqual(await approve(a.token, a.k, start), { deviceName: 'ct-mac' });
   assert.deepEqual(await approve(b.token, b.k, start, 409), { detail: 'This computer is already added to an account.' });
   const mac = await finish(start);

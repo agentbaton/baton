@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import fs from 'fs';
 import { createInterface } from 'readline/promises';
 import qrcode from 'qrcode-terminal';
+import WebSocket from 'ws';
 import { BRIDGE_HOME, CONFIG_PATH, bridgeCommand, saveConfig } from './config.mjs';
 import { deviceNameTag, fingerprint, openPair, pairCode, recoveryOf, sealPair } from './e2ee-node.mjs';
 import { pickEntry, vouched } from './entry.mjs';
@@ -42,29 +43,64 @@ function show(print, url) {
   print(`Start URL: ${url}`);
 }
 
-// Resolves with the config to save once an App approved this computer; a new code every 12 hours.
+// One socket on which the server says that an App approved the code: 'approved', 'expired', a refused upgrade's status, or 'closed'.
+const listen = (base, { code, poll }, end) => new Promise((resolve) => {
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/pair/wait`, { handshakeTimeout: 15_000,
+    headers: { 'x-pair-code': code, 'x-pair-poll': poll, ...(vouched.token ? { 'x-baton-ip': vouched.token } : {}) } });
+  let heard = true;
+  const timer = setInterval(() => {
+    if (!heard || Date.now() > end) return ws.terminate(); // a dead network may never close it
+    heard = false;
+    ws.send('{"action":"realtime_ping"}');
+  }, 25_000);
+  const done = (result) => { clearInterval(timer); resolve(result); ws.terminate(); };
+  ws.on('message', (data) => { heard = true; if (String(data).includes('"approved"')) done('approved'); });
+  ws.on('unexpected-response', (_request, response) => done(response.statusCode));
+  ws.on('close', (code) => done(code === 4404 ? 'expired' : 'closed'));
+  ws.on('error', () => {}); // close follows
+});
+
+// Waits on that socket, reconnecting (a new one hears of an approval made meanwhile); false once the code expired.
+async function approval(config, pair, end, sleep) {
+  let base = config.entry || config.server;
+  for (let delay = 1000; Date.now() < end; delay = Math.min(delay * 2, 30_000)) {
+    const since = Date.now();
+    const result = await listen(base, pair, end);
+    if (result === 'approved' || result === 'expired') return result === 'approved';
+    if (result === 429) base = config.server; // as call(): the relay's shared address may be over the limit
+    if (Date.now() - since > 60_000) delay = 1000;
+    await sleep(delay * (0.5 + Math.random() / 2));
+  }
+  return false;
+}
+
+// Resolves with the config to save once an App approved this computer; rejects when the code expires (12 hours). A server with
+// `push` (Cloudflare) tells it of the approval, so an unused code costs nothing; a self-hosted AWS one is asked.
 export async function join(config, { print = console.log, sleep = pause, fetchImpl = fetch } = {}) {
   // The account is placed near this computer's entry. The host name stays the display name, sealed (ws.mjs).
   config = { ...config, entry: await pickEntry(config.server, fetchImpl),
     deviceDisplayName: [...(config.deviceDisplayName || config.deviceName || '')].slice(0, 64).join(''), deviceName: `pc-${randomBytes(4).toString('hex')}` };
-  for (;;) {
-    const t = randomBytes(16);
-    const { code, poll, expiresIn, web } = await call(config, '/api/pair/start', { deviceName: config.deviceName, code: pairCode(t) }, fetchImpl);
-    print('\nScan with the Baton app on your phone to add this computer:');
-    show(print, link('j', t, web, config.server, config.deviceDisplayName));
-    // Polled until the server calls the code expired (RFC 8628), not by this clock: an approval made at the end is collected.
-    for (const end = Date.now() + (expiresIn + 120) * 1000; Date.now() < end; await sleep(2000)) {
-      const reply = await call(config, '/api/pair/wait', { code, poll }, fetchImpl).catch((error) => (error.status === 404 ? null : { pending: true }));
-      if (!reply) break;
-      if (reply.pending) continue;
-      const k = openPair(t, reply.sealed, code);
-      // The server names the account's current key (`head`, a fingerprint): K must be that key.
-      if (k?.length !== 32 || (reply.head && fingerprint(k) !== reply.head)) throw new Error('the key received is not the account\'s; not joining');
-      // An App names itself; a computer that approved for one is known by its random ID only.
-      print(/^pc-[0-9a-f]{8}$/.test(reply.approvedBy ?? '') ? 'Joined' : `Joined, approved by ${reply.approvedBy}`);
-      return { ...config, apiKey: reply.token, accountKey: k.toString('base64'), accountKeyAt: Date.now(), accounts: true };
-    }
+  const t = randomBytes(16);
+  const { code, poll, expiresIn, web, push } = await call(config, '/api/pair/start', { deviceName: config.deviceName, code: pairCode(t) }, fetchImpl);
+  print('\nScan with the Baton app on your phone to add this computer:');
+  show(print, link('j', t, web, config.server, config.deviceDisplayName));
+  const expired = new Error('This code has expired. Run the same command again for a new one.');
+  // Until the server calls the code expired (RFC 8628), not by this clock: an approval made at the end is collected.
+  const start = Date.now(), end = start + (expiresIn + 120) * 1000;
+  if (push && !(await approval(config, { code, poll }, end, sleep))) throw expired;
+  for (; Date.now() < end; await sleep(!push && Date.now() - start > 600_000 ? 10_000 : 2000)) {
+    // Approved but refused (409: the account has no room) is final; anything else is asked again.
+    const reply = await call(config, '/api/pair/wait', { code, poll }, fetchImpl)
+      .catch((error) => { if (error.status === 404) throw expired; if (error.status === 409) throw error; return { pending: true }; });
+    if (reply.pending) continue;
+    const k = openPair(t, reply.sealed, code);
+    // The server names the account's current key (`head`, a fingerprint): K must be that key.
+    if (k?.length !== 32 || (reply.head && fingerprint(k) !== reply.head)) throw new Error('the key received is not the account\'s; not joining');
+    // An App names itself; a computer that approved for one is known by its random ID only.
+    print(/^pc-[0-9a-f]{8}$/.test(reply.approvedBy ?? '') ? 'Joined' : `Joined, approved by ${reply.approvedBy}`);
+    return { ...config, apiKey: reply.token, accountKey: k.toString('base64'), accountKeyAt: Date.now(), accounts: true };
   }
+  throw expired;
 }
 
 // A link that adds new Apps to this computer's account until it expires (`pair`, the App's `pair_invite`).
