@@ -488,7 +488,7 @@ test('a cached PDF shown by the browser viewer gets a fresh URL, after a PDF.js 
   // Just enough IndexedDB for one cache hit.
   const request = result => { const r = { result }; queueMicrotask(() => r.onsuccess()); return r; };
   const files = { get: id => request(id.endsWith(pdfKey) ? { name: 'locked.pdf', data: new Blob(['%PDF']) } : undefined), put() {} };
-  globalThis.indexedDB = { open: () => request({ transaction: () => ({ objectStore: () => files }) }) };
+  globalThis.indexedDB = { deleteDatabase() {}, open: () => request({ transaction: () => ({ objectStore: () => files }) }) };
   globalThis.fetch = async () => { throw new Error('No password given'); };
   try {
     for (const pdfJs of [true, false]) {
