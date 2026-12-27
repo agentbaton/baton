@@ -49,6 +49,19 @@ test('relay: the Bridge joins on its control socket, frames go unsigned both way
   app.close();
 });
 
+test('a failed read of K is tried again, and the late K is announced', async () => {
+  const { notifyKey, resetDirectTransport } = await import('../../web/js/v2/direct-transport.js');
+  let announced = 0;
+  globalThis.dispatchEvent = () => { announced++; };
+  resetDirectTransport();
+  state.SERVER = 'https://late.example';
+  assert.equal(await notifyKey(), '');
+  await saveAccountKey(state.SERVER, randomBytes(32));
+  assert.equal((await notifyKey()).length, 44);
+  await notifyKey();
+  assert.equal(announced, 1);
+});
+
 test('relay sizes: preview chunks and acks follow maxFrameBytes; R2 URLs are path-style on its endpoint', async () => {
   const { previewSizes } = await import('../../bridge/preview-protocol.mjs');
   const { presign } = await import('../../bridge/transfer-store.mjs');

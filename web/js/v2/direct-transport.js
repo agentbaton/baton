@@ -72,6 +72,7 @@ let routesKnown = false;      // true once /devices answered since the socket la
 let devicesInflight = null;
 let keys = null;              // appKeys(K): every frame but `account_key` is sealed (e2ee.mjs)
 let keysLoaded = null;
+let keysMissed = false;        // the last read found no K: a read can fail (IndexedDB), so the next caller reads again
 let migrating = null;
 let migratedAt = -Infinity;
 let handedK = null;           // K this page created or took: handed over again, never replaced by a new one
@@ -512,7 +513,12 @@ export async function notifyKey() {
 }
 
 function accountKeys() {
-  keysLoaded ||= loadAccountKey(state.SERVER).then(async (saved) => { if (saved?.key && !keys) keys = await appKeys(saved.key, saved.at); });
+  keysLoaded ||= loadAccountKey(state.SERVER).then(async (saved) => {
+    if (saved?.key && !keys) keys = await appKeys(saved.key, saved.at);
+    if (keys && keysMissed) window.dispatchEvent?.(new Event('baton-account-key'));
+    keysMissed = !keys;
+    if (keysMissed) keysLoaded = null;
+  });
   return keysLoaded;
 }
 
@@ -769,6 +775,7 @@ export function resetDirectTransport() {
   lastId = replacedId = '';
   rpc = null;
   keys = keysLoaded = handedK = null;
+  keysMissed = false;
   routesKnown = false;
   restored = true;
   dataUrl = '';
