@@ -206,6 +206,9 @@ async function bucket() {
   await cf('PUT', `/r2/buckets/${flags.bucket}/lifecycle`, { rules: [{ id: 'transfers-1-hour', enabled: true, conditions: { prefix: 't/' },
     deleteObjectsTransition: { condition: { type: 'Age', maxAge: 3600 } },
     abortMultipartUploadsTransition: { condition: { type: 'Age', maxAge: 86400 } } }] });
+  // The parent key may belong to another bucket: stop here, not with every transfer failing.
+  if (secrets.R2_API_TOKEN) await cf('POST', '/r2/temp-access-credentials', { bucket: flags.bucket, parentAccessKeyId: secrets.R2_PARENT_KEY_ID,
+    permission: 'object-read-only', ttlSeconds: 900, prefixes: ['t/deploy-check/'] }, { auth: secrets.R2_API_TOKEN });
 }
 
 // $BATON_SIGNING_KEY or ~/.baton-signing/<name>.pem signs here; without one, sign-bridge.yml does once its environment
