@@ -15,7 +15,11 @@ const modules = new Map();
 // Replaceable in tests, where the CDN is not reachable. The companion entry imports the viewer package
 // by name, which only jsDelivr's +esm build resolves; its worker module and WASM are passed explicitly.
 export const ooxml = {
-  load: kind => importLib('@silurus/ooxml', OOXML_VERSION, `dist/${kind}.mjs`),
+  load: kind => {
+    // The viewer asks for its parser only once it has the file; this puts it in the browser's cache by then.
+    libUrl('@silurus/ooxml', OOXML_VERSION, `dist/${kind}_parser_bg.wasm`).then(url => fetch(url)).then(r => r.arrayBuffer()).catch(() => {});
+    return importLib('@silurus/ooxml', OOXML_VERSION, `dist/${kind}.mjs`);
+  },
   loadLegacy: format => import(/* @vite-ignore */ LEGACY_CDN + format + '.mjs/+esm'),
 };
 
@@ -25,11 +29,7 @@ export function officeKind(name) {
 
 async function loadModules(kind) {
   const target = LEGACY[kind];
-  if (!target) {
-    // The viewer asks for its parser only once it has the file; this puts it in the browser's cache by then.
-    libUrl('@silurus/ooxml', OOXML_VERSION, `dist/${kind}_parser_bg.wasm`).then(url => fetch(url)).then(r => r.arrayBuffer()).catch(() => {});
-    return { mod: await ooxml.load(kind), options: {} };
-  }
+  if (!target) return { mod: await ooxml.load(kind), options: {} };
   const name = kind[0].toUpperCase() + kind.slice(1);
   const [mod, legacy] = await Promise.all([ooxml.load(target), ooxml.loadLegacy(kind)]);
   const source = legacy['createLegacy' + name]({
