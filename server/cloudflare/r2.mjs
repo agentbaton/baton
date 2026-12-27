@@ -20,7 +20,8 @@ export function createFiles(env, storage, colo, moved) {
     let region = await storage.get('region');
     if (!region) {
       const code = await colo().catch(() => '');
-      region = Object.keys(REGIONS).find((name) => code && REGIONS[name].includes(code)) || regions[0];
+      if (!code) return `${env.R2_BUCKET}-${regions[0]}`; // the next wake-up looks again
+      region = Object.keys(REGIONS).find((name) => REGIONS[name].includes(code)) || regions[0];
       await storage.put('region', region);
     }
     return `${env.R2_BUCKET}-${regions.includes(region) ? region : regions[0]}`;
@@ -42,7 +43,7 @@ export function createFiles(env, storage, colo, moved) {
     if (!result?.accessKeyId) throw new Error(`R2 credentials not issued (${reply.status})`);
     const value = { accessKeyId: result.accessKeyId, secretAccessKey: result.secretAccessKey, sessionToken: result.sessionToken,
       expiresAt: Math.floor(issuedAt + LIFETIME - 30) };
-    await storage.put('r2', { accountId, bucket, ...value });
+    await storage.put('files', { accountId, bucket, ...value });
     return value;
   }
 
@@ -50,8 +51,8 @@ export function createFiles(env, storage, colo, moved) {
   async function credentials(accountId) {
     const bucket = (await info(accountId))?.bucket;
     if (!bucket) return null;
-    const cached = await storage.get('r2');
-    const move = cached && cached.bucket !== bucket;
+    const cached = await storage.get('files'); // not 'r2': versions before regions read that whatever its bucket
+    const move = cached?.bucket !== bucket;
     const now = Date.now() / 1000;
     const usable = cached?.accountId === accountId && cached.bucket === bucket && cached.expiresAt > now;
     if (usable && cached.expiresAt - now > REFRESH_BEFORE) return strip(cached);

@@ -10,6 +10,7 @@ test('an account keeps the bucket of its first region; an unknown place and a si
   const regions = { R2_REGIONS: 'apac,enam,weur' };
   for (const [colo, name] of [['IAD', 'enam'], ['SEA', 'enam'], ['FRA', 'weur'], ['NRT', 'apac'], ['', 'apac'], ['ZZZ', 'apac']]) assert.equal(await bucket(regions, colo), `files-${name}`);
   const storage = map();
+  await bucket(regions, '', storage); // not kept
   await bucket(regions, 'IAD', storage);
   assert.equal(await bucket(regions, 'NRT', storage), 'files-enam');
   assert.equal(await bucket({ R2_REGIONS: 'apac,weur' }, 'NRT', storage), 'files-apac');

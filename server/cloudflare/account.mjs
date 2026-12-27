@@ -55,7 +55,7 @@ export class AccountObject extends DurableObject {
     const out = await this.core(account).handle(request, { path, clientIp: request.headers.get('cf-connecting-ip') ?? '', scheme: 'https' });
     // A deleted account's rows are gone (core); its object's own keys (the cap's block, the day's use, cached R2 credentials) go too.
     if (path === '/api/account/delete' && out.status === 200) {
-      await this.ctx.storage.delete(['cap', 'day', 'r2', 'region']);
+      await this.ctx.storage.delete(['cap', 'day', 'r2', 'files', 'region']);
       this.cap = 0;
     } else if (out.status !== 401) this.spend(COST.request);
     return toResponse(out, request.method);
