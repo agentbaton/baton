@@ -4,7 +4,7 @@
 import { PUBLIC } from '../core/app.mjs';
 import { TOKEN } from '../core/auth.mjs';
 import { compareDigest, sha256 } from '../core/util.mjs';
-import { refuse, server, toResponse } from './ports.mjs';
+import { answer, refuse, server, toResponse } from './ports.mjs';
 import { createTable, indexObject } from './store.mjs';
 
 export { AccountObject, IndexObject } from './account.mjs';
@@ -24,6 +24,18 @@ let publicServer;
 function accountOf(credential, env) {
   if (credential.startsWith('bt_')) return TOKEN.exec(credential)?.[1] ?? null;
   return env.API_KEY && env.ACCOUNT_ID && credential && compareDigest(credential, env.API_KEY) ? env.ACCOUNT_ID : null;
+}
+
+const MAX_BODY = 65_536;
+// Read here, not by the object (ports.mjs refusal); null past MAX_BODY.
+async function readBody(stream) {
+  const parts = [];
+  let size = 0;
+  for await (const part of stream) {
+    if ((size += part.length) > MAX_BODY) return null;
+    parts.push(part);
+  }
+  return new Blob(parts).arrayBuffer();
 }
 
 const tooMany = () => Response.json({ error: 'rate_limited' }, { status: 429 });
@@ -73,7 +85,7 @@ export default {
       if (await publicServer.perIp('waiting', { headers, clientIp: ip }, 10).catch(() => true)) return tooMany();
       const pk = `PAIR#${await sha256(headers.get('x-pair-code') ?? '')}`;
       headers.set('x-pair-key', pk);
-      return indexObject(env, pk).fetch(new Request(url, { headers }));
+      return answer(await indexObject(env, pk).fetch(new Request(url, { headers })));
     }
 
     let account;
@@ -86,8 +98,10 @@ export default {
       account = accountOf(headers.get('x-api-key') ?? '', env);
     }
     if (account) headers.set('x-baton-account', account);
-    const forwarded = new Request(url, { method: request.method, headers, body: request.body });
-    if (account) return env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded);
+    const body = request.body ? await readBody(request.body) : undefined;
+    if (body === null) return new Response('Payload Too Large', { status: 413, headers: { 'access-control-allow-origin': '*' } });
+    const forwarded = new Request(url, { method: request.method, headers, body });
+    if (account) return answer(await env.ACCOUNT.get(env.ACCOUNT.idFromName(account)).fetch(forwarded));
     return toResponse(await publicServer.handle(forwarded, { path, clientIp: ip, scheme: 'https' }), request.method);
   },
 };

@@ -29,6 +29,7 @@ const Alert = [
 ];
 const EVENT_ID = /^EVENT#\d{16}#[a-f0-9]{64}$/;
 const CURSOR = /^EVENT#\d{16}#([a-f0-9]{64}|~)$/;
+const MAX_DEVICES = 20; // iPhones and iPads per account
 const eventKey = (ms) => `EVENT#${String(Math.floor(ms)).padStart(16, '0')}`;
 // Fits the relay's 4096 B APNs payload with its placeholder and ID.
 const ALERT_PUSH_BYTES = 3800;
@@ -90,6 +91,10 @@ export function createNotifications({ env, table, relayPost, log, random = Math.
     const key = pushKey(body, auth.accountId), now = Math.floor(Date.now() / 1000);
     const row = (await table.getItem({ Key: key })).Item;
     if (row?.tokenHash === (auth.tokenHash ?? '') && Math.trunc(row.ttl ?? 0) > now + 29 * 86400) return { ok: true };
+    if (!row && env.OPEN_REGISTRATION === 'true') { // the ones unused for longest make room (each launch renews its own)
+      const rows = (await table.query({ KeyConditionExpression: '#pk = :pk', ExpressionAttributeNames: { '#pk': 'pk' }, ExpressionAttributeValues: { ':pk': key.pk } })).Items;
+      for (const old of rows.sort((a, b) => b.ttl - a.ttl).slice(MAX_DEVICES - 1)) await table.deleteItem({ Key: { pk: old.pk, sk: old.sk } });
+    }
     await table.putItem({ Item: { ...key, tokenHash: auth.tokenHash ?? '', ttl: now + 30 * 86400 } });
     return { ok: true };
   }

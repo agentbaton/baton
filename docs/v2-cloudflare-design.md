@@ -64,7 +64,15 @@ request) and requests; idle hibernated sockets and auto-answered pings cost noth
   once a minute) is closed with 4429 `too_many_apps`; the page shows a Reconnect banner and reconnects when shown
   again. A 6th distinct Bridge is closed with 4429 `too_many_bridges` and retries every 10 minutes; the same device
   still replaces its old socket. `monthly_limit` uses the same code (no App reconnect until restart).
-- **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host:
+- **Daily use per account** (`MAX_DAY` = 600,000 incoming frames ≈ 30,000 billed requests; `account.mjs` `spend`): every frame
+  counts 1, a REST request 60, a connection 20, a Bridge join or alert 100, a public route's call 20. Past it the object is aborted (a client that ignores a
+  close would keep sending billed frames) and the account answers 4429 `daily_limit` until 00:00 UTC, without storage credentials.
+  `monthlyLimit(0)` lifts it. The first counter to use up a small deployment is still the sum of many accounts or addresses. Also at most 10 signed-in Apps and 20 push devices per account.
+- **Refusals never hold an object**: the Worker reads bodies (≤ 64 KB) and accepts the sockets it refuses itself; an object woken by
+  a made-up account ID writes nothing.
+- **Before the Worker** (requests there are not counted): the web host and the install routes are `<name>-web`, a Worker of static
+  files only; a WAF custom rule (`apiRule`) refuses anything on the API hosts but the clients' routes.
+- **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host, not the relay's (its users share an address) (`--rate-limit-hosts` adds others):
   over 60 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
   Every route that needs no credential and reaches an object is also limited per address, per minute and Cloudflare location:
   register and recover 3 (`RATE_LIMIT`, `--rate-limit-namespace`), pair/start, claim, wait (its socket and its POST each) and

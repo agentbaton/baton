@@ -956,6 +956,7 @@ function connect() {
     }
     if (code === 4429) {
       console.log(`[ws] ${reason?.toString() === 'monthly_limit' ? "this account's monthly usage limit has been reached (it resets on the 1st)"
+        : reason?.toString() === 'daily_limit' ? "this account's daily usage limit has been reached (it resets at 00:00 UTC)"
         : 'at most 5 computers can be online at once for this account'}; retrying in 10 minutes`);
       return scheduleReconnect(LIMIT_RETRY);
     }

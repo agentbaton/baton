@@ -751,6 +751,7 @@ export default {
   'home.time.now': 'now',
   'home.viewAll': 'View all',
 
+  'limit.daily': 'Today\'s usage limit has been reached; it resets at {time}',
   'limit.disconnected': 'Disconnected by the server',
   'limit.monthly': 'This month\'s usage limit has been reached; it resets on the 1st',
   'limit.reconnect': 'Reconnect',
