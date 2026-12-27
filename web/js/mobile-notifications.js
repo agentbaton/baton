@@ -167,10 +167,12 @@ async function initialize() {
   // load (also after updating) asks once; later only the switch asks.
   const prompt = !localStorage.getItem(ASKED);
   localStorage.setItem(ASKED, '1');
+  // The phone opens sealed alerts with K's alert key: hand it over again once K arrives or could be read.
+  window.addEventListener('baton-account-key', handOverKey);
   await apply(prompt);
-  // The phone opens sealed alerts with K's alert key: hand it over again once K arrives.
-  window.addEventListener('baton-account-key', () => { void apply(false).catch(() => {}); });
 }
+
+const handOverKey = () => { void apply(false).catch(() => {}); };
 
 export function initMobileNotifications() {
   initialization ||= initialize().catch(error => {
