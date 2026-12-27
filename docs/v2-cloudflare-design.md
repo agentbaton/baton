@@ -72,7 +72,7 @@ request) and requests; idle hibernated sockets and auto-answered pings cost noth
   a made-up account ID writes nothing.
 - **Before the Worker** (requests there are not counted): the web host and the install routes are `<name>-web`, a Worker of static
   files only; a WAF custom rule (`apiRule`) refuses anything on the API hosts but the clients' routes.
-- **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API hosts (`--rate-limit-hosts` adds others):
+- **Rate limit**: `deploy.mjs --rate-limit` adds the zone's one rate-limiting rule (Free plan) for the API host, not the relay's (its users share an address) (`--rate-limit-hosts` adds others):
   over 60 requests per 10 s from one IP → 429 `{"error":"rate_limited"}` for 10 s. A WebSocket counts once (its upgrade), not per frame.
   Every route that needs no credential and reaches an object is also limited per address, per minute and Cloudflare location:
   register and recover 3 (`RATE_LIMIT`, `--rate-limit-namespace`), pair/start, claim, wait (its socket and its POST each) and

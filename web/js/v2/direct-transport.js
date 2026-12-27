@@ -51,6 +51,7 @@ let retryTimer = null;
 let lastReconcileAt = 0;
 let retries = 0;              // consecutive drops since the last whoami
 let refused = false;          // the relay closed with 4401/4403: no reconnects
+let dayTimer = null;
 let limited = '';             // the relay closed with 4429: its reason; no reconnects until reconnect()
 let pingTimer = null;
 let tickTimer = null;
@@ -391,6 +392,10 @@ export function connect() {
     if (event?.code === 4429) {
       limited = event.reason || 'too_many_apps';
       showLimit(limited, reconnect);
+      clearTimeout(dayTimer);
+      // A page left open comes back after 00:00 UTC, not all pages at once.
+      if (limited === 'daily_limit') dayTimer = setTimeout(() => { if (document.visibilityState === 'visible') reconnect(); },
+        new Date().setUTCHours(24, 0, 0, 0) - Date.now() + 5000 + Math.random() * 60_000);
       return;
     }
     // A hidden page reconnects only for a request in flight; showing it reconnects. Past the

@@ -35,6 +35,7 @@ const RELAY_HOST = flags['relay-domain'];
 const RELAY_IPS = flags['relay-ips'].split(',').filter(Boolean);
 if (RELAY_HOST && !RELAY_IPS.length) throw new Error('--relay-domain needs --relay-ips');
 const API_HOSTS = [API_HOST, RELAY_HOST].filter(Boolean).map((host) => `"${host}"`).join(' ');
+const API_RULE = `baton_routes_${(API_HOST ?? '').replace(/\W/g, '_')}`;
 const domains = [...new Set([API_HOST, WEB_HOST])];
 if (!API_HOST || [...domains, INSTALL_HOST ?? 'x.y'].some((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) throw new Error('--api-domain (and valid hostnames) required');
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}`;
@@ -149,7 +150,7 @@ async function apiRule() {
   const both = (...paths) => `{${paths.flatMap((p) => [`"${p}"`, `"/v1${p}"`]).join(' ')}}`;
   const [method, uri] = ['http.request.method', 'http.request.uri.path'];
   const rest = `(starts_with(${uri}, "/api/") or starts_with(${uri}, "/v1/api/"))`;
-  await zoneRule('http_request_firewall_custom', { ref: `baton_routes_${API_HOST.replace(/\W/g, '_')}`, description: `Baton API routes ${API_HOST}`, action: 'block',
+  await zoneRule('http_request_firewall_custom', { ref: API_RULE, description: `Baton API routes ${API_HOST}`, action: 'block',
     expression: `(http.host in {${API_HOSTS}} and not (`
       + `(${method} eq "OPTIONS" and ${rest})`
       + ` or (${method} in {"GET" "POST"} and ${rest} and any(http.request.headers["x-api-key"][*] contains "bt_"))`
@@ -158,11 +159,20 @@ async function apiRule() {
       + ` or (${method} eq "POST" and ${uri} in ${both(...[...PUBLIC].filter((p) => p !== '/api/version'))})))` });
 }
 
-// One rule for the API hosts (the Free plan allows one per zone): over 60 requests in 10 s from one IP → 429 for 10 s.
+// A deployment that takes other keys, or serves pages on the API host, must not keep the rule of an earlier one.
+async function dropApiRule() {
+  const zone = `https://api.cloudflare.com/client/v4/zones/${flags.zone}/rulesets`;
+  const entry = await cf('GET', `${zone}/phases/http_request_firewall_custom/entrypoint`, undefined, { ok404: true })
+    .catch((error) => console.log(`API routes rule not checked: ${error.message}`));
+  const old = entry?.rules?.find((r) => r.ref === API_RULE);
+  if (old) await cf('DELETE', `${zone}/${entry.id}/rules/${old.id}`);
+}
+
+// One rule (the Free plan allows one per zone), not for the relay entry: its users share the relay's address, and it limits them itself. Over 60 requests in 10 s from one IP → 429 for 10 s.
 // WebSocket frames are no requests; only upgrades count.
 async function rateLimit() {
   await zoneRule('http_ratelimit', { ref: `baton_${API_HOST.replace(/\W/g, '_')}`, description: `Baton API ${API_HOST}`,
-    expression: `(http.host in {${[API_HOSTS, ...flags['rate-limit-hosts'].split(',').filter(Boolean).map((h) => `"${h}"`)].join(' ')}})`, action: 'block',
+    expression: `(http.host in {${[`"${API_HOST}"`, ...flags['rate-limit-hosts'].split(',').filter(Boolean).map((h) => `"${h}"`)].join(' ')}})`, action: 'block',
     action_parameters: { response: { status_code: 429, content_type: 'application/json', content: '{"error":"rate_limited"}' } },
     ratelimit: { characteristics: ['cf.colo.id', 'ip.src'], period: 10, requests_per_period: 60, mitigation_timeout: 10 } });
   console.log(`rate limit: ${API_HOST}`);
@@ -333,6 +343,7 @@ for (const hostname of domains) await cf('PUT', '/workers/domains', { hostname, 
 if (INSTALL_HOST) await installRoutes();
 // Not with a deployment key (it may look like anything), nor where the API host serves the web app too.
 if (!secrets.API_KEY && WEB !== flags.name) await apiRule();
+else await dropApiRule();
 if (flags['rate-limit']) await rateLimit();
 if (RELAY_HOST) await relayDomain();
 if (flags['zero-rtt']) await cf('PATCH', `https://api.cloudflare.com/client/v4/zones/${flags.zone}/settings/0rtt`, { value: 'on' });

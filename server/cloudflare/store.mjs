@@ -1,6 +1,8 @@
 // The DynamoDB subset server/core uses (server/aws/dynamodb.mjs), over one SQLite table per Durable Object,
 // and the router that sends each key to its object: an account's rows to its AccountObject, the global
 // keys (token index, start tokens, pairing codes, recovery, rate counters) to one of 16 IndexObject shards.
+import { HTTPError } from '../core/util.mjs';
+
 const fail = (code, message = code) => Object.assign(new Error(message), { code });
 
 // ---- Expressions: conditions (attribute_exists, attribute_not_exists, begins_with, = < >, AND/OR) ----
@@ -187,6 +189,7 @@ export const indexObject = (env, pk) => env.INDEX.get(env.INDEX.idFromName(`inde
 
 // The `table` port: { getItem, putItem, updateItem, deleteItem, query, transactWriteItems }. `self` is the
 // calling object ({ kind, name, call }) so its own keys need no RPC.
+export const LIMITED = 'This account has reached its usage limit.';
 export function createTable(env, self = null) {
   const target = ([kind, name]) => {
     if (self && self.kind === kind && self.name === name) return self.call;
@@ -196,6 +199,7 @@ export function createTable(env, self = null) {
   };
   const run = async (where, op, params) => {
     const reply = await target(where)(op, params);
+    if (reply.error === 'AccountLimit') throw new HTTPError(429, LIMITED); // the account's day is used up (account.mjs op)
     if (reply.error) throw fail(reply.error, reply.message);
     return reply.result;
   };

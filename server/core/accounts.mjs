@@ -138,12 +138,14 @@ export function createAccounts({ env, table, auth, devices, sockets, log, place,
     const token = `bt_${account}_${tokenUrlsafe(32)}`; // the account routes the token (Cloudflare)
     name = truncate(name, 64);
     install = install && await sha256(install);
-    if (install) await drop(account, (await tokenRows(account)).filter((row) => row.install === install).map((row) => row.sk.slice(6)));
-    const apps = kind === 'app' && open() ? (await tokenRows(account)).filter((row) => row.kind === 'app') : [];
+    const rows = await tokenRows(account);
+    const mine = install ? rows.filter((row) => row.install === install) : []; // replaced, so never over the limit
+    const apps = kind === 'app' && open() && !mine.length ? rows.filter((row) => row.kind === 'app') : [];
     if (apps.length >= MAX_APPS) {
       if (!recovering) throw new HTTPError(409, `This account is signed in on ${MAX_APPS} devices already; remove some in Settings.`);
       await drop(account, [apps.sort((a, b) => a.createdAt - b.createdAt)[0].sk.slice(6)]); // maybe no device is left to remove one
     }
+    await drop(account, mine.map((row) => row.sk.slice(6)));
     const [index, listed] = tokenKeys(account, await tokenHash(token));
     // Listed first: a token whose index write failed is visible and removable, never a hidden credential.
     await table.putItem({ Item: { ...listed, kind, deviceName: name, install, createdAt: nowInt() } });

@@ -91,7 +91,7 @@ export function createNotifications({ env, table, relayPost, log, random = Math.
     const key = pushKey(body, auth.accountId), now = Math.floor(Date.now() / 1000);
     const row = (await table.getItem({ Key: key })).Item;
     if (row?.tokenHash === (auth.tokenHash ?? '') && Math.trunc(row.ttl ?? 0) > now + 29 * 86400) return { ok: true };
-    if (!row) { // the ones unused for longest make room (each launch renews its own)
+    if (!row && env.OPEN_REGISTRATION === 'true') { // the ones unused for longest make room (each launch renews its own)
       const rows = (await table.query({ KeyConditionExpression: '#pk = :pk', ExpressionAttributeNames: { '#pk': 'pk' }, ExpressionAttributeValues: { ':pk': key.pk } })).Items;
       for (const old of rows.sort((a, b) => b.ttl - a.ttl).slice(MAX_DEVICES - 1)) await table.deleteItem({ Key: { pk: old.pk, sk: old.sk } });
     }

@@ -6,13 +6,14 @@ import { COLLECT_SECONDS } from '../core/accounts.mjs';
 import { compareDigest, nowInt, randomHex, sha256 } from '../core/util.mjs';
 import { MAX_FRAME_BYTES, bridgesFull, leastActive, limits, refusal, server, toResponse } from './ports.mjs';
 import { createCredentials, storageInfo } from './r2.mjs';
-import { createItems, createTable, serve } from './store.mjs';
+import { LIMITED, createItems, createTable, serve } from './store.mjs';
 
 const SILENT_MS = 75_000; // three missed 25 s text pings
 const DAY_MS = 86_400_000;
 // What counts toward an account's day (limits().day), in incoming frames: 20 are billed as one request.
 const COST = { request: 60, op: 20, connect: 20, join: 100, alert: 100 };
-const LEAVING = new Set(['/api/account/delete', '/api/tokens/revoke']); // still answered past the limit
+// Still answered past the limit: an account can always stop what used it up.
+const LEAVING = new Set(['/api/account/delete', '/api/account/recovery', '/api/bridge/delete-device', '/api/notifications/devices/remove', '/api/tokens/revoke']);
 const ACTIVE_MS = 60_000; // an App's last activity is written at most this often
 const encoder = new TextEncoder();
 const send = (ws, data) => { try { ws.send(typeof data === 'string' ? data : JSON.stringify(data)); return true; } catch { return false; } };
@@ -33,7 +34,7 @@ export class AccountObject extends DurableObject {
 
   // From the Worker's public routes (claim, recover).
   op(name, params) {
-    if (this.spend(COST.op)) return { error: 'AccountLimit', message: 'daily limit' };
+    if (this.spend(COST.op)) return { error: 'AccountLimit' };
     return this.store(name, params);
   }
 
@@ -50,7 +51,7 @@ export class AccountObject extends DurableObject {
     await this.sweep();
     if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return this.connect(request, account);
     const path = new URL(request.url).pathname;
-    if (request.method === 'POST' && !LEAVING.has(path) && await this.blocked()) return Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'access-control-allow-origin': '*' } });
+    if (request.method === 'POST' && !LEAVING.has(path) && await this.blocked()) return Response.json({ error: 'rate_limited', detail: LIMITED }, { status: 429, headers: { 'access-control-allow-origin': '*' } });
     const out = await this.core(account).handle(request, { path, clientIp: request.headers.get('cf-connecting-ip') ?? '', scheme: 'https' });
     // A deleted account's rows are gone (core); its object's own keys (the cap's block, the day's use, cached R2 credentials) go too.
     if (path === '/api/account/delete' && out.status === 200) {
