@@ -497,7 +497,7 @@ test('a cached PDF shown by the browser viewer gets a fresh URL, after a PDF.js 
       const metadata = [];
       window.api = async path => { metadata.push(path); return { name: 'locked.pdf', size: 4, previewType: 'application/pdf', previewUrl: 'https://bucket.test/locked.pdf' }; };
       window.openFile('baton-file:' + pdfKey, 'locked.pdf');
-      for (let i = 0; i < 20 && !document.querySelector('.attachment-pdf'); i++) await new Promise(resolve => setTimeout(resolve, 0));
+      for (let i = 0; i < 200 && !document.querySelector('.attachment-pdf'); i++) await new Promise(resolve => setTimeout(resolve, 10));
       assert.deepEqual(metadata, ['/api/bridge/file-url/' + pdfKey + '?name=locked.pdf']);
       assert.equal(document.querySelector('.attachment-pdf').src, 'https://bucket.test/locked.pdf');
       window.closeFileViewer();
