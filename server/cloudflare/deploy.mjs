@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Development deploy of the hosted service through the Cloudflare API (no wrangler). Idempotent.
 //   node server/cloudflare/deploy.mjs --name pr2-baton --bucket pr2-baton-files --api-domain api.agentbaton.app \
-//     [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
+//     [--bucket-regions apac,enam,weur] [--web-domain web.agentbaton.app] [--install-domain agentbaton.app] [--zone <zone id>] [--secrets <json file>]
 //     [--relay] [--skip-build] [--rate-limit [--rate-limit-hosts <host,...>]] [--rate-limit-namespace 1001] [--max-apps 20] [--max-bridges 5] [--max-day 600000] [--relay-domain <host> --relay-ips <ip,...>] [--zero-rtt]
 // The API host serves REST, /ws and the Bridge package. A web host of its own gets the web app from <name>-web, a Worker of
 // static files only, whose requests (missing files too) are free; the install domain's routes /install and /install.ps1 (the
@@ -21,7 +21,7 @@ import { installScript } from '../core/install.mjs';
 import { releaseKeyModule, releaseKeys, sha256, sign, verify } from '../../scripts/sign-bridge.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' },
+const { values: flags } = parseArgs({ options: { name: { type: 'string', default: 'pr2-baton' }, bucket: { type: 'string', default: 'pr2-baton-files' }, 'bucket-regions': { type: 'string', default: '' },
   'api-domain': { type: 'string' }, 'web-domain': { type: 'string' }, 'install-domain': { type: 'string' }, zone: { type: 'string', default: '387d3d961b05753a9bb536e6545f817b' }, secrets: { type: 'string' },
   relay: { type: 'boolean', default: false }, 'skip-build': { type: 'boolean', default: false }, 'rate-limit': { type: 'boolean', default: false },
   'rate-limit-hosts': { type: 'string', default: '' }, 'max-apps': { type: 'string' }, 'max-day': { type: 'string' }, 'max-bridges': { type: 'string' }, 'rate-limit-namespace': { type: 'string', default: '1001' }, 'relay-domain': { type: 'string' },
@@ -36,6 +36,9 @@ const RELAY_IPS = flags['relay-ips'].split(',').filter(Boolean);
 if (RELAY_HOST && !RELAY_IPS.length) throw new Error('--relay-domain needs --relay-ips');
 const API_HOSTS = [API_HOST, RELAY_HOST].filter(Boolean).map((host) => `"${host}"`).join(' ');
 const API_RULE = `baton_routes_${(API_HOST ?? '').replace(/\W/g, '_')}`;
+// --bucket-regions: a bucket `<bucket>-<region>` in each, accounts use the nearest; the first is the default and holds the Bridge package.
+const REGIONS = flags['bucket-regions'].split(',').filter(Boolean);
+const BUCKET = REGIONS.length ? `${flags.bucket}-${REGIONS[0]}` : flags.bucket;
 const domains = [...new Set([API_HOST, WEB_HOST])];
 if (!API_HOST || [...domains, INSTALL_HOST ?? 'x.y'].some((d) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) throw new Error('--api-domain (and valid hostnames) required');
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}`;
@@ -196,15 +199,19 @@ async function zoneRule(phase, rule) {
   else await cf('POST', `${zone}/${entry.id}/rules`, rule);
 }
 
-async function bucket() {
-  if (!(await cf('GET', `/r2/buckets/${flags.bucket}`, undefined, { ok404: true }))) await cf('POST', '/r2/buckets', { name: flags.bucket });
-  await cf('PUT', `/r2/buckets/${flags.bucket}/cors`, { rules: [{ allowed: { origins: ['*'], methods: ['GET', 'PUT', 'HEAD', 'POST', 'DELETE'], headers: ['*'] },
+// A bucket's place is fixed when it is created.
+async function bucket(name, locationHint) {
+  if (!(await cf('GET', `/r2/buckets/${name}`, undefined, { ok404: true }))) await cf('POST', '/r2/buckets', { name, ...(locationHint && { locationHint }) });
+  await cf('PUT', `/r2/buckets/${name}/cors`, { rules: [{ allowed: { origins: ['*'], methods: ['GET', 'PUT', 'HEAD', 'POST', 'DELETE'], headers: ['*'] },
     exposeHeaders: ['ETag', 'Content-Length', 'Content-Type', 'x-amz-checksum-sha256', 'x-amz-meta-filename', 'x-amz-meta-content-type',
       'x-amz-meta-sealed'], maxAgeSeconds: 3600 }] });
   // Transfer objects live an hour (reused for 30 min, bridge/transfer-store.mjs); unfinished multipart uploads a day.
-  await cf('PUT', `/r2/buckets/${flags.bucket}/lifecycle`, { rules: [{ id: 'transfers-1-hour', enabled: true, conditions: { prefix: 't/' },
+  await cf('PUT', `/r2/buckets/${name}/lifecycle`, { rules: [{ id: 'transfers-1-hour', enabled: true, conditions: { prefix: 't/' },
     deleteObjectsTransition: { condition: { type: 'Age', maxAge: 3600 } },
     abortMultipartUploadsTransition: { condition: { type: 'Age', maxAge: 86400 } } }] });
+  // The parent key may belong to another bucket: stop here, not with every transfer failing.
+  if (secrets.R2_API_TOKEN) await cf('POST', '/r2/temp-access-credentials', { bucket: name, parentAccessKeyId: secrets.R2_PARENT_KEY_ID,
+    permission: 'object-read-only', ttlSeconds: 900, prefixes: ['t/deploy-check/'] }, { auth: secrets.R2_API_TOKEN });
 }
 
 // $BATON_SIGNING_KEY or ~/.baton-signing/<name>.pem signs here; without one, sign-bridge.yml does once its environment
@@ -242,7 +249,8 @@ async function bridgePackage() {
   // The deploy time, signed with the package: Bridges refuse an older package served again, any later deploy is newer.
   const built = Math.floor(Date.now() / 1000);
   const online = await fetch(`https://${API_HOST}/api/version`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json()).catch(() => ({}));
-  if (online.bridgeVersion === version) return version; // unchanged: nothing to sign or upload
+  const stored = await cf('GET', `/r2/buckets/${BUCKET}/objects?prefix=install/bridge.tar.gz.sig`);
+  if (online.bridgeVersion === version && stored.length) return version; // unchanged: nothing to sign or upload
   const publicKey = releaseKeys()[flags.name]; // none: unsigned, its Bridges take any package
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'baton-bridge-'));
   try {
@@ -259,8 +267,8 @@ async function bridgePackage() {
     const archive = fs.readFileSync(path.join(stage, 'bridge.tar.gz'));
     const signature = publicKey ? await signBridge(version, sha256(archive)) : '';
     if (publicKey && !verify(publicKey, version, sha256(archive), signature)) throw new Error(`the signature does not match ${flags.name}'s release key`);
-    await cf('PUT', `/r2/buckets/${flags.bucket}/objects/install/bridge.tar.gz`, new Uint8Array(archive));
-    await cf('PUT', `/r2/buckets/${flags.bucket}/objects/install/bridge.tar.gz.sig`, signature);
+    await cf('PUT', `/r2/buckets/${BUCKET}/objects/install/bridge.tar.gz`, new Uint8Array(archive));
+    await cf('PUT', `/r2/buckets/${BUCKET}/objects/install/bridge.tar.gz.sig`, signature);
     return version;
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
@@ -325,14 +333,15 @@ const version = `${semantic}-${sh('git', ['rev-parse', '--short', 'HEAD'])}${sh(
 
 if (flags.relay) await deployRelay();
 if (!flags['skip-build']) sh('npm', ['run', 'build'], { stdio: 'inherit' });
-await bucket();
+for (const region of REGIONS) await bucket(`${flags.bucket}-${region}`, region);
+if (!REGIONS.length) await bucket(BUCKET);
 const bridgeVersion = await bridgePackage();
 const accountId = secrets.API_KEY ? createHash('sha256').update(secrets.API_KEY).digest('hex').slice(0, 16) : '';
 const vars = { API_URL: `https://${API_HOST}`, WEB_URL: `https://${WEB_HOST}`, APP_VERSION: version, BRIDGE_VERSION: bridgeVersion, OPEN_REGISTRATION: 'true',
-  CF_ACCOUNT_ID: ACCOUNT, R2_BUCKET: flags.bucket, ACCOUNT_ID: secrets.ACCOUNT_ID ?? accountId, API_KEY_NAME: secrets.API_KEY_NAME ?? '',
+  CF_ACCOUNT_ID: ACCOUNT, R2_BUCKET: flags.bucket, R2_REGIONS: REGIONS.join(), ACCOUNT_ID: secrets.ACCOUNT_ID ?? accountId, API_KEY_NAME: secrets.API_KEY_NAME ?? '',
   R2_PARENT_KEY_ID: secrets.R2_PARENT_KEY_ID ?? '', MAX_APPS: flags['max-apps'], MAX_BRIDGES: flags['max-bridges'], MAX_DAY: flags['max-day'], ...(INSTALL_HOST && { INSTALL_URL: `https://${INSTALL_HOST}` }),
   ...(RELAY_HOST && { API_ENTRIES: `https://${RELAY_HOST}`, RELAY_IPS: RELAY_IPS.join(',') }) };
-const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name: 'FILES', bucket_name: flags.bucket },
+const bindings = [{ type: 'assets', name: 'ASSETS' }, { type: 'r2_bucket', name: 'FILES', bucket_name: BUCKET },
   { type: 'durable_object_namespace', name: 'ACCOUNT', class_name: 'AccountObject' },
   { type: 'durable_object_namespace', name: 'INDEX', class_name: 'IndexObject' },
   // Per-address limits of sign-in and pairing (accounts.mjs perIp), counted per Cloudflare location; no rows.
