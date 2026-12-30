@@ -65,7 +65,6 @@ var _strictStreamRenderer = null;
 var _checkpointResumedTurns = new Set();
 var _replayBatches = new Map(); // turnId → the events of its latest turn_replay
 var _replayCuts = new Map();    // turnId → last replayed seq the shown history already has
-var _historyDrawn = new Map(); // turnId → row ids a continued turn shows from the history
 var _queuedTurnIds = new Set();
 var _activeExecutionIds = new Set();
 var _goalContinuationIds = new Set();
@@ -604,17 +603,8 @@ function resyncSession(device) {
 }
 // A replay is a running turn from its start, sent on (re)subscribing; events already applied are ignored.
 bridge.onPush(function (event) {
-  if (event.action !== 'turn_replay') {
-    // The history being loaded may already have these rows too.
-    if (_historyFetchBarriers.current(event.sessionId) && Number.isInteger(event.seq)) {
-      _replayBatches.get(event.turnId)?.push(event);
-    }
-    return handleWsMessage(event);
-  }
-  for (var e of event.events) if (e.turnId) {
-    _replayBatches.set(e.turnId, event.events.slice());
-    _replayCuts.delete(e.turnId);
-  }
+  if (event.action !== 'turn_replay') return handleWsMessage(event);
+  for (var e of event.events) if (e.turnId) _replayBatches.set(e.turnId, event.events);
   event.events.forEach(function (e) { handleWsMessage({ ...e, _replay: true }); });
 });
 bridge.onResync(function (device) {
@@ -876,59 +866,35 @@ function endedTurnFrame(event) {
 }
 
 // A page that meets a running turn first through its replay already shows the rows the transcript
-// has; it joins at the first block after them (late join) instead of rebuilding them below. A turn
-// already open here that missed some of those rows continues after them (continueAfterHistory).
+// has; it joins at the first block after them (late join) instead of rebuilding them below.
 function replayCut(turnId) {
   if (_replayCuts.has(turnId)) return _replayCuts.get(turnId);
   var cut = -1;
-  var turn = _turnEventQueue.turns.get(turnId);
-  var shown = new Set();
-  for (var row of state.wsAllMessages) {
-    if (row.uuid) shown.add(row.uuid);
-    if (row.nativeId) shown.add(row.nativeId);
+  if (!_turnEventQueue.turns.has(turnId)) {
+    var shown = new Set();
+    for (var row of state.wsAllMessages) {
+      if (row.uuid) shown.add(row.uuid);
+      if (row.nativeId) shown.add(row.nativeId);
+    }
+    var events = (_replayBatches.get(turnId) || []).filter(function (e) { return e.turnId === turnId; })
+      .sort(function (a, b) { return a.seq - b.seq; });
+    for (var e of events) {
+      if (e.action === 'messages' && e.messages?.length
+        && e.messages.every(function (m) { return shown.has(m.nativeId) || shown.has(m.uuid); })) cut = e.seq;
+    }
+    var open = -1;
+    var i = 0;
+    for (; i < events.length && events[i].seq <= cut; i++) {
+      if (events[i].action === 'stream_block_start') open = events[i].seq;
+      else if (events[i].action === 'stream_block_stop') open = -1;
+    }
+    // Claude sends a block's row before its stop: what follows up to that stop is the same block.
+    // Otherwise never cut into a block still open there.
+    while (open >= 0 && /^stream_(delta|tool_input)$/.test(events[i]?.action)) i++;
+    if (open >= 0) cut = events[i]?.action === 'stream_block_stop' ? events[i].seq : open - 1;
   }
-  var events = (_replayBatches.get(turnId) || []).filter(function (e) { return e.turnId === turnId; })
-    .sort(function (a, b) { return a.seq - b.seq; });
-  for (var e of events) {
-    if (e.action === 'messages' && e.messages?.length
-      && e.messages.every(function (m) { return shown.has(m.nativeId) || shown.has(m.uuid); })) cut = e.seq;
-  }
-  if (turn && cut < turn.nextSeq) cut = -1; // nothing missed: the live rows go on
-  var open = -1;
-  var i = 0;
-  for (; i < events.length && events[i].seq <= cut; i++) {
-    if (events[i].action === 'stream_block_start') open = events[i].seq;
-    else if (events[i].action === 'stream_block_stop') open = -1;
-  }
-  // Claude sends a block's row before its stop: what follows up to that stop is the same block.
-  // Otherwise never cut into a block still open there.
-  var ownRow = events[i - 1]?.messages?.[0]?.type === 'assistant'; // a result or prompt is not the open block's row
-  while (open >= 0 && /^stream_(delta|tool_input)$/.test(events[i]?.action)) i++;
-  if (open >= 0) cut = ownRow && events[i]?.action === 'stream_block_stop' ? events[i].seq : open - 1;
   _replayCuts.set(turnId, cut);
-  if (turn && cut >= 0) {
-    var missed = events.filter(function (e) { return isControlEvent(e) && e.seq >= turn.nextSeq && e.seq <= cut; });
-    _historyDrawn.set(turnId, shown);
-    continueAfterHistory(turnId, cut + 1);
-    missed.forEach(dispatchControlEvent); // e.g. a prompt answered on another device
-  }
   return cut;
-}
-
-// The history has rows this open turn missed: draw its rows from the history and stream on from `seq`.
-function continueAfterHistory(turnId, seq) {
-  _streamCoordinator.settleTurn(turnId);
-  _streamCoordinator.takeOperations();
-  _strictStreamRenderer?.discardTurn(turnId);
-  for (var row of state.wsAllMessages) {
-    if (row.turnId !== turnId || row.type === 'user') continue;
-    delete row.turnId; // a history row now, no longer drawn by the stream
-    delete row._strictLifecycle;
-  }
-  commitMessages([], { authoritative: true, liveStateChanged: true });
-  _streamCoordinator.startTurn({ sessionId: state.wsSessionId, turnId: turnId });
-  _checkpointResumedTurns.add(turnId);
-  for (var event of _turnEventQueue.continueAt(turnId, seq)) dispatchWsMessage(event);
 }
 
 function scheduleExecutionRecovery(message) {
@@ -1640,11 +1606,6 @@ function handleStrictMessages(envelope) {
   var identities = [];
   for (var index = 0; index < envelope.messages.length; index++) {
     var message = envelope.messages[index];
-    var drawn = _historyDrawn.get(envelope.turnId);
-    if (!envelope.terminal && (drawn?.has(message.nativeId) || drawn?.has(message.uuid))) {
-      commitMessages([message], { liveStateChanged: true }); // Codex sends a tool row again when it completes
-      continue;
-    }
     var identity = strictMessageIdentity(envelope, message, index);
     if (!identity) {
       remaining.push(message);
@@ -1736,7 +1697,6 @@ function resetStreamSessionState(keepHistoryRequest = false) {
   _streamCoordinator.resetSession('');
   _turnEventQueue.reset();
   _replayCuts.clear();
-  _historyDrawn.clear();
   _checkpointResumedTurns.clear();
   _queuedTurnIds.clear();
   _activeExecutionIds.clear();

@@ -141,14 +141,6 @@ export class TurnEventQueue {
     };
   }
 
-  // Everything before `seq` is already shown.
-  continueAt(turnId, seq) {
-    var turn = this.turns.get(turnId);
-    for (var held of Array.from(turn.pending.keys())) if (held < seq) turn.pending.delete(held);
-    turn.nextSeq = turn.resumeFloor = seq;
-    return this.drainTurn(turn);
-  }
-
   isResumeCheckpoint(event) {
     return event?.action === 'stream_block_start'
       || event?.action === 'permission_request';
@@ -767,6 +759,7 @@ export class StreamCoordinator {
         type: 'finishBlockInput',
         turnId: turn.turnId,
         blockId: block.blockId,
+        authority: turn.pendingAuthorityBlocks.get(block.blockId),
       });
     }
   }
@@ -823,6 +816,9 @@ export class StreamCoordinator {
       block.authorityAssigned = true;
       turn.pendingAuthorityBlocks.set(block.blockId, authoritative);
       if (block.displayComplete) this.reconcileBlock(turn, block);
+      else if (block.finishInputEmitted) {
+        this.emit({ type: 'finishBlockInput', turnId: turn.turnId, blockId: block.blockId, authority: authoritative });
+      }
     }
     turn.unassignedAuthorityBlocks = remaining;
   }
@@ -1116,6 +1112,12 @@ export class StreamingDomRenderer {
     var view = this.blockView(operation);
     if (!view) return;
     view.inputFinished = true;
+    var row = operation.authority;
+    // A row the history already shows is not revealed again; else its id keeps the block's place while it reveals.
+    if (row && !this.adoptHistoryNode(view, row)) {
+      if (row.messageId) view.element.dataset.messageId = row.messageId;
+      if (row.nativeId) view.element.dataset.nativeId = row.nativeId;
+    }
     this.updateThinking(view, true);
     if (view.adopted) {
       if (!view.revealReported) {
@@ -1135,26 +1137,29 @@ export class StreamingDomRenderer {
     this.updateThinking(view, true);
   }
 
-  adoptToolHistoryNode(view, block) {
-    var toolUseId = block?.toolUseId || '';
-    var turn = view?.element?.parentElement;
-    if (!toolUseId || !turn) return false;
-    var historical = Array.from(turn.children).find(function (candidate) {
-      return candidate !== view.element
-        && candidate.dataset?.toolId === toolUseId;
-    });
+  adoptHistoryNode(view, block) {
+    if (!block || view.fromHistory) return false;
+    var kindClass = classForBlock(block.kind).split(' ')[1];
+    var historical = Array.from(this.getContainer?.()?.children || [])
+      .flatMap(row => Array.from(row.children)).find(function (candidate) {
+        if (candidate === view.element) return false;
+        if (block.toolUseId) return candidate.dataset.toolId === block.toolUseId;
+        return !candidate.dataset.blockId && candidate.classList.contains(kindClass)
+          && ((!!block.messageId && candidate.dataset.messageId === block.messageId)
+            || (!!block.nativeId && candidate.dataset.nativeId === block.nativeId));
+      });
     if (!historical) return false;
 
     var provisional = view.element;
     historical.dataset.blockId = String(view.blockId);
-    historical.dataset.kind = 'tool_use';
+    historical.dataset.kind = block.kind;
     if (view.committed
       || provisional.classList.contains('stream-block-committed')) {
       historical.classList.add('stream-block-committed');
     }
     provisional.remove();
     view.element = historical;
-    view.adopted = true;
+    view.adopted = view.fromHistory = true;
     return true;
   }
 
@@ -1162,7 +1167,7 @@ export class StreamingDomRenderer {
     var view = this.blockView(operation);
     if (!view) return;
     view.block = { ...view.block, ...operation.block };
-    this.adoptToolHistoryNode(view, view.block);
+    this.adoptHistoryNode(view, view.block);
     if (view.block.kind !== 'tool_use') {
       view.targetText = view.block.text || '';
       if (view.block.displayComplete) {
@@ -1186,10 +1191,10 @@ export class StreamingDomRenderer {
       if (!view) return;
     }
     view.block = { ...operation.block };
-    this.adoptToolHistoryNode(view, view.block);
+    this.adoptHistoryNode(view, view.block);
     this.ensureBlockKind(view);
     if (view.block.kind === 'tool_use') {
-      this.renderTool(view.element, view.block);
+      if (!view.fromHistory) this.renderTool(view.element, view.block);
       if (view.committed) {
         view.element.classList.add('stream-block-committed');
       }
@@ -1302,6 +1307,7 @@ export class StreamingDomRenderer {
   }
 
   renderText(view, characters) {
+    if (view.fromHistory) return; // already complete
     var text = (characters || Array.from(view.targetText))
       .slice(0, view.shown)
       .join('');
