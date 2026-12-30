@@ -497,7 +497,15 @@ export function createMessageDom(options) {
         if (identityChild.dataset.toolId) streamIdentities.add('tool:' + identityChild.dataset.toolId);
       }
     }
+    // Text the history shows stays there: its block takes that node over instead of drawing its own.
+    var historyIdentities = new Set();
+    for (var shown of container.querySelectorAll(':scope > .assistant-turn > :is(.assistant-text, .thinking-tl)')) {
+      if (shown.dataset.messageId) historyIdentities.add('uuid:' + shown.dataset.messageId);
+      if (shown.dataset.nativeId) historyIdentities.add('native:' + shown.dataset.nativeId);
+    }
     var renderedByStream = function (message) {
+      var ids = ['uuid:' + message.uuid, 'native:' + message.nativeId];
+      if (ids.some(id => historyIdentities.has(id)) && !ids.some(id => streamIdentities.has(id))) return false;
       if (!options.streamMessageIds || message._strictLifecycle) return true;
       if (options.streamMessageIds.has(message.nativeId)
         || options.streamMessageIds.has(message.uuid)
