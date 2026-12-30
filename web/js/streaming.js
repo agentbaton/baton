@@ -141,6 +141,14 @@ export class TurnEventQueue {
     };
   }
 
+  // Everything before `seq` is already shown.
+  continueAt(turnId, seq) {
+    var turn = this.turns.get(turnId);
+    for (var held of Array.from(turn.pending.keys())) if (held < seq) turn.pending.delete(held);
+    turn.nextSeq = turn.resumeFloor = seq;
+    return this.drainTurn(turn);
+  }
+
   isResumeCheckpoint(event) {
     return event?.action === 'stream_block_start'
       || event?.action === 'permission_request';
