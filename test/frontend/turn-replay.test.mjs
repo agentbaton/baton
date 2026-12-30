@@ -91,14 +91,14 @@ test('a running turn survives a foreground refresh, a gap and a late join', asyn
   await h.tick(250);
   assert.deepEqual([once('w0 '), once('second '), once('tail ')], [1, 1, 1], 'rows the history has are not replayed');
 
-  // Hidden after the first words, shown again once the transcript has the missed rows: they come from the
+  // Hidden after the first reply row, shown again once the transcript has the missed rows: they come from the
   // history, whether the replay arrives during its load or after it, and the turn streams on behind them.
   for (const late of [false, true]) {
     t = await start((user) => new Promise((resolve) => { release = () => resolve({ ...running(user), messages: [user, ...rows] }); }));
-    t.push(t.events.slice(0, 5));
-    await h.tick(150);
     const events = [...t.events, ...more.slice(0, -1), ...block('live '), { action: 'messages', messages: [row('a-4', 'live ')] }, { action: 'stream_block_stop' }]
       .map((e, seq) => ({ ...e, sessionId: t.sessionId, turnId: t.events[0].turnId, executionId: t.events[0].turnId, seq, executionSeq: seq }));
+    t.push(events.slice(0, t.events.length + 2)); // the first reply row was streamed here
+    await h.tick(250);
     const replay = () => h.bridge.push({ action: 'turn_replay', sessionId: t.sessionId, events: structuredClone(events.slice(0, -4)) });
     h.window.resumeSessionForeground();
     await h.tick(20);
@@ -108,7 +108,12 @@ test('a running turn survives a foreground refresh, a gap and a late join', asyn
     if (late) replay();
     t.push(events.slice(-4));
     await h.tick(300);
-    assert.deepEqual(['w0 ', 'second ', 'live '].map(once), [1, 1, 1], 'missed rows are shown once');
+    const replies = () => [...h.document.querySelectorAll('.assistant-text')].map((e) => e.textContent.trim().split(' ')[0]).join(' ');
+    assert.equal(replies(), 'w0 second live', 'missed rows are shown once, in order');
+    const last = events[events.length - 1];
+    t.push([{ ...last, action: 'stream_end', continued: false, seq: last.seq + 1, executionSeq: last.seq + 1, messages: [...rows, row('a-4', 'live ')] }]);
+    await h.tick(200);
+    assert.equal(replies(), 'w0 second live', 'and stay once the turn ends');
   }
   h.window.close();
 });

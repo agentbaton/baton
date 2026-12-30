@@ -907,6 +907,11 @@ function continueAfterHistory(turnId, seq) {
   _streamCoordinator.settleTurn(turnId);
   _streamCoordinator.takeOperations();
   _strictStreamRenderer?.discardTurn(turnId);
+  for (var row of state.wsAllMessages) {
+    if (row.turnId !== turnId || row.type === 'user') continue;
+    delete row.turnId; // a history row now, no longer drawn by the stream
+    delete row._strictLifecycle;
+  }
   commitMessages([], { authoritative: true, liveStateChanged: true });
   _streamCoordinator.startTurn({ sessionId: state.wsSessionId, turnId: turnId });
   _checkpointResumedTurns.add(turnId);
